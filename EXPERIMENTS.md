@@ -1988,3 +1988,35 @@ same land as Sasebo's (`data/color-trial/e033-ab.png`, not in Git). The scatter 
 Kept: M2 baked in at scatter, Sasebo-Saza as the reference (hfu, 2026-11-29: "それが勇気だよ"). The prefecture work area is built with one
 table throughout; the table grows with the projects (computed again when a new project arrives; the projects already built keep theirs
 unless rebuilt). Open: thresholds of the height classes; whether the reference's own sheets vary (not corrected).
+
+## E034: high ground and the tile selection (2026-11-29)
+
+### Question
+hfu: over high ground the finer zooms do not appear (`?fixture=nagasaki#map=15.61/33.187457/129.802893/119.8/52`). Why, and what is the
+right fix?
+
+### Diagnosis and change
+The selection (E024 budget, `selectBudgetedTiles`) measured every tile at the view centre's ground height. In hfu's view the centre is
+at 344 m, the tiles' terrain spans 300 to 664 m: a ridge above the centre is nearer the camera than the rule thought. `View.groundAt`
+(the terrain, when it is on) now gives each tile's sample points (nine per tile) their own ground height; `?ground=centre` keeps the old
+rule. The tour plan passes its ground too. Test: a ridge 300 m above the centre is refined, the valley is not.
+
+### Measurements (the dev demo, stars, 1,300 x 817 px view)
+| view | rule | tiles by zoom | MB |
+| --- | --- | --- | ---: |
+| hfu's mountain view, zoom 15.61, pitch 52 | centre height | z14 1, z15 7, z16 11, z17 2 | 14.8 |
+| same | own ground (E034) | z14 1, z15 7, z16 11, z17 2 | 14.8 |
+| Sasebo harbour (ground 1 m), same zoom, pitch, bearing | either | z15 7, z16 9, z17 4 | 17.6 |
+| hfu's mountain view at zoom 16.6 | own ground | z16 10, z17 8 | 11.7 |
+
+- MapLibre's scale at the view centre matches the camera model on high ground (screen-horizontal 100 m: 0.778 px/m against 0.764
+  predicted for zoom 15.61), and the map zooms in freely there: the map zoom means the same camera distance on high ground.
+- E034 lifts a ridge tile's effective zoom by 0.2 to 0.3 in this view (300 m above the centre, about 1.5 km away), too little to cross
+  a zoom here: the selection does not change. The rule is still the right one (it matters nearer the ground and in steeper relief).
+- At the same zoom the mountain gets nearly the zooms the harbour gets, yet it looks much coarser, and stays coarse at zoom 16.6 with
+  z17 tiles in front: the forest's z17 tiles hold about 60,000 splats each (0.9 per m², under the 100,000 cap), their canopy merged into
+  large splats. The coarse look is the representation of forest, not the choice of zoom.
+
+### Decision
+E034 kept (the selection is now right on relief; no cost where the ground is even). The visible problem moves to the builder: how
+forest canopy is merged at z17 and below (hfu's idea of parameters by landscape; E035).
