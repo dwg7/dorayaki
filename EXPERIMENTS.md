@@ -1981,8 +1981,8 @@ Reference: the Sasebo-Saza project (hfu).
 Higashisonogi 66.0 -2.7 -2.9 / 50.7 -6.4 -6.0; Saikai 55.5 -2.8 -6.6 / 45.6 -6.0 -8.9; Hirado-Matsuura 58.7 -1.4 1.5 / 47.0 -5.1 2.0.
 The other projects are brighter (L +14 to +19 in the canopy) and bluer (b* negative against Sasebo's positive). `build:tiled` with
 `DORAYAKI_COLOR_MATCH` on the seven trial sheets: in the demo the blue cast is gone on both seams and the matched sides read as the
-same land as Sasebo's (`data/color-trial/e033-ab.png`, not in Git). The scatter reads each LAS twice (about 1.6 times the scatter time
-of these sheets).
+same land as Sasebo's (`data/color-trial/e033-ab.png`, not in Git). The scatter reads each LAS twice and converts every color through Lab:
+33 s instead of 12 s for these seven sheets (4 workers).
 
 ### Decision
 Kept: M2 baked in at scatter, Sasebo-Saza as the reference (hfu, 2026-11-29: "それが勇気だよ"). The prefecture work area is built with one
