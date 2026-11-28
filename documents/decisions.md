@@ -56,7 +56,7 @@ Found by comparing the tile list the layer held (`packed: 0` on the empty ones) 
 
 - **z17 at about 10 points/m2**: decided for size (D21, E025); the hosted Sasebo archive still has the older z17. Whether a stricter recipe (E023) is wanted somewhere is open.
 - **The budget**: 40 MB / 4 million splats per view (D15) may be tightened; not measured on weaker GPUs or slow networks.
-- **The prefecture**: the download has started (D19); disk is settled (D23). The viewer no longer lists tiles (D25); one growing tileset, sheets added as they arrive (D26), order D27. Stars serves the 9.3 GB 01JE archive (2026-11-29). Not decided: how long re-gathering the whole prefecture takes on each addition.
+- **The prefecture**: the download has started (D19); disk is settled (D23). The viewer no longer lists tiles (D25); one growing tileset, sheets added as they arrive (D26), order D27. Stars serves the 9.1 GB color-matched 01JE archive (2026-11-29, `?v=20261129b`). Not decided: how long re-gathering the whole prefecture takes on each addition.
 - **Camera direction**: storyboard stills (step 2) and the agent bridge (step 3); a tour can outrun the tiles; the zoom-dependent splat lift may still heave during zooming shots.
 - **Merge error under the size cap** (E026): on four sheets the cap of D21 loosened the rule at most 8 times (1.6 m, color 0.57), mostly at z16; a ceiling of 4 nearly doubled
   z16 for a small picture difference, so there is no ceiling for now. To be checked on the per-tile steps of the whole 01JE build.
