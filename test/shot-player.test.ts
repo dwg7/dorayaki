@@ -119,12 +119,12 @@ test("a timeline joins its shots: duration is the sum, the index follows the sho
   assert.ok(near(sampleTimeline(tl, 99).camera.distance, 100));
 });
 
-test("the Sasebo example (demo/shots/sasebo.json) parses and plays: six shots with a planned track (E031), about 106 s, inside the archive's bounds, one warning (the orbit's pitch)", () => {
+test("the Sasebo example (demo/shots/sasebo.json) parses and plays: six shots with a planned track (E031, 3.17 km), about 150 s, inside the archive's bounds, one warning (the orbit's pitch)", () => {
   const script = parseShotScript(JSON.parse(readFileSync(new URL("../../demo/shots/sasebo.json", import.meta.url), "utf8")));
   assert.deepEqual(script.shots.map((s) => s.type), ["hold", "crane", "traverse", "orbit", "track", "dolly"]);
   assert.equal(script.warnings.length, 1);
   const tl = buildTimeline(script.shots, start, H);
-  assert.ok(tl.duration > 100 && tl.duration < 112, `${tl.duration} s`); // 38 s of fixed shots and the track's planned 68 s at time_scale 1
+  assert.ok(tl.duration > 130 && tl.duration < 170, `${tl.duration} s`); // 38 s of fixed shots and the track's planned seconds at time_scale 1
   for (let t = 0; t <= tl.duration; t += 0.5) {
     const c = sampleTimeline(tl, t).camera;
     assert.ok(c.lng >= 129.7018 && c.lng <= 129.7595 && c.lat >= 33.133 && c.lat <= 33.1835, `look-at outside the data at ${t} s`);
@@ -359,4 +359,47 @@ test("playShots: onAhead reports the views 1.5 and 3 s ahead, about every 500 ms
   assert.equal(calls[0]!.zooms.length, 2);
   assert.ok(calls[0]!.zooms[1]! > calls[0]!.zooms[0]!, "3 s ahead the dolly has moved in");
   assert.equal(calls[2]!.zooms.length, 1, "at 1.2 s only the view 1.5 s ahead is within the script");
+});
+
+test("playShots: the playback rate scales the tour's clock, 0 pauses, a negative rate plays backward and waits at the start, seek jumps", () => {
+  const f = fakeMap();
+  const ends: string[] = [];
+  const times: number[] = [];
+  const shots = parseShotScript({ shots: [{ type: "orbit", duration_s: 10, easing: "linear", look_at: { lng: 129.72, lat: 33.18 }, camera: { alt_m: 400, radius_m: 800 } }] });
+  const h = playShots(f.map, shots, { frames: f.frames, onEnd: (r) => ends.push(r), onFrame: (t) => times.push(t), rate: 2 });
+  assert.equal(h.duration, 10);
+  f.step(0); f.step(1000);
+  assert.ok(near(h.time(), 2), "2x: two tour seconds in one");
+  h.setRate(0); f.step(3000);
+  assert.ok(near(h.time(), 2), "paused");
+  h.setRate(-1); f.step(4000);
+  assert.ok(near(h.time(), 1), "backward");
+  f.step(9000);
+  assert.equal(h.time(), 0, "waits at the start");
+  assert.deepEqual(ends, [], "going back to the start does not end the tour");
+  h.seek(7.5); f.step(9000);
+  assert.ok(near(times[times.length - 1]!, 7.5));
+  // The camera after a seek is the timeline's camera at that time, however it got there.
+  const at = mapViewOf(sampleTimeline(buildTimeline(shots.shots, cameraOfMapView({ lng: 129.72, lat: 33.179, zoom: 16, pitch: 60, bearing: 0 }, H), H), 7.5).camera, H);
+  assert.ok(near(f.jumps[f.jumps.length - 1]!.bearing, at.bearing));
+  h.setRate(1); f.step(12000);
+  assert.deepEqual(ends, ["done"]);
+});
+
+test("playShots: a negative rate at the start plays from the end", () => {
+  const f = fakeMap();
+  const h = playShots(f.map, parseShotScript({ shots: [{ type: "hold", duration_s: 5, look_at: { lng: 129.72, lat: 33.18 }, camera: {} }] }), { frames: f.frames, rate: -2 });
+  f.step(0);
+  assert.equal(h.time(), 5);
+  f.step(1000);
+  assert.ok(near(h.time(), 3));
+  h();
+});
+
+test("describePlayback: the rate is shown while playing", () => {
+  const base = { kind: "playing" as const, index: 0, count: 2, type: "track" as const, time: 10, duration: 100 };
+  assert.match(describePlayback({ ...base, rate: 2 }).text, /^▶▶ 2×/);
+  assert.match(describePlayback({ ...base, rate: -4 }).text, /^◀◀ 4×/);
+  assert.match(describePlayback({ ...base, rate: 0 }).text, /^⏸ Paused/);
+  assert.match(describePlayback(base).text, /^▶ Playing/);
 });
