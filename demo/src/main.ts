@@ -25,6 +25,7 @@ import { classStyle } from "./class-palette.js";
 import { decodeClassPlane, readClassPlane, VEGETATION_CLASSES, CLASS_DERIVED_CANOPY, CLASS_UNCLASSIFIED, type ClassPlane } from "../../src/class-plane.js";
 import { extractClassPlanes } from "../../src/mlt-frame.js";
 import { formatMegabytes, formatSplats, formatTiles } from "./status-format.js";
+import { applyLayoutC, type LayoutC } from "./layout-c.js";
 import { selectBudgetedTiles, selectMixedTiles } from "./mixed-selection.js";
 import { visibleBounds, type View } from "./camera.js";
 import type { LngLatBoundsArray } from "./tile-view.js";
@@ -85,6 +86,8 @@ const requested = new URLSearchParams(location.search).get("fixture") ?? "bridge
 const tileset: Tileset = isDemoTileset(requested) || isExternal(requested) ? requested : "bridge";
 
 const fixtureEl = document.getElementById("fixture") as HTMLElement;
+/** Layout C (`?ui=c`, layout-c.ts): controls on the left, one display in the bottom; built after the tileset links, before the map. */
+let layoutC: LayoutC | undefined;
 fixtureEl.replaceChildren(
   ...[...DEMO_TILESETS, ...Object.keys(EXTERNAL_TILESETS)].flatMap((name, i) => {
     const node = name === tileset ? Object.assign(document.createElement("strong"), { textContent: name })
@@ -93,10 +96,13 @@ fixtureEl.replaceChildren(
   }),
 );
 
+if (new URLSearchParams(location.search).get("ui") === "c") layoutC = applyLayoutC(tileset);
+
 // Minimize / restore the info panel (the title stays).
 const panelEl = document.getElementById("panel") as HTMLElement;
-const toggleEl = document.getElementById("panel-toggle") as HTMLButtonElement;
-toggleEl.addEventListener("click", () => {
+const toggleEl = document.getElementById("panel-toggle") as HTMLButtonElement | null; // none in layout C
+toggleEl?.addEventListener("click", () => {
+  if (!toggleEl) return;
   const min = panelEl.classList.toggle("min");
   toggleEl.textContent = min ? "+" : "\u2212";
   toggleEl.setAttribute("aria-expanded", String(!min));
@@ -168,9 +174,11 @@ const map = new MapLibreMap({
   hash: "map",
   style: BASEMAP_STYLE,
   // Real-data tilesets name their source next to the basemap's attribution.
-  attributionControl: external?.attribution ? { customAttribution: external.attribution } : {},
+  attributionControl: external?.attribution ? { customAttribution: external.attribution, ...(layoutC ? { compact: true } : {}) } : layoutC ? { compact: true } : {},
 });
 map.addControl(new NavigationControl({ visualizePitch: true }));
+layoutC?.attachMap(map);
+if (layoutC) layoutC.setData([external?.attribution ? external.attribution.replace(/<[^>]*>/g, "") : "Synthetic fixture (deterministic, from source code).", ...(external ? [`zoom ${external.minzoom} to ${external.maxzoom}`] : [])]);
 if (DARK_BASEMAP) map.getContainer().style.background = "#2f3a30";
 
 /** E028 `?cold=1`: a query that no cache has seen, so every tile comes from the server (a first visit). */
@@ -559,7 +567,7 @@ map.on("load", () => {
     const url = /^[\w-]+$/.test(shotsParam) ? `shots/${shotsParam}.json` : shotsParam;
     // A small control shows the state (playing / finished / stopped by input) and offers Stop or Replay (shot-control.ts).
     const control = new ShotControl();
-    map.addControl(control, "top-right");
+    if (layoutC) layoutC.mountTour(control.parts()); else map.addControl(control, "top-right");
     map.once("idle", () => {
       void fetch(url).then(async (r) => {
         if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);

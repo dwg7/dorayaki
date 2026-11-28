@@ -23,6 +23,8 @@ export class ShotControl implements IControl {
   private readonly track = document.createElement("div");
   private readonly pause = document.createElement("button");
   private readonly rates = document.createElement("select");
+  private readonly row = document.createElement("div");
+  private readonly status = document.createElement("div");
   private playing = false;
   /** Called when the button is pressed (Stop or Replay, as shown). */
   onButton: () => void = () => {};
@@ -85,10 +87,11 @@ export class ShotControl implements IControl {
     Object.assign(this.lamp.style, { display: "inline-block", width: "9px", height: "9px", borderRadius: "50%", marginRight: "6px", verticalAlign: "baseline" });
     this.lamp.setAttribute("aria-hidden", "true");
     this.text.append(this.lamp, this.label);
-    const row = document.createElement("div");
+    const row = this.row;
     Object.assign(row.style, { display: "flex", alignItems: "center" });
     row.append(this.button, this.pause, this.rates);
-    this.root.append(this.text, track, row);
+    this.status.append(this.text, track);
+    this.root.append(this.status, row);
     this.show({ kind: "loading" });
   }
 
@@ -97,6 +100,7 @@ export class ShotControl implements IControl {
     const d = describePlayback(state);
     this.label.textContent = d.text;
     this.lamp.hidden = d.lamp === undefined;
+    this.lamp.style.display = d.lamp === undefined ? "none" : "inline-block"; // the inline display would beat `hidden`
     this.lamp.style.background = d.lamp === "red" ? "#e0322b" : "#2fa84f";
     this.lamp.style.boxShadow = d.lamp === "red" ? "0 0 5px #e0322b" : "none";
     this.root.title = d.lamp === "red" ? "Waiting for the tour's tiles before playing (E029)" : "";
@@ -112,6 +116,20 @@ export class ShotControl implements IControl {
     this.rates.hidden = state.kind === "loading" || state.kind === "error";
     this.track.style.cursor = this.playing ? "pointer" : "default";
     this.track.title = this.playing ? "Click or drag to move along the tour" : "";
+  }
+
+  /**
+   * Layout C (layout-c.ts): the buttons and the status as two parts, to be placed apart (controls on the left, status in the bottom);
+   * the control is then not added to the map.
+   */
+  parts(): { controls: HTMLElement; display: HTMLElement } {
+    this.root.style.width = "auto";
+    this.root.dataset.shotControl = "1";
+    this.row.dataset.shotControl = "1";
+    this.status.dataset.shotControl = "1";
+    this.row.style.flexWrap = "wrap";
+    this.row.style.gap = "6px";
+    return { controls: this.row, display: this.status };
   }
 
   onAdd(): HTMLElement { return this.root; }
