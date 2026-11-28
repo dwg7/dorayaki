@@ -2020,3 +2020,36 @@ rule. The tour plan passes its ground too. Test: a ridge 300 m above the centre 
 ### Decision
 E034 kept (the selection is now right on relief; no cost where the ground is even). The visible problem moves to the builder: how
 forest canopy is merged at z17 and below (hfu's idea of parameters by landscape; E035).
+
+## E035: forest under the size cap (2026-11-29)
+
+### Question
+E034 left the forest's coarse look to the builder. What makes the canopy coarse, and what does a finer canopy cost?
+
+### Diagnosis
+The kept 01JE work area's tile markers: a forest z17 tile of hfu's mountain (112795/52714) has 894,667 points in 292,385 voxels; to fit
+the 100,000-splat share of D21 it was merged at step 4 (merge thickness and color tolerance loosened 4 and 2 times, E025/E026), leaving
+60,625 splats. A town tile at the harbour (112766/52724): 87,572 voxels, step 1, 36,870 splats. The cap binds in forest (a rough canopy
+fills many 1 m voxels), and the loosened rule merges the canopy into large blobs.
+
+### Method
+A 4 x 4 block of forest z17 tiles (112794 to 112797, 52713 to 52716) rebuilt from the kept shards (hard links, no LAS read) with the
+production recipe and with `DORAYAKI_MERGE_MAX_SCALE` 2 and 1 (the E026 ceiling on the loosening), viewed in the demo at zoom 16.8 from
+hfu's camera.
+
+| ceiling | z17 MB (16 tiles) | z17 splats per tile | z16 MB (6 tiles) | z15 MB (4 tiles) |
+| --- | ---: | ---: | ---: | ---: |
+| none (production, up to 64) | 11.1 | about 58,000 | 2.0 | 0.9 |
+| 2 | 28.9 | about 150,000 | 11.7 | 2.7 |
+| 1 | 40.6 | about 211,000 | 12.8 | 2.8 |
+
+### Observations
+- With ceiling 2 the canopy reads as trees (crowns, shadows between them) instead of blobs; ceiling 1 is finer still.
+- The cost is large where forest is: z17 x2.6 (ceiling 2) and x3.7 (ceiling 1); the ceiling applies to every zoom, so z16 grows x6. Most
+  of Nagasaki prefecture is forest, so a prefecture built with ceiling 2 everywhere would be much larger than D21's estimate.
+- With ceiling 1 the local dev server (single-threaded Python) reset connections on the 2.5 MB tiles; only 3 of 15 loaded. Not a
+  property of the data, but a reminder that tile size is also a serving cost.
+
+### Decision
+Pending (hfu): the visual gain is clear; where to spend the bytes is the question (z17 only, forest only, or a lower ceiling at the lower
+zooms).
