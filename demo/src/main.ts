@@ -444,11 +444,14 @@ map.on("load", () => {
 
   // Only the tiles of the selected zoom that are in view are fetched, decoded and uploaded; the set is swapped
   // as a whole when it is complete (documents/demo.md).
+  // E034: with terrain, the tile selection measures each tile at the terrain's height there (`?ground=centre` keeps the view's centre height
+  // for every tile, as before, to compare).
+  const groundOfView: Pick<View, "groundAt"> = terrain > 0 && flag("ground", tileset) !== "centre" ? { groundAt: (lng, lat) => map.queryTerrainElevation({ lng, lat }) } : {};
   // The view as the camera model of camera.ts takes it (for `?mixed=1`); the ground height under the view centre comes from the terrain.
   const currentView = (): View => {
     const c = map.getCenter();
     const canvas = map.getCanvas();
-    return { lng: c.lng, lat: c.lat, zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch(), width: canvas.clientWidth, height: canvas.clientHeight, centreZ: map.queryTerrainElevation(c) ?? 0 };
+    return { lng: c.lng, lat: c.lat, zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch(), width: canvas.clientWidth, height: canvas.clientHeight, centreZ: map.queryTerrainElevation(c) ?? 0, ...groundOfView };
   };
   let loaded: LoadedTile[] = [];
   // Class codes: the hide checkbox hides vegetation (plus `?hide=3,4,...` codes), the select colors by class. The class planes of the
@@ -629,7 +632,7 @@ map.on("load", () => {
             ...(mixed ? { onAhead: (views) => {
               const canvas = map.getCanvas();
               for (const v of views) {
-                const view: View = { lng: v.center[0], lat: v.center[1], zoom: v.zoom, bearing: v.bearing, pitch: v.pitch, width: canvas.clientWidth, height: canvas.clientHeight, centreZ: v.elevation ?? map.getCenterElevation() };
+                const view: View = { lng: v.center[0], lat: v.center[1], zoom: v.zoom, bearing: v.bearing, pitch: v.pitch, width: canvas.clientWidth, height: canvas.clientHeight, centreZ: v.elevation ?? map.getCenterElevation(), ...groundOfView };
                 streamer.prefetch(selectBudgetedTiles(tiles, visibleBounds(view), view, { maxBytes: budgetMB * 1e6, maxSplats: budgetSplats, knownBytes: (t) => tileSizes.get(sizeKey(t)), priorBytes: guessTileBytes }), 6);
               }
             } } : {}),

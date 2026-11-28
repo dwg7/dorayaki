@@ -42,7 +42,7 @@ export function planTour(shots: readonly Shot[], start: CameraState, o: TourPlan
   const seen = new Map<string, TourNeed>();
   for (let t = 0; t <= timeline.duration + 1e-9; t += dt) {
     const v = mapViewOf(sampleTimeline(timeline, t).camera, o.height);
-    const view: View = { lng: v.center[0], lat: v.center[1], zoom: v.zoom, bearing: v.bearing, pitch: v.pitch, width: o.width, height: o.height, centreZ: v.elevation ?? o.groundAt?.(v.center[0], v.center[1]) ?? 0 };
+    const view: View = { lng: v.center[0], lat: v.center[1], zoom: v.zoom, bearing: v.bearing, pitch: v.pitch, width: o.width, height: o.height, centreZ: v.elevation ?? o.groundAt?.(v.center[0], v.center[1]) ?? 0, ...(o.groundAt ? { groundAt: o.groundAt } : {}) }; // E034: each tile at its ground
     const want = selectBudgetedTiles(o.candidates, visibleBounds(view), view, { maxBytes: o.maxBytes, maxSplats: o.maxSplats, knownBytes: o.knownBytes, priorBytes: o.priorBytes });
     for (const tile of want) {
       const key = keyOf(tile);
