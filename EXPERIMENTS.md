@@ -2050,6 +2050,12 @@ hfu's camera.
 - With ceiling 1 the local dev server (single-threaded Python) reset connections on the 2.5 MB tiles; only 3 of 15 loaded. Not a
   property of the data, but a reminder that tile size is also a serving cost.
 
+### z17 only (hfu chose, same day)
+`DORAYAKI_MERGE_MAX_SCALE` now also takes a list by zoom (`17:2`; a zoom not listed keeps 64). On the forest block: z17 27.6 MB as with
+ceiling 2 everywhere, z13 to z16 exactly the production sizes (1.9, 0.9, 0.3, 0.1 MB). Prefecture estimate: 48 random z17 tiles of 01JE
+rebuilt from the kept shards: 32.3 MB in production, 71.7 MB with `17:2` (x2.22; per tile median x2.2, half of the tiles grew by more
+than 10 %, the rest not at all). For 01JE that is z17 6.9 GB -> about 15.3 GB, the archive 9.3 GB -> about 17.7 GB.
+
 ### Decision
-Pending (hfu): the visual gain is clear; where to spend the bytes is the question (z17 only, forest only, or a lower ceiling at the lower
-zooms).
+`17:2` is the forest's remedy at z17: canopy as trees where the camera is close, the lower zooms as before. Whether the production
+recipe takes it (about x1.9 the archive) is hfu's call.

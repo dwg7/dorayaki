@@ -148,6 +148,19 @@ test("E026: maxMergeScale stops loosening at that step; a piece still over its s
   assert.throws(() => buildTilePieces(scene(9), TILE, { ...CONFIG, maxMergeScale: 3 }), RangeError);
 });
 
+test("E035: a ceiling by zoom ({ 17: 2 }) holds z17 back and leaves the lower zooms as without a ceiling", () => {
+  const targets = { 17: 1, 16: 1, 15: 1 };
+  const free = buildTilePieces(scene(9), TILE, { ...CONFIG, targetSplats: targets });
+  const z17only = buildTilePieces(scene(9), TILE, { ...CONFIG, targetSplats: targets, maxMergeScale: { 17: 2 } });
+  assert.equal(z17only[0]!.tile.z, 17);
+  assert.equal(z17only[0]!.mergeScale, 2);
+  for (let i = 1; i < free.length; i++) {
+    assert.equal(z17only[i]!.mergeScale, free[i]!.mergeScale, `z${free[i]!.tile.z}`);
+    assert.equal(z17only[i]!.splats.length, free[i]!.splats.length);
+  }
+  assert.throws(() => buildTilePieces(scene(9), TILE, { ...CONFIG, maxMergeScale: { 17: 3 } }), RangeError);
+});
+
 test("E027: minLongAxisPx drops the splats under k pixels at the listed zooms only, and counts them", () => {
   const base = buildTilePieces(scene(9), TILE, CONFIG);
   const pruned = buildTilePieces(scene(9), TILE, { ...CONFIG, minLongAxisPx: { 16: 1e6 } });

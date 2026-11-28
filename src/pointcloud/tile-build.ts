@@ -48,8 +48,9 @@ export interface TileBuildConfig {
   /**
    * E026: the largest merge step a target may take (one of 1, 2, 4, ... 64; default 64, as before). A piece that does not fit its share at this
    * step keeps the splats of this step and goes over its share (`overTarget`): the merge error stays within thickness x maxMergeScale.
+   * E035: by zoom (`{ 17: 2 }`; a zoom not listed keeps 64), so forest canopy at z17 is not merged into blobs while the lower zooms keep their size.
    */
-  maxMergeScale?: number;
+  maxMergeScale?: number | Readonly<Record<number, number>>;
   /**
    * E027: by zoom, drop the splats whose long axis (the 2-sigma diameter along the largest scale, 4 x its standard deviation) spans fewer than this
    * many pixels when the tile is shown at its own zoom (a pixel: the tile width / 512). `{ 16: 2, 15: 2, 14: 2, 13: 2 }` drops what is smaller
@@ -106,9 +107,10 @@ export function buildTilePieces(feed: TilePointFeed, tile: TileAddress, config: 
     const across = CELLS / (2 ** (TILE_ZOOM - z) * zoomCellScale(z));
     if (!Number.isInteger(across) || across % 2 ** maxLevel !== 0) throw new RangeError(`z${z}: ${across} voxels along a tile edge do not divide into groups of ${2 ** maxLevel}`);
   }
-  const maxMergeScale = config.maxMergeScale ?? MERGE_STEPS[MERGE_STEPS.length - 1]!;
-  if (!(MERGE_STEPS as readonly number[]).includes(maxMergeScale)) throw new RangeError(`maxMergeScale must be one of ${MERGE_STEPS.join(", ")}`);
-  const steps = MERGE_STEPS.filter((s) => s <= maxMergeScale);
+  const largest = MERGE_STEPS[MERGE_STEPS.length - 1]!;
+  const ceilingOf = (z: number): number => (typeof config.maxMergeScale === "number" ? config.maxMergeScale : config.maxMergeScale?.[z] ?? largest);
+  for (const z of zooms) if (!(MERGE_STEPS as readonly number[]).includes(ceilingOf(z))) throw new RangeError(`maxMergeScale must be one of ${MERGE_STEPS.join(", ")}`);
+  const stepsOf = (z: number): number[] => MERGE_STEPS.filter((s) => s <= ceilingOf(z));
   const edgeOf = (z: number): number => cell * 2 ** (TILE_ZOOM - z) * zoomCellScale(z);
   const accs = zooms.map((z) => new VoxelAccumulator(edgeOf(z), 16, slots));
   feed((east, south, up, r, g, b, slot = -1) => { for (const a of accs) a.add(east, -south, up, r, g, b, slot); });
@@ -131,7 +133,7 @@ export function buildTilePieces(feed: TilePointFeed, tile: TileAddress, config: 
       if (tileTarget !== undefined && (d > 0 || typeof config.targetSplats !== "number")) {
         const share = Math.max(1, Math.floor(tileTarget / 4 ** d));
         const base = options();
-        for (const s of steps) {
+        for (const s of stepsOf(z)) {
           mergeScale = s;
           result = adaptiveGaussians(acc, { ...base, thickness: base.thickness * s, colorTolerance: Math.min(1, base.colorTolerance * Math.sqrt(s)) });
           if (result.gaussians.length <= share) break;
