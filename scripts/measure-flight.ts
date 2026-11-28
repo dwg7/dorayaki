@@ -28,9 +28,9 @@ const timeline = buildTimeline(script.shots, cameraOfMapView({ lng, lat, zoom, b
 const stats = flightStats(sampleFlight(timeline, dt));
 const f = (x: number, d = 1): string => (Number.isFinite(x) ? x.toFixed(d) : "-");
 console.log(`${shotsPath}: ${script.shots.length} shots, ${timeline.duration} s, sampled every ${dt} s (canvas ${height} px tall)`);
-console.log("shot      type      speed max/mean m/s  accel max m/s2  jerk max m/s3  bearing max deg/s  pitch max deg/s  look-at max m/s  lowest m");
+console.log("shot      type      speed max/mean m/s  accel max m/s2  jerk max m/s3  bearing max deg/s  pitch max deg/s  look-at max m/s  lowest m  steepest deg");
 for (const r of stats.shots) {
   const type = r.shot < 0 ? "(tour)" : script.shots[r.shot]!.type;
-  console.log(`${String(r.shot < 0 ? "all" : r.shot + 1).padEnd(9)} ${type.padEnd(9)} ${(f(r.maxSpeed) + " / " + f(r.meanSpeed)).padStart(18)} ${f(r.maxAccel).padStart(15)} ${f(r.maxJerk, 0).padStart(14)} ${f(r.maxBearingRate).padStart(18)} ${f(r.maxPitchRate).padStart(16)} ${f(r.maxLookSpeed).padStart(16)} ${f(r.minHeight, 0).padStart(9)}`);
+  console.log(`${String(r.shot < 0 ? "all" : r.shot + 1).padEnd(9)} ${type.padEnd(9)} ${(f(r.maxSpeed) + " / " + f(r.meanSpeed)).padStart(18)} ${f(r.maxAccel).padStart(15)} ${f(r.maxJerk, 0).padStart(14)} ${f(r.maxBearingRate).padStart(18)} ${f(r.maxPitchRate).padStart(16)} ${f(r.maxLookSpeed).padStart(16)} ${f(r.minHeight, 0).padStart(9)} ${f(r.maxPitch).padStart(13)}`);
 }
 console.log(`cuts: ${stats.cuts.length ? stats.cuts.map((c) => `${c.t} s (${c.jump} m)`).join(", ") : "none"}`);

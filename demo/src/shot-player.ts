@@ -30,7 +30,7 @@
  *   map's view when playing starts). A shot whose look-at point differs from where the camera is pointed starts with a
  *   cut, except `traverse`, which travels.
  */
-import { distanceForZoom, zoomForDistance } from "./camera.js";
+import { distanceForZoom, FOV, zoomForDistance } from "./camera.js";
 import { arcAt, DEFAULT_TRACK_MOTION, roundCorners, speedProfile, type TrackMotion } from "./track-motion.js";
 
 export interface LngLat { lng: number; lat: number }
@@ -82,6 +82,15 @@ export interface TrackShot extends ShotBase {
   timing?: { t: number[]; s: number[] };
   /** E031 (proposed): a point of interest the camera keeps looking at while it flies along the path (else the path `lead_m` ahead). */
   look_at?: LngLat;
+  /**
+   * E032 (proposed): with `look_at`, the steepest view allowed (degrees from straight down; default `TRACK_LOOK_MAX_PITCH_DEG`). The
+   * camera turns toward the point; a point nearer than this pitch allows is the map's centre, a farther one is kept in the upper part of
+   * the frame (`frame_place`, default `TRACK_LOOK_FRAME_PLACE`) with the pitch at the limit, the camera rising above `alt_m` when that needs it. A far point
+   * then does not lay the view flat (a flat view wants tiles to the horizon, E031 C).
+   */
+  max_pitch_deg?: number;
+  /** E032 (proposed): where a far point of interest is kept, as a fraction of the upper half of the frame (0: centre, 1: top edge). */
+  frame_place?: number;
 }
 export type Shot = HoldShot | CraneShot | TraverseShot | OrbitShot | DollyShot | TrackShot;
 
@@ -174,6 +183,18 @@ export function parseShotScript(json: unknown): ShotScript {
         const shot: TrackShot = { ...base, type: "track", path: points, offset_m: num(raw, "offset_m") ?? 0, alt_m, lead_m };
         const poi = point("look_at", false);
         if (poi) shot.look_at = poi;
+        const maxPitch = num(raw, "max_pitch_deg");
+        if (maxPitch !== undefined) {
+          if (!(maxPitch > 0 && maxPitch < 90)) throw new Error(`${where}: max_pitch_deg must be between 0 and 90`);
+          if (!poi) warnings.push(`${where}: max_pitch_deg is used with look_at only`);
+          shot.max_pitch_deg = maxPitch;
+        }
+        const place = num(raw, "frame_place");
+        if (place !== undefined) {
+          if (!(place >= 0 && place <= 1)) throw new Error(`${where}: frame_place must be between 0 and 1`);
+          if (!poi) warnings.push(`${where}: frame_place is used with look_at only`);
+          shot.frame_place = place;
+        }
         if (raw.motion !== undefined) {
           const m = raw.motion;
           if (!isObject(m)) throw new Error(`${where}: motion must be an object`);
@@ -231,6 +252,10 @@ export function resolveCamera(spec: CameraSpec, base: CameraState, look: LngLat,
 export const TRACK_TANGENT_HALF_WIDTH_M = 25;
 /** The smallest height of a track's camera above its look-at point (metres), so it never looks up or sideways along a slope. */
 export const TRACK_MIN_HEIGHT_M = 1;
+/** E032: a track's steepest view toward a point of interest when the script gives none (the tour's other shots use 55 to 62). */
+export const TRACK_LOOK_MAX_PITCH_DEG = 65;
+/** E032: where a far point of interest is kept, as a fraction of the upper half of the frame (0: the centre, 1: the top edge). */
+export const TRACK_LOOK_FRAME_PLACE = 0.6;
 const EARTH_RADIUS_M = 6378137;
 
 /** A track path in local metres (east, north) around its first point, with the arc length at each vertex. */
@@ -370,12 +395,28 @@ function trackCamera(shot: TrackShot, groundAt: GroundAt | undefined, e: (u: num
     const tx = ahead.x - behind.x, ty = ahead.y - behind.y, tn = Math.hypot(tx, ty) || 1;
     // Right of the direction of travel (x east, y north) is (ty, -tx).
     const cx = base.x + (shot.offset_m * ty) / tn, cy = base.y - (shot.offset_m * tx) / tn;
-    const dx = look.x - cx, dy = look.y - cy, h = Math.hypot(dx, dy);
-    const v = Math.max(TRACK_MIN_HEIGHT_M, base.v + shot.alt_m - look.v);
+    let aim = look;
+    let dx = look.x - cx, dy = look.y - cy, h = Math.hypot(dx, dy);
+    let camera = base.v + shot.alt_m; // the camera's height (same datum as the ground heights)
+    if (poi) {
+      // E032: the point's angle from straight down may be at most the pitch limit plus its place in the frame; above that the camera
+      // rises. Then, past the pitch limit, the centre moves toward the camera along the line to the point (the point stays in frame).
+      const maxPitch = (shot.max_pitch_deg ?? TRACK_LOOK_MAX_PITCH_DEG) * DEG, above = (shot.frame_place ?? TRACK_LOOK_FRAME_PLACE) * (FOV / 2);
+      const up = Math.max(TRACK_MIN_HEIGHT_M, camera - poi.v);
+      if (Math.atan2(h, up) > maxPitch + above) camera = poi.v + h / Math.tan(maxPitch + above);
+      const reach = Math.max(TRACK_MIN_HEIGHT_M, camera - poi.v) * Math.tan(maxPitch);
+      if (h > reach) {
+        const f = reach / h, x = cx + dx * f, y = cy + dy * f;
+        const g = groundAt?.(p.lng0 + x / p.kx, p.lat0 + y / p.ky);
+        aim = { x, y, v: g ?? poi.v };
+        dx *= f; dy *= f; h = reach;
+      }
+    }
+    const v = Math.max(TRACK_MIN_HEIGHT_M, camera - aim.v);
     const bearing = (h > 0.01 ? Math.atan2(dx, dy) : Math.atan2(tx, ty)) / DEG;
     return {
-      lng: p.lng0 + look.x / p.kx, lat: p.lat0 + look.y / p.ky, distance: Math.hypot(h, v), pitch: Math.atan2(h, v) / DEG, bearing,
-      ...(groundAt ? { elevation: look.v } : {}),
+      lng: p.lng0 + aim.x / p.kx, lat: p.lat0 + aim.y / p.ky, distance: Math.hypot(h, v), pitch: Math.atan2(h, v) / DEG, bearing,
+      ...(groundAt ? { elevation: aim.v } : {}),
     };
   };
 }

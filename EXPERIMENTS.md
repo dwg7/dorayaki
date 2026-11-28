@@ -1903,3 +1903,42 @@ The Sasebo tour's track now uses the planned motion at `time_scale` 1 (hfu: keep
 it later). `motion`, `time_scale` and `look_at` stay optional fields of `track`; the flight log stays as a pre-play check. Next: a
 framing rule for `look_at`; rates chosen per tour when wanted.
 
+
+## E032: framing a point of interest on a track (2026-11-28)
+
+### Question
+E031 C kept the bay in view from a track 80 m up, but a point 1.5 to 3 km away laid the view almost flat (pitch 88°), and the next shot
+(a dolly that keeps the pitch) came down to 12 m: tiles to the horizon. Can a framing rule keep the point in the frame without that?
+
+### Method
+Rule (`trackCamera`, shot-player.ts): the camera turns toward the point. A point nearer than the pitch limit `max_pitch_deg` allows
+(default 65°) is the map's centre, as before. A farther one is kept `frame_place` of the way up the upper half of the frame (default 0.6;
+the vertical field of view is 36.87°): the pitch stays at the limit, the centre moves toward the camera along the line to the point, and
+the camera rises above `alt_m` only when the point would otherwise leave its place. The Sasebo tour with the C track (motion, the bay at
+129.705 E 33.170 N): the old behaviour (emulated with `max_pitch_deg` 89.99, `frame_place` 1), **A** the defaults (`sasebo-e032a.json`;
+`sasebo-e031c.json` now plays the same), **B** looser (70°, 0.9; `sasebo-e032b.json`); B of E031 (looking ahead, no point) for reference.
+`npm run measure:flight`; `npm run measure:tour-demand` at 632 x 817, 2.4 MB/s, on the tile sizes of the production-recipe Sasebo
+archive (`dorayaki-sasebo-d24.pmtiles`, 538 tiles, the one on stars).
+
+### Measurements
+
+| tour | track: lowest / steepest | dolly after it: lowest / steepest | tiles, MB for the tour | track: new tiles, MB | dolly: new tiles, MB | wait (full EDF) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| E031 B (looks ahead) | 80 m / 62° | 81 m / 59° | 115, 89.5 | 10, 7.0 | 0 | 8.1 s |
+| old C | 80 m / 88° | 12 m / 87° | 240, 149.2 | 45, 13.1 | 90, 53.5 | 8.6 s |
+| A (65°, 0.6) | 403 m / 65° | 106 m / 65° | 122, 88.7 | 17, 6.1 | 0 | 8.1 s |
+| B (70°, 0.9) | 97 m / 70° | 86 m / 70° | 135, 99.9 | 30, 17.3 | 0 | 11.5 s |
+
+Speeds, accelerations and the bearing rate (1.0 °/s) of the track are unchanged by the rule. The closing dolly of old C reached 1,377 m/s
+(it closes from a very long, flat distance); A and B 590 and 17 m/s.
+
+### Observations
+- Keeping a far point in the frame at a moderate pitch means height: about a quarter of the distance at 65° and 0.6 (A rises to 400 to
+  760 m over a 1.5 to 3 km point), about a sixteenth at 70° and 0.9 (B stays near its 80 m). The rule makes that trade explicit.
+- Both rules halve old C's tiles (240 to 122 or 135) and remove the dolly's 90-tile burst; A is as cheap as looking ahead.
+- In the browser (A, stars, first visit): the bay stays in the upper frame along the road, tiles keep up (screens at 42 s and 96 s).
+- Human judgement: not yet.
+
+### Decision
+Proposed: `max_pitch_deg` and `frame_place` stay optional fields of `track` with `look_at`, defaults 65° and 0.6. Which variant reads
+better (A high and calm, B low and nearer the road) is for hfu to judge by eye.
