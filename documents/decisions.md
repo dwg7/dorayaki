@@ -48,7 +48,7 @@ Found by comparing the tile list the layer held (`packed: 0` on the empty ones) 
 - Before replacing a served file: check the target and the temporary file on the host first. On 2026-11-23 a command offered as a fallback was also run by the user after it
   had been done, and deleted the new file; Sasebo was 404 for about 2 minutes until it was uploaded again. When something offered as a fallback has been done, say so in the same turn.
 - Each change on its own branch and PR; never push to a branch whose PR is merged.
-- The site is rebuilt with all three TileJSON variables (`DORAYAKI_NUMAZU_TILEJSON`, `DORAYAKI_KAWAZU_TILEJSON`, `DORAYAKI_SASEBO_TILEJSON`); without them Numazu, Kawazu or Sasebo drop out.
+- The site is rebuilt with all four TileJSON variables (`DORAYAKI_NUMAZU_TILEJSON`, `DORAYAKI_KAWAZU_TILEJSON`, `DORAYAKI_SASEBO_TILEJSON`, `DORAYAKI_NAGASAKI_TILEJSON`); without them Numazu, Kawazu, Sasebo or Nagasaki drop out.
 
 ## Open (as of 2026-11-28)
 
