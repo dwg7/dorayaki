@@ -1,6 +1,6 @@
 # Datasets: Numazu, Kawazu, Sasebo and Open Nagasaki, with size and scale
 
-The tilesets built from real data, where they are hosted, and what they cost. Hosted on stars (Martin): `dorayaki-numazu` (version 6, `?v=20261127a`), `dorayaki-kawazu` (`?v=20261122a`), `dorayaki-sasebo` (32 sheets, production recipe D21 + D24, `?v=20261128a`). The sections below were separate documents until 2026-11-27 and keep their dates.
+The tilesets built from real data, where they are hosted, and what they cost. Hosted on stars (Martin): `dorayaki-numazu` (version 6, `?v=20261127a`), `dorayaki-kawazu` (`?v=20261122a`), `dorayaki-sasebo` (32 sheets, production recipe D21 + D24, `?v=20261128a`; historical once the prefecture tileset covers it), `dorayaki-nagasaki` (the growing prefecture tileset, D26: first stage 01JE, 994 sheets, `?v=20261129a`). The sections below were separate documents until 2026-11-27 and keep their dates.
 
 Commands named in the older sections below that are no longer in package.json (`build:tileset`, `merge:tilesets`, `demo:numazu`, `measure:*` other than `measure:codec` and `measure:quality`, `prototype:tile-scatter`, `compare:tile-build`) and `DORAYAKI_BLOCK_VERSION` were removed on 2026-11-27 (compaction, [decisions.md](decisions.md)); they are in Git at the tag `pre-compaction-2026-11-27`. Their results are in EXPERIMENTS.md.
 
@@ -796,3 +796,22 @@ TileJSON with `?v=20261128a` (zoom 13 to 17, the same bounds) and one tile of ea
 The older archive is kept as `/Volumes/dorayaki/archive/pmtiles/dorayaki-sasebo-32q.pmtiles`, the new one beside it as
 `dorayaki-sasebo-d24.pmtiles`. The demo and the site pin `?v=20261128a`. The tour on it: EXPERIMENTS.md, E029 addendum.
 
+
+## Nagasaki prefecture, first stage: 01JE (2026-11-29)
+
+The first stage of the growing prefecture tileset (D26): every Open Nagasaki sheet of the map sheet 01JE (994 sheets, Sasebo and its
+surroundings), built with the production recipe (D21 + D24) by `npm run produce:opennagasaki` with `INCREMENTAL=1` (each sheet scattered
+as its zip arrived, then its LAS removed), on aalto (Apple M1) with the work area on the external 2 TB SSD (D23).
+
+- Times: scatter 27,365 s (7.6 h, mostly waiting for the download), tile jobs and gather 18,041 s (5.0 h); orchestrator peak RSS 1.94 GB;
+  work directory peak about 24 GB.
+- Tiles: z13 67 (53.3 MB), z14 232 (202.5 MB), z15 748 (687.8 MB), z16 2,655 (1,455.9 MB), z17 9,899 (6,892.6 MB); 13,601 tiles.
+- Archive: 9,292,294,957 B, SHA-256 `16c013481b0c7ac99f684c4153e132cd019b88f71759a75ae103982520bc165c`.
+- Bounds 129.4986 to 129.9298 E, 32.9995 to 33.2708 N; zoom 13 to 17.
+
+Hosting: uploaded to stars under a temporary name (73 min over the same line as the download), SHA-256 equal on both sides, then renamed
+with `mv -n` to `~/data/dorayaki-nagasaki.pmtiles` (no file of that name before; hfu pre-approved this name and its later replacements
+as the tileset grows). Martin serves the 9.3 GB archive: TileJSON at `https://stars.optgeo.org/dorayaki-nagasaki?v=20261129a`, and one
+tile of each zoom 13 to 17 byte-identical to the local files. The demo lists it as `?fixture=nagasaki` (with the Sasebo tour); the site
+with `DORAYAKI_NAGASAKI_TILEJSON`. Next stages replace the archive under the same name with a new `?v=` (D26, order D27: Nagasaki city,
+then Nagayo, Togitsu, Omura, Kawatana).
