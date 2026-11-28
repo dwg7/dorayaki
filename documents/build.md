@@ -388,3 +388,14 @@ share has a floor from real gaps (foliage, sky) in the rectangle. The factor
 also thickens thin structures and widens the overlap at edges; that cost was
 not measured. A value near 1.3 is the working candidate; it is not the
 default yet.
+
+## Color matching between survey projects (E033, 2026-11-29)
+
+Open Nagasaki's survey projects carry different colors for the same kind of land (Saikai and Higashisonogi-Kawatana-Hasami bluer and
+brighter than Sasebo-Saza). `npm run color:stats` reads sampled sheets of every project of an index and writes a table: per project,
+the CIELAB mean and standard deviation of ground points (under 0.5 m above the lowest point within 15 m), raised points (over 2 m) and
+all points, and the sheet-to-project map. With `DORAYAKI_COLOR_MATCH=<table>`, the scatter step of `build:tiled` reads each LAS twice:
+first for its local ground (`GroundGrid`, 1 m cells), then to scatter, bringing every point's color to the reference project's
+statistics of its class (Reinhard's transfer in Lab; classes with fewer than 1,000 points use the whole project). The reference
+project's sheets and sheets missing from the table are left as they are. The shard format is unchanged; only the colors written
+differ, so a work area must be built with one table throughout. Measurements and the choice among four corrections: EXPERIMENTS.md E033.

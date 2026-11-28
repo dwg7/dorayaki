@@ -12,7 +12,7 @@
  *   archive  demo/tiles/<name>/ (tiles, tilejson.json, manifest.json) and demo/tiles/dorayaki-<name>.pmtiles, written from the tile files on disk one at a
  *            time (src/pmtiles-file.ts, E022 step 4): memory does not grow with the size of the archive.
  * A finished scatter file or tile job leaves a marker, so a rerun with the same work directory skips it. The recipe comes from the
- * environment: DORAYAKI_ADAPTIVE_LEVELS (required), _THICKNESS, _COLOR, _SPARSE, _SPARSE_SCALE, DORAYAKI_ZOOM_CELL_SCALE, _THICKNESS_SCALE, _COLOR_SCALE (E023), DORAYAKI_CLASS_PLANE,
+ * environment: DORAYAKI_COLOR_MATCH (E033: a color-match table, colors brought to its reference project at scatter), DORAYAKI_ADAPTIVE_LEVELS (required), _THICKNESS, _COLOR, _SPARSE, _SPARSE_SCALE, DORAYAKI_ZOOM_CELL_SCALE, _THICKNESS_SCALE, _COLOR_SCALE (E023), DORAYAKI_CLASS_PLANE,
  * DORAYAKI_TILE_COMPRESSION. The result does not depend on the number of workers (same bytes).
  * The work directory is removed at the end unless --keep is given.
  */
@@ -30,6 +30,7 @@ import { PmtilesCompression, PmtilesTileType } from "../src/pmtiles.js";
 import { writePmtilesFile } from "../src/pmtiles-file.js";
 import { PLANE_CLASS_SLOTS, planeClassSlot, planeOpacityOf, planeSlotToCode } from "../src/pointcloud/class-slots.js";
 import { forEachLasRecord, parseLasHeader } from "../src/pointcloud/las.js";
+import { colorMatcher, GroundGrid, sheetCode, type ColorMatchTable } from "../src/pointcloud/color-match.js";
 import { isStale, piecePaths } from "../src/pointcloud/tile-ledger.js";
 import { parseLasSpec } from "../src/pointcloud/las-spec.js";
 import { buildTilePieces, type TileBuildConfig } from "../src/pointcloud/tile-build.js";
@@ -43,6 +44,8 @@ const LOWER_ZOOMS = (process.env.DORAYAKI_LOWER_ZOOMS ?? "16,15").split(",").map
 if (LOWER_ZOOMS.some((z, i) => !Number.isInteger(z) || z >= 17 || z < 0 || LOWER_ZOOMS.indexOf(z) !== i)) throw new Error(`DORAYAKI_LOWER_ZOOMS must list distinct integers below 17, got ${process.env.DORAYAKI_LOWER_ZOOMS}`);
 const MIN_ZOOM = LOWER_ZOOMS.length > 0 ? LOWER_ZOOMS[LOWER_ZOOMS.length - 1]! : ZOOM;
 const classPlane = process.env.DORAYAKI_CLASS_PLANE === "1";
+/** E033: a color-match table (`npm run color:stats`); each sheet's colors are brought to the reference project's as they are scattered. */
+const colorMatchTable: ColorMatchTable | undefined = process.env.DORAYAKI_COLOR_MATCH ? JSON.parse(readFileSync(process.env.DORAYAKI_COLOR_MATCH, "utf8")) as ColorMatchTable : undefined;
 
 /** `16:2,15:1.5`: a number by zoom. */
 function parseZoomNumbers(name: string, spec: string): Record<number, number> {
@@ -129,12 +132,31 @@ function scatterJob([work, fiArg, zoneArg, specArg]: string[]): void {
   const buf = new Uint8Array(CHUNK * header.recordLength);
   let done = 0, kept = 0, clamped = 0;
   const t0 = performance.now();
-  while (done < header.count) {
-    const n = Math.min(CHUNK, header.count - done), want = n * header.recordLength;
+  const readChunk = (from: number, n: number): void => {
+    const want = n * header.recordLength;
     let got = 0;
-    while (got < want) { const r = readSync(fd, buf, got, want - got, header.offsetToPoints + done * header.recordLength + got); if (r === 0) throw new Error(`${spec.path} ended after ${done} records`); got += r; }
-    forEachLasRecord(buf, header, n, (e, nn, z, c, r, g, b, returns) => {
+    while (got < want) { const r = readSync(fd, buf, got, want - got, header.offsetToPoints + from * header.recordLength + got); if (r === 0) throw new Error(`${spec.path} ended after ${from} records`); got += r; }
+  };
+  // E033: the sheet's project's colors brought to the reference project's, by height class; the local ground comes from a first pass.
+  const project = colorMatchTable?.sheets[sheetCode(spec.path)];
+  const match = colorMatchTable ? colorMatcher(colorMatchTable, project) : undefined;
+  let ground: GroundGrid | undefined;
+  if (match) {
+    ground = new GroundGrid(header.min[0], header.min[1], header.max[0], header.max[1]);
+    for (let at = 0; at < header.count; at += CHUNK) {
+      const n = Math.min(CHUNK, header.count - at);
+      readChunk(at, n);
+      forEachLasRecord(buf, header, n, (e, nn, z, c, _r, _g, _b, returns) => { if (spec.keep(c, returns)) ground!.add(e, nn, z); });
+    }
+    ground.finish();
+  }
+  while (done < header.count) {
+    const n = Math.min(CHUNK, header.count - done);
+    readChunk(done, n);
+    forEachLasRecord(buf, header, n, (e, nn, z, c, r16, g16, b16, returns) => {
       if (!spec.keep(c, returns)) return;
+      let r = r16 >> 8, g = g16 >> 8, b = b16 >> 8;
+      if (match) [r, g, b] = match(r, g, b, ground!.above(e, nn, z));
       const loc = framer.locate(e, nn);
       if (loc.clamped) clamped++;
       const key = `${loc.x}_${loc.y}`;
@@ -148,7 +170,7 @@ function scatterJob([work, fiArg, zoneArg, specArg]: string[]): void {
       // A point clamped into its tile after stepping can lie millimetres outside it, and float32 rounds a value just under the width up to the
       // width (resolution 2e-5 m at 250 m): keep every point 0.1 mm inside [0, width).
       const hi = t.width - 1e-4;
-      writeShardRecord(t.view, t.n * SHARD_RECORD_BYTES, Math.min(hi, Math.max(0, loc.east)), Math.min(hi, Math.max(0, loc.south)), z, r >> 8, g >> 8, b >> 8, classPlane ? planeClassSlot(c, returns) : -1);
+      writeShardRecord(t.view, t.n * SHARD_RECORD_BYTES, Math.min(hi, Math.max(0, loc.east)), Math.min(hi, Math.max(0, loc.south)), z, r, g, b, classPlane ? planeClassSlot(c, returns) : -1);
       t.n++; t.total++; kept++;
       if (t.n * SHARD_RECORD_BYTES === BUF) flush(t);
     });
@@ -158,7 +180,7 @@ function scatterJob([work, fiArg, zoneArg, specArg]: string[]): void {
   for (const t of perTile.values()) flush(t);
   const tiles: Record<string, number> = {};
   for (const [k, t] of perTile) tiles[k] = t.total;
-  writeFileSync(`${work}/scatter-${fi}.json`, JSON.stringify({ file: spec.path, points: header.count, kept, clamped, seconds: (performance.now() - t0) / 1000, tiles }));
+  writeFileSync(`${work}/scatter-${fi}.json`, JSON.stringify({ file: spec.path, points: header.count, kept, clamped, seconds: (performance.now() - t0) / 1000, tiles, ...(colorMatchTable ? { colorProject: project ?? null, colorMatched: !!match } : {}) }));
 }
 
 // ---------------------------------------------------------------------------------------------------------------- tile
