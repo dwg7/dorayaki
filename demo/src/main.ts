@@ -84,8 +84,13 @@ const flag = (name: string, tileset: string): string | null =>
   new URLSearchParams(location.search).get(name) ?? TILESET_DEFAULTS[tileset]?.[name] ?? null;
 
 /** Tileset from `?fixture=`, defaulting to the bridge. */
-const requested = new URLSearchParams(location.search).get("fixture") ?? "bridge";
-const tileset: Tileset = isDemoTileset(requested) || isExternal(requested) ? requested : "bridge";
+/**
+ * Tileset from `?fixture=`. Without one: the growing prefecture tileset `nagasaki` (hfu, 2026-11-29: the site opens on real data), or the
+ * synthetic `bridge` where `nagasaki` is not listed (a site built without `DORAYAKI_NAGASAKI_TILEJSON`) or an unknown name is asked for.
+ */
+const fallback: Tileset = isExternal("nagasaki") ? "nagasaki" : "bridge";
+const requested = new URLSearchParams(location.search).get("fixture") ?? fallback;
+const tileset: Tileset = isDemoTileset(requested) || isExternal(requested) ? requested : fallback;
 
 const fixtureEl = document.getElementById("fixture") as HTMLElement;
 /** Layout C (`?ui=c`, layout-c.ts): controls on the left, one display in the bottom; built after the tileset links, before the map. */

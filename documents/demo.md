@@ -47,7 +47,7 @@ All optional; the camera is in the fragment, the rest in the query.
 
 | flag | effect |
 | --- | --- |
-| `?fixture=<name>` | tileset: `bridge`, `overhang`, `boundary`, `toy-gs`, or a real-data set listed in `EXTERNAL_TILESETS` of `demo/src/main.ts` (`numazu*`, `kawazu-*`; those under `demo/tiles/` exist only after building them) |
+| `?fixture=<name>` | tileset: `bridge`, `overhang`, `boundary`, `toy-gs`, or a real-data set listed in `EXTERNAL_TILESETS` of `demo/src/main.ts`; without it `nagasaki` (the growing prefecture tileset on stars, since 2026-11-29; `bridge` where it is not listed) (`numazu*`, `kawazu-*`; those under `demo/tiles/` exist only after building them) |
 | `?lod=<zoom>` | choose tiles and levels as if the map were at this zoom |
 | `?terrainshift=<metres>` | lower the terrain by this much (default 2): the DEM lies up to 2.4 m above the point cloud's ground and would hide splats there (E010) |
 | `?terrain=<exaggeration>` | add MapLibre terrain from stars' `mapterhorn-japan-bridge` Terrarium DEM. Needed for data far above sea level: without terrain the camera is relative to 0 m and high data vanishes or is magnified (NOTES.md) |
