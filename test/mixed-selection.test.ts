@@ -152,3 +152,19 @@ test("budget: maxZoom, a missing child and the splat limit are respected, and no
   assert.ok(few.every((x) => x.z === 15));
   assert.deepEqual(selectBudgetedTiles([], bounds, v, budget(1)), []);
 });
+
+test("E034: a ridge above the view's centre height gets finer tiles when the view knows the ground; the same ground everywhere changes nothing", () => {
+  // Top down at zoom 15.75 over ground at 200 m (as the centre says): every z15 tile stays z15. The western column is a ridge 300 m higher,
+  // so nearer the camera: its tiles are seen at about zoom 16.2 and are refined; the eastern column keeps z15.
+  const v = view({ zoom: 15.75, pitch: 0, bearing: 0 });
+  const boundary = tileLongitude({ z: 15, x: 29031, y: 13002 }, 0); // between the two z15 columns
+  const onRidge = (x: number) => x < boundary - 1e-9;
+  const flat = selectBudgetedTiles(all, bounds, v, budget(1e12));
+  assert.deepEqual(flat.map((t) => t.z), [15, 15, 15, 15]);
+  const sameGround = selectBudgetedTiles(all, bounds, { ...v, groundAt: () => 200 }, budget(1e12));
+  assert.deepEqual(sameGround.map(key).sort(), flat.map(key).sort(), "ground equal to the centre's: as before");
+  const withRidge = selectBudgetedTiles(all, bounds, { ...v, groundAt: (x) => (onRidge(x) ? 500 : 200) }, budget(1e12));
+  assert.ok(noOverlap(withRidge));
+  assert.ok(withRidge.filter((t) => onRidge(centreOf(t)[0])).every((t) => t.z === 16), "the ridge: z16");
+  assert.ok(withRidge.filter((t) => !onRidge(centreOf(t)[0])).every((t) => t.z === 15), "the valley: z15");
+});

@@ -15,12 +15,21 @@ import { asIndex, type TileIndex } from "./tile-index.js";
 
 const key = (t: TileAddress): string => `${t.z}/${t.x}/${t.y}`;
 
-/** Highest effective zoom over the tile's corners and centre (its nearest part to the camera, at the view's ground height). */
-function tileEffectiveZoom(t: TileAddress, camera: CameraModel, groundZ: number): number {
+/** Where a tile is sampled: its corners and centre, and (with the ground known, E034) the middles of its edges and its quarter points. */
+const SAMPLES = [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0.5]] as const;
+const GROUND_SAMPLES = [...SAMPLES, [0.5, 0], [0.5, 1], [0, 0.5], [1, 0.5], [0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]] as const;
+
+/**
+ * Highest effective zoom over the tile's sample points (its nearest part to the camera). Each point is at the view's ground height,
+ * or (E034) at the ground height of its own place when the view knows the ground: a tile on a ridge above the view's centre is nearer
+ * than the centre's height says, and deserves a finer zoom.
+ */
+function tileEffectiveZoom(t: TileAddress, camera: CameraModel, view: View): number {
   let best = -Infinity;
-  for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0.5]] as const) {
-    const [X, Y] = mercator(tileLongitude(t, u), tileLatitude(t, v));
-    const p: V3 = [(X - camera.mx) * camera.K, -(Y - camera.my) * camera.K, groundZ];
+  for (const [u, v] of view.groundAt ? GROUND_SAMPLES : SAMPLES) {
+    const lng = tileLongitude(t, u), lat = tileLatitude(t, v);
+    const [X, Y] = mercator(lng, lat);
+    const p: V3 = [(X - camera.mx) * camera.K, -(Y - camera.my) * camera.K, view.groundAt?.(lng, lat) ?? view.centreZ];
     best = Math.max(best, effectiveZoom(camera, p));
   }
   return best;
@@ -48,7 +57,7 @@ export function selectMixedTiles(candidates: TileIndex | readonly TileAddress[],
 
   const visit = (t: TileAddress): void => {
     const next = zooms.find((z) => z > t.z);
-    if (next === undefined || next > finest || tileEffectiveZoom(t, camera, view.centreZ) < next) { leaves.push(t); return; }
+    if (next === undefined || next > finest || tileEffectiveZoom(t, camera, view) < next) { leaves.push(t); return; }
     const k = 2 ** (next - t.z);
     const children: TileAddress[] = [];
     for (let dx = 0; dx < k; dx++) for (let dy = 0; dy < k; dy++) children.push({ z: next, x: t.x * k + dx, y: t.y * k + dy });
@@ -124,7 +133,7 @@ export function selectBudgetedTiles(candidates: TileIndex | readonly TileAddress
     used += costOf(t);
     const next = zooms.find((z) => z > t.z);
     if (next === undefined || next > finest) return;
-    const eff = tileEffectiveZoom(t, camera, view.centreZ);
+    const eff = tileEffectiveZoom(t, camera, view);
     if (eff >= next) open.push({ tile: t, eff });
   };
   for (const t of index.within(bounds, zooms[0]!)) add(t);

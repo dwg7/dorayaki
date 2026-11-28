@@ -18,6 +18,12 @@ export interface View {
   height: number;
   /** Height in metres of the point the camera looks at. */
   centreZ: number;
+  /**
+   * E034: the ground height (metres) at a point, where it is known (the terrain); the tile selection then measures each tile at its own
+   * ground instead of at `centreZ` (a ridge above the view's centre is nearer the camera). Undefined, or a point it returns no height
+   * for: `centreZ`.
+   */
+  groundAt?: (lng: number, lat: number) => number | null | undefined;
 }
 
 /** MapLibre's vertical field of view, radians. */
