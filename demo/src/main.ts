@@ -59,7 +59,7 @@ const EXTERNAL_TILESETS: Readonly<Record<string, string>> =
         sasebo: "tiles/sasebo-32q/tilejson.json",
         "sasebo-stars": "https://stars.optgeo.org/dorayaki-sasebo?v=20261128a",
         "sasebo-168": "tiles/sasebo-168/tilejson.json",
-        nagasaki: "https://stars.optgeo.org/dorayaki-nagasaki?v=20261129a",
+        nagasaki: "https://stars.optgeo.org/dorayaki-nagasaki?v=20261129b",
       };
 type ExternalTileset = string;
 type Tileset = DemoTileset | ExternalTileset;

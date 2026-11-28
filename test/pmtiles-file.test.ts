@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -109,5 +109,38 @@ test("an existing archive is replaced only when the new one is complete", () => 
     bad[1]!.read = () => { throw new Error("boom"); };
     assert.throws(() => writePmtilesFile(target, bad, OPTIONS), /boom/);
     assert.ok(readFileSync(target).equals(before), "the old archive is untouched");
+  });
+});
+
+test("through a symbolic link, the linked file is replaced and the temporary files stay beside it", () => {
+  withDir((dir) => {
+    mkdirSync(join(dir, "link"));
+    mkdirSync(join(dir, "disk"));
+    const real = join(dir, "disk", "g.pmtiles");
+    const link = join(dir, "link", "g.pmtiles");
+    writeFileSync(real, "old");
+    symlinkSync(real, link);
+    const tiles = tilesOf(5);
+    const seen: string[][] = [];
+    const fileTiles = asFileTiles(tiles).map((t) => ({ ...t, read: () => { seen.push(readdirSync(join(dir, "link"))); return t.read(); } }));
+    writePmtilesFile(link, fileTiles, OPTIONS);
+    assert.ok(seen.length > 0 && seen.every((names) => names.length === 1 && names[0] === "g.pmtiles"), "nothing is written beside the link");
+    assert.ok(lstatSync(link).isSymbolicLink(), "the link stays a link");
+    assert.ok(Buffer.from(readFileSync(real)).equals(Buffer.from(writePmtiles(tiles, OPTIONS))));
+    assert.deepEqual(readdirSync(join(dir, "disk")), ["g.pmtiles"]);
+  });
+});
+
+test("a link to a file not yet written (relative target) is followed too", () => {
+  withDir((dir) => {
+    mkdirSync(join(dir, "link"));
+    mkdirSync(join(dir, "disk"));
+    const link = join(dir, "link", "h.pmtiles");
+    symlinkSync("../disk/h.pmtiles", link);
+    const tiles = tilesOf(5);
+    writePmtilesFile(link, asFileTiles(tiles), OPTIONS);
+    assert.ok(lstatSync(link).isSymbolicLink());
+    assert.ok(Buffer.from(readFileSync(join(dir, "disk", "h.pmtiles"))).equals(Buffer.from(writePmtiles(tiles, OPTIONS))));
+    assert.deepEqual(readdirSync(join(dir, "link")), ["h.pmtiles"]);
   });
 });

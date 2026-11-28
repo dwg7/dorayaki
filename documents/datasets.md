@@ -811,7 +811,21 @@ as its zip arrived, then its LAS removed), on aalto (Apple M1) with the work are
 
 Hosting: uploaded to stars under a temporary name (73 min over the same line as the download), SHA-256 equal on both sides, then renamed
 with `mv -n` to `~/data/dorayaki-nagasaki.pmtiles` (no file of that name before; hfu pre-approved this name and its later replacements
-as the tileset grows). Martin serves the 9.3 GB archive: TileJSON at `https://stars.optgeo.org/dorayaki-nagasaki?v=20261129a`, and one
+as the tileset grows). Martin served the 9.3 GB archive: TileJSON at `https://stars.optgeo.org/dorayaki-nagasaki?v=20261129a`, and one
 tile of each zoom 13 to 17 byte-identical to the local files. The demo lists it as `?fixture=nagasaki` (with the Sasebo tour); the site
 with `DORAYAKI_NAGASAKI_TILEJSON`. Next stages replace the archive under the same name with a new `?v=` (D26, order D27: Nagasaki city,
 then Nagayo, Togitsu, Omura, Kawatana).
+
+### 01JE with color matching (2026-11-29, `?v=20261129b`)
+
+The same 994 sheets rebuilt with color matching (E033, D28; table `color-match-01je.json`, reference Sasebo-Saza): 992 sheets matched,
+the 2 Hirado-Matsuura sheets left as they are (their project has no statistics in the table yet). Same recipe otherwise (before E035).
+
+- Times: scatter 5,233 s (the zips were on disk), tile jobs and gather 15,814 s (4.4 h); orchestrator peak RSS 1.88 GB; work directory peak
+  about 21 GB.
+- Tiles: z13 67 (45.0 MB), z14 232 (179.6 MB), z15 748 (618.5 MB), z16 2,655 (1,364.8 MB), z17 9,899 (6,891.6 MB).
+- Archive: 9,099,795,330 B, SHA-256 `96f92c0ba59c771603266290b221e1814c036637b5f1e2e12a214a76c509eae0`.
+
+Hosting: target and temporary name checked first; uploaded as `.dorayaki-nagasaki.pmtiles.new.1129b` (26 min), size and SHA-256 equal on the
+host, `rm` of the old, 8 s, `mv -n` (pre-approved by hfu). Checked afterwards: TileJSON with `?v=20261129b` (zoom 13 to 17, same bounds)
+and one tile of each zoom 13 to 17 byte-identical to the local files. The demo and the site pin `?v=20261129b`.
