@@ -7,7 +7,7 @@
  * behind them in chunks. Memory is the index (a few dozen bytes per tile) plus the largest tile, however big the archive;
  * the disk holds the tile data twice for a moment. E022 step 4 (documents/build.md).
  */
-import { closeSync, openSync, readSync, renameSync, rmSync, writeSync } from "node:fs";
+import { closeSync, lstatSync, openSync, readSync, realpathSync, renameSync, rmSync, writeSync } from "node:fs";
 
 import { pmtilesHead, sortedIndex, type PmtilesIndexEntry, type PmtilesOptions } from "./pmtiles.js";
 
@@ -28,10 +28,13 @@ function writeAll(fd: number, bytes: Uint8Array): void {
 
 /**
  * Writes the archive to `path` (through `<path>.tmp` files, so a failed run leaves no half archive under the name).
+ * When `path` is a symbolic link, the archive replaces the file it points to and the `.tmp` files are written beside that file:
+ * an archive kept on another disk through a link does not need its size twice on the disk of the link.
  * @returns the archive's size in bytes
  */
-export function writePmtilesFile(path: string, tiles: readonly PmtilesFileTile[], options: PmtilesOptions): number {
+export function writePmtilesFile(linkPath: string, tiles: readonly PmtilesFileTile[], options: PmtilesOptions): number {
   if (tiles.length === 0) throw new RangeError("no tiles");
+  const path = isSymlink(linkPath) ? realpathSync(linkPath) : linkPath;
   const order = sortedIndex(tiles);
   const dataPath = `${path}.data.tmp`;
   const outPath = `${path}.tmp`;
@@ -75,5 +78,13 @@ export function writePmtilesFile(path: string, tiles: readonly PmtilesFileTile[]
     if (outFd >= 0) closeSync(outFd);
     rmSync(dataPath, { force: true });
     rmSync(outPath, { force: true });
+  }
+}
+
+function isSymlink(path: string): boolean {
+  try {
+    return lstatSync(path).isSymbolicLink();
+  } catch {
+    return false;
   }
 }
