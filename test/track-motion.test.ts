@@ -63,7 +63,7 @@ test("E032 a far point of interest: the view turns toward it, the pitch stays un
   const far = { lng: 129.70, lat: 33.17 }; // 1 to 3 km away, the camera 80 m up: unlimited, the view would be almost level
   const start = cameraOfMapView({ lng: 129.72, lat: 33.17, zoom: 16, pitch: 60, bearing: 0 }, 800);
   const kx = 6378137 * (Math.PI / 180) * Math.cos(33.17 * (Math.PI / 180)), ky = 6378137 * (Math.PI / 180);
-  for (const [extra, limit] of [[{}, 65], [{ max_pitch_deg: 50 }, 50]] as const) {
+  for (const [extra, limit, place] of [[{}, 70, 0.9], [{ max_pitch_deg: 65, frame_place: 0.6 }, 65, 0.6], [{ max_pitch_deg: 50 }, 50, 0.9]] as const) {
     const s = parseShotScript({ shots: [{ type: "track", path, offset_m: 60, alt_m: 80, motion: {}, look_at: far, ...extra }] });
     assert.equal(s.warnings.length, 0);
     const tl = buildTimeline(s.shots, start, 800);
@@ -76,9 +76,9 @@ test("E032 a far point of interest: the view turns toward it, the pitch stays un
       const toPoint = Math.atan2(-ce, -cn) / (Math.PI / 180);
       assert.ok(Math.abs(((toPoint - c.bearing + 540) % 360) - 180) < 0.01, "the bearing is toward the point");
       const fromNadir = Math.atan2(Math.hypot(ce, cn), v) / (Math.PI / 180);
-      assert.ok(fromNadir > c.pitch && fromNadir <= c.pitch + 0.6 * 36.87 / 2 + 1e-6, `the point ${fromNadir.toFixed(1)} deg from straight down, inside the frame`);
+      assert.ok(fromNadir > c.pitch && fromNadir <= c.pitch + place * 36.87 / 2 + 1e-6, `the point ${fromNadir.toFixed(1)} deg from straight down, inside the frame`);
       assert.ok(v >= 80 - 1e-6, "never below alt_m");
-      if (fromNadir < c.pitch + 0.6 * 36.87 / 2 - 1e-3) assert.ok(Math.abs(v - 80) < 1e-6, "raised only when the point would leave its place");
+      if (fromNadir < c.pitch + place * 36.87 / 2 - 1e-3) assert.ok(Math.abs(v - 80) < 1e-6, "raised only when the point would leave its place");
     }
   }
   assert.match(parseShotScript({ shots: [{ type: "track", duration_s: 10, path, alt_m: 80, max_pitch_deg: 60 }] }).warnings[0]!, /look_at only/);

@@ -1937,8 +1937,9 @@ Speeds, accelerations and the bearing rate (1.0 °/s) of the track are unchanged
   760 m over a 1.5 to 3 km point), about a sixteenth at 70° and 0.9 (B stays near its 80 m). The rule makes that trade explicit.
 - Both rules halve old C's tiles (240 to 122 or 135) and remove the dolly's 90-tile burst; A is as cheap as looking ahead.
 - In the browser (A, stars, first visit): the bay stays in the upper frame along the road, tiles keep up (screens at 42 s and 96 s).
-- Human judgement: not yet.
+- Human judgement: hfu watched A and B in the browser and chose B (low, nearer the road).
 
 ### Decision
-Proposed: `max_pitch_deg` and `frame_place` stay optional fields of `track` with `look_at`, defaults 65° and 0.6. Which variant reads
-better (A high and calm, B low and nearer the road) is for hfu to judge by eye.
+`max_pitch_deg` and `frame_place` stay optional fields of `track` with `look_at`; the defaults are now B's, 70° and 0.9 (hfu,
+2026-11-28; `sasebo-e032a.json` writes A's values out, `sasebo-e031c.json` now plays as B). Still a proposal for tours: the Sasebo tour
+itself keeps looking ahead.
