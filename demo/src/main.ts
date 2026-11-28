@@ -15,7 +15,7 @@ import { TileStreamer } from "./tile-streamer.js";
 import { keepZoomAcrossPans } from "./pan-zoom-keeper.js";
 import { terrainLift } from "./terrain-lift.js";
 import { keepCameraClearance } from "./camera-clearance.js";
-import { cameraOfMapView, parseShotScript, playShots, scriptDuration, type GroundAt } from "./shot-player.js";
+import { cameraOfMapView, parseShotScript, playShots, scriptDuration, type GroundAt, type TourHandle } from "./shot-player.js";
 import { nextRequests, planTour, waitBeforePlaying } from "./tour-plan.js";
 import { isShotControlEvent, ShotControl } from "./shot-control.js";
 import { buildSliders } from "./controls.js";
@@ -565,7 +565,7 @@ map.on("load", () => {
         if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
         const script = parseShotScript(await r.json());
         for (const w of script.warnings) console.warn(`shots: ${w}`);
-        let stop: (() => void) | undefined;
+        let stop: TourHandle | undefined;
         let index = 0, time = 0, duration = 0;
         // E029 (default with `?mixed=1`; `?route=0` keeps only the 1.5 and 3 s look-ahead): plan the tour's tiles, fetch them in deadline
         // order, wait before playing until the measured rate can deliver them in time (at most 30 s), keep them while the tour plays.
@@ -588,7 +588,8 @@ map.on("load", () => {
           const bytesBefore = e028.fetches.reduce((n, f) => n + f.bytes, 0);
           scheduler = setInterval(() => {
             const now = performance.now();
-            const tourTime = tourStart === undefined ? 0 : (now - tourStart) / 1000;
+            // The tour's own clock (the player's media time: it follows the rate, pauses and seeks).
+            const tourTime = tourStart === undefined ? 0 : stop?.time() ?? time;
             streamer.request(nextRequests(needs, tourTime, (k) => streamer.state(k), Math.max(0, 6 - streamer.inflightCount), 120e6).map((n) => n.tile));
             if (tourStart !== undefined) return;
             // Waiting: the rate so far (bytes arrived since planning over the time since), and whether it delivers the rest in time.
@@ -618,11 +619,12 @@ map.on("load", () => {
               }
             } } : {}),
             ignoreInput: isShotControlEvent,
+            rate: control.rate,
             onShot: (i, shot) => { index = i; e028.tour.shot = i; console.info(`shots: ${i + 1}/${script.shots.length} ${shot.type} (${shot.duration_s} s)`); },
             onFrame: (t, d) => {
               time = t; duration = d;
               e028.tour.s = t;
-              control.show({ kind: "playing", index, count: script.shots.length, type: script.shots[index]!.type, time: t, duration: d });
+              control.show({ kind: "playing", index, count: script.shots.length, type: script.shots[index]!.type, time: t, duration: d, rate: stop?.rate() ?? control.rate });
             },
             onEnd: (reason) => {
               stop = undefined;
@@ -632,6 +634,8 @@ map.on("load", () => {
             },
           });
         };
+        control.onSeek = (f) => stop?.seek(f * stop.duration);
+        control.onRate = (r) => stop?.setRate(r);
         control.onButton = () => {
           if (stop) stop();
           else if (scheduler) { endRoute(); control.show({ kind: "ready", count: script.shots.length, duration: scriptDuration(script) }); } // Stop while waiting

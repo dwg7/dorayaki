@@ -498,6 +498,24 @@ export interface PlayOptions {
   groundAt?: GroundAt;
   /** The frame clock (default: the browser's requestAnimationFrame); tests pass their own. */
   frames?: FrameClock;
+  /**
+   * Playback rate at the start (default 1): tour seconds per wall-clock second. Negative plays backward (rewind), 0 pauses. It multiplies
+   * any track's own `time_scale`. Change it while playing with the handle's `setRate`. A negative rate at the start plays from the end.
+   */
+  rate?: number;
+}
+
+/**
+ * What `playShots` returns: calling it stops the tour (as before); `setRate` changes the playback rate (negative: backward, 0: pause),
+ * `seek` jumps to a tour time in seconds (clamped to the tour), `time` and `rate` read the current ones, `duration` is the tour's length.
+ */
+export interface TourHandle {
+  (): void;
+  setRate(rate: number): void;
+  seek(time: number): void;
+  time(): number;
+  rate(): number;
+  readonly duration: number;
 }
 
 export interface FrameClock { request(callback: (now: number) => void): number; cancel(id: number): void }
@@ -512,9 +530,12 @@ const INTERRUPTS = ["pointerdown", "wheel", "touchstart", "keydown"] as const;
 
 /**
  * Plays the script on the map from the current view, one `jumpTo` per animation frame. Any pointer, wheel, touch or key
- * input on the map stops it at once and leaves the camera where it is. Returns a function that stops it.
+ * input on the map stops it at once and leaves the camera where it is. Returns a function that stops it, which also carries
+ * the playback rate and seeking (`TourHandle`). The tour's time is a media clock: each frame adds the wall-clock seconds since the
+ * last frame times the rate, so the camera at any time is the same however it was reached (the timeline is a pure function of time).
+ * Playing forward ends at the tour's end ("done"); playing backward stops at its start and waits there.
  */
-export function playShots(map: PlayerMap, script: ShotScript, options: PlayOptions = {}): () => void {
+export function playShots(map: PlayerMap, script: ShotScript, options: PlayOptions = {}): TourHandle {
   const c = map.getCenter();
   const heightPx = map.getCanvas().clientHeight;
   // With terrain, or with the caller's `groundAt`, the player sets the look-at point's height itself (see the file comment) and
@@ -529,7 +550,8 @@ export function playShots(map: PlayerMap, script: ShotScript, options: PlayOptio
   if (ownsHeight) map.setCenterClampedToGround!(false);
   const container = map.getContainer();
   const frames = options.frames ?? browserFrames;
-  let frame = 0, startedAt: number | undefined, shown = -1, ended = false, lastAhead = -Infinity;
+  let frame = 0, last: number | undefined, rate = finiteRate(options.rate ?? 1), shown = -1, ended = false, lastAhead = -Infinity;
+  let time = rate < 0 ? timeline.duration : 0; // played backward from the start: from the end
   const end = (reason: "done" | "user" | "stopped"): void => {
     if (ended) return;
     ended = true;
@@ -542,24 +564,36 @@ export function playShots(map: PlayerMap, script: ShotScript, options: PlayOptio
   for (const type of INTERRUPTS) container.addEventListener(type, onUser, { capture: true });
   const tick = (now: number): void => {
     if (ended) return;
-    startedAt ??= now;
-    const time = (now - startedAt) / 1000;
+    time = Math.min(timeline.duration, Math.max(0, time + (last === undefined ? 0 : ((now - last) / 1000) * rate)));
+    last = now;
     const { camera, index } = sampleTimeline(timeline, time);
     if (index !== shown && index >= 0) { shown = index; options.onShot?.(index, script.shots[index]!); }
     options.onFrame?.(Math.min(time, timeline.duration), timeline.duration);
     if (options.onAhead && now - lastAhead >= (options.aheadEvery ?? 500)) {
       lastAhead = now;
       const h = map.getCanvas().clientHeight, maxPitch = map.getMaxPitch();
-      const views = (options.ahead ?? [1.5, 3]).filter((dt) => time + dt < timeline.duration).map((dt) => mapViewOf(sampleTimeline(timeline, time + dt).camera, h, maxPitch));
+      // Ahead in the direction of play, by tour seconds (the wall-clock lead times the rate); none while paused.
+      const views = rate === 0 ? [] : (options.ahead ?? [1.5, 3]).map((dt) => time + dt * rate).filter((t) => t > 0 && t < timeline.duration).map((t) => mapViewOf(sampleTimeline(timeline, t).camera, h, maxPitch));
       if (views.length > 0) options.onAhead(views);
     }
     map.jumpTo(mapViewOf(camera, map.getCanvas().clientHeight, map.getMaxPitch()));
-    if (time >= timeline.duration) { end("done"); return; }
+    if (time >= timeline.duration && rate > 0) { end("done"); return; }
     frame = frames.request(tick);
   };
   frame = frames.request(tick);
-  return () => end("stopped");
+  const handle = (() => end("stopped")) as TourHandle;
+  handle.setRate = (r) => { rate = finiteRate(r); };
+  handle.seek = (t) => { if (Number.isFinite(t)) { time = Math.min(timeline.duration, Math.max(0, t)); lastAhead = -Infinity; } };
+  handle.time = () => time;
+  handle.rate = () => rate;
+  (handle as { duration: number }).duration = timeline.duration;
+  return handle;
 }
+
+const finiteRate = (r: number): number => (Number.isFinite(r) ? r : 1);
+
+/** The rates the demo offers (shot-control.ts): backward, slower, and faster. */
+export const PLAYBACK_RATES: readonly number[] = [-4, -2, -1, 0.5, 1, 2, 3, 4, 8];
 
 // ---------------------------------------------------------------------------------------------------------------- status
 
@@ -570,7 +604,7 @@ export type PlaybackState =
   | { kind: "buffering"; elapsed: number; wait: number }
   | { kind: "ready"; count: number; duration: number }
   | { kind: "error"; message: string }
-  | { kind: "playing"; index: number; count: number; type: Shot["type"]; time: number; duration: number }
+  | { kind: "playing"; index: number; count: number; type: Shot["type"]; time: number; duration: number; rate?: number }
   | { kind: "done"; duration: number }
   | { kind: "user" | "stopped"; time: number; duration: number };
 
@@ -595,7 +629,11 @@ export function describePlayback(state: PlaybackState): { text: string; button?:
     }
     case "ready": return { text: `Camera tour: ${state.count} shots, ${seconds(state.duration)} s`, button: "Play tour", progress: 0 };
     case "error": return { text: `Shots: ${state.message}`, progress: 0 };
-    case "playing": return { text: `▶ Playing ${state.index + 1}/${state.count} · ${state.type} · ${seconds(state.time)} / ${seconds(state.duration)} s`, button: "Stop", progress: state.time / state.duration, lamp: "green" };
+    case "playing": {
+      const r = state.rate ?? 1;
+      const mark = r === 0 ? "⏸ Paused" : r < 0 ? `◀◀ ${-r}×` : r === 1 ? "▶ Playing" : `▶▶ ${r}×`;
+      return { text: `${mark} ${state.index + 1}/${state.count} · ${state.type} · ${seconds(state.time)} / ${seconds(state.duration)} s`, button: "Stop", progress: state.time / state.duration, lamp: "green" };
+    }
     case "done": return { text: `■ Finished (${seconds(state.duration)} s)`, button: "Replay", progress: 1 };
     case "user": return { text: `⏸ Stopped by your input at ${seconds(state.time)} / ${seconds(state.duration)} s`, button: "Replay", progress: state.time / state.duration };
     case "stopped": return { text: `■ Stopped at ${seconds(state.time)} / ${seconds(state.duration)} s`, button: "Replay", progress: state.time / state.duration };
