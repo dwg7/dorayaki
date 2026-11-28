@@ -252,10 +252,10 @@ export function resolveCamera(spec: CameraSpec, base: CameraState, look: LngLat,
 export const TRACK_TANGENT_HALF_WIDTH_M = 25;
 /** The smallest height of a track's camera above its look-at point (metres), so it never looks up or sideways along a slope. */
 export const TRACK_MIN_HEIGHT_M = 1;
-/** E032: a track's steepest view toward a point of interest when the script gives none (the tour's other shots use 55 to 62). */
-export const TRACK_LOOK_MAX_PITCH_DEG = 65;
+/** E032: a track's steepest view toward a point of interest when the script gives none (hfu chose 70 with 0.9 by eye, 2026-11-28). */
+export const TRACK_LOOK_MAX_PITCH_DEG = 70;
 /** E032: where a far point of interest is kept, as a fraction of the upper half of the frame (0: the centre, 1: the top edge). */
-export const TRACK_LOOK_FRAME_PLACE = 0.6;
+export const TRACK_LOOK_FRAME_PLACE = 0.9;
 const EARTH_RADIUS_M = 6378137;
 
 /** A track path in local metres (east, north) around its first point, with the arc length at each vertex. */

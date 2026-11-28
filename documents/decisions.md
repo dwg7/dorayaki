@@ -62,6 +62,8 @@ Found by comparing the tile list the layer held (`packed: 0` on the empty ones) 
   Color by splat tilt (slope and/or aspect of the normal; aspect is axial because the normal's sign carries no meaning) is prototyped in the demo.
 - Real-drag behavior of the zoom ease and of `?mixed=1`; other browsers and GPUs; seams checked in a few views only.
 - Not measured against 3D Tiles: Draco or meshopt, a real 3D Tiles tool's output, level-of-detail overhead, rendering cost.
+- **User interface**: hfu's tentative reference is Open MCT (instrument panels, a time axis below); not now, since Open MCT itself needs
+  much customizing (2026-11-28).
 - Next-step candidates to always offer: the three visual ideas (splat look, vivid color, false-color by class).
 
 - The national-survey slides (2026-11-25) were written for about 1.5 km2; the hosted area is now about 17 km2. This session has not told the slides session.
