@@ -23,7 +23,7 @@ export interface FlightSample {
 
 export interface FlightStats {
   /** Per shot index (and -1 for the whole tour): maxima, and the mean speed. */
-  shots: Array<{ shot: number; maxSpeed: number; meanSpeed: number; maxAccel: number; maxJerk: number; maxBearingRate: number; maxPitchRate: number; maxLookSpeed: number; minHeight: number }>;
+  shots: Array<{ shot: number; maxSpeed: number; meanSpeed: number; maxAccel: number; maxJerk: number; maxBearingRate: number; maxPitchRate: number; maxLookSpeed: number; minHeight: number; maxPitch: number }>;
   cuts: Array<{ t: number; jump: number }>;
 }
 
@@ -72,13 +72,14 @@ export function flightStats(s: readonly FlightSample[], cutSpeed = 2000): Flight
   const rows = new Map<number, FlightStats["shots"][number] & { sum: number; count: number }>();
   const row = (k: number) => {
     let r = rows.get(k);
-    if (!r) { r = { shot: k, maxSpeed: 0, meanSpeed: 0, maxAccel: 0, maxJerk: 0, maxBearingRate: 0, maxPitchRate: 0, maxLookSpeed: 0, minHeight: Infinity, sum: 0, count: 0 }; rows.set(k, r); }
+    if (!r) { r = { shot: k, maxSpeed: 0, meanSpeed: 0, maxAccel: 0, maxJerk: 0, maxBearingRate: 0, maxPitchRate: 0, maxLookSpeed: 0, minHeight: Infinity, maxPitch: 0, sum: 0, count: 0 }; rows.set(k, r); }
     return r;
   };
   for (let i = 1; i < n; i++) {
     for (const k of [s[i]!.shot, -1]) {
       const r = row(k);
       r.minHeight = Math.min(r.minHeight, s[i]!.up);
+      r.maxPitch = Math.max(r.maxPitch, s[i]!.pitch);
       if (cut[i - 1]) continue;
       const v = speed[i - 1]!;
       r.maxSpeed = Math.max(r.maxSpeed, v); r.sum += v; r.count++;
