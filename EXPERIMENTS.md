@@ -1943,3 +1943,48 @@ Speeds, accelerations and the bearing rate (1.0 °/s) of the track are unchanged
 `max_pitch_deg` and `frame_place` stay optional fields of `track` with `look_at`; the defaults are now B's, 70° and 0.9 (hfu,
 2026-11-28; `sasebo-e032a.json` writes A's values out, `sasebo-e031c.json` now plays as B). Still a proposal for tours: the Sasebo tour
 itself keeps looking ahead.
+
+## E033: bringing survey projects to one color (2026-11-29)
+
+### Question
+On the first prefecture stage (01JE), the Saikai and the Higashisonogi-Kawatana-Hasami projects look blue and bright next to the
+Sasebo-Saza project. A decoding error, or a real difference? If real, which correction brings them together best?
+
+### Diagnosis
+All three projects are LAS 1.2, point format 2, 16-bit color, every point unclassified (class 1). The colors themselves differ: medians
+of one sheet each (16-bit) R/G/B 16.7k/20.8k/18.2k (Sasebo), 21.8k/29.8k/33.4k (Saikai), 23.1k/30.1k/30.3k (Higashisonogi). A real
+difference of the projects' imagery (hfu: haze comes in easily from a helicopter), so a correction, not a fix. The project of a sheet is
+the directory of its path in the Open Nagasaki index.
+
+### Small trial (four corrections)
+Two seams where projects meet: a, Kawatana north (01JE7721 to 7724, Sasebo against Higashisonogi, on land); b, Hario strait
+(01JE8522, 8611, 7544, Saikai against Sasebo, across about 150 m of water). About 500,000 points per sheet, height above the lowest
+point within 15 m for classes, GSI seamless photo z17 (126 tiles) as the outside reference. `scripts/e033-color-trial/`.
+Reference: the Sasebo-Saza project (hfu).
+
+| correction | a: seam dE (all) | b: seam dE ground | b: seam dE all | dE to the photo, other project (a / b) |
+| --- | ---: | ---: | ---: | ---: |
+| M0 none | 15.5 | 18.1 | 21.0 | 23.4 / 12.6 |
+| M1 Reinhard, whole project | 3.2 | 6.5 | 2.3 | 11.4 / 17.7 |
+| M2 Reinhard per height class | 2.7 | 0.6 | 2.3 | 17.9 / 14.9 |
+| M3 Reinhard on the seam band | 1.3 | 6.6 | 0.9 | 17.6 / 18.5 |
+| M4 affine to the GSI photo | 18.7 | 2.7 | 4.5 | 6.9 / 8.3 |
+
+- The statistical corrections (M1 to M3) take the seam from 15 to 21 down to 1 to 3. M3 is best at the seam it was fitted on but
+  needs the projects to touch; M2 is best on the ground.
+- The GSI photo has its own unevenness (hfu's warning): bluish at Hario (Sasebo's own points differ from it by 15.7 there, by 3.2 at
+  Kawatana, where it seems to share the imagery), with a seam of its own at Kawatana; fitting ground points to it flattens the canopy.
+  Not a reference.
+
+### Built (M2, baked in at scatter)
+`npm run color:stats` over 01JE (12 sheets per project): Lab means ground / raised: Sasebo-Saza 52.4 -2.2 4.1 / 31.8 -5.6 3.1;
+Higashisonogi 66.0 -2.7 -2.9 / 50.7 -6.4 -6.0; Saikai 55.5 -2.8 -6.6 / 45.6 -6.0 -8.9; Hirado-Matsuura 58.7 -1.4 1.5 / 47.0 -5.1 2.0.
+The other projects are brighter (L +14 to +19 in the canopy) and bluer (b* negative against Sasebo's positive). `build:tiled` with
+`DORAYAKI_COLOR_MATCH` on the seven trial sheets: in the demo the blue cast is gone on both seams and the matched sides read as the
+same land as Sasebo's (`data/color-trial/e033-ab.png`, not in Git). The scatter reads each LAS twice (about 1.6 times the scatter time
+of these sheets).
+
+### Decision
+Kept: M2 baked in at scatter, Sasebo-Saza as the reference (hfu, 2026-11-29: "それが勇気だよ"). The prefecture work area is built with one
+table throughout; the table grows with the projects (computed again when a new project arrives; the projects already built keep theirs
+unless rebuilt). Open: thresholds of the height classes; whether the reference's own sheets vary (not corrected).
