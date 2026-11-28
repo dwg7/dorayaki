@@ -87,7 +87,8 @@ function recipe(): TileBuildConfig {
     cellScale: Number(process.env.DORAYAKI_ZOOM_CELL_SCALE ?? 1),
     // E025: a coarser cell at z17 itself (default 1).
     finestCellScale: Number(process.env.DORAYAKI_Z17_CELL_SCALE ?? 1),
-    ...(process.env.DORAYAKI_MERGE_MAX_SCALE ? { maxMergeScale: Number(process.env.DORAYAKI_MERGE_MAX_SCALE) } : {}),
+    // E026: the largest merge step a target may take; E035: by zoom (`17:2`; a zoom not listed keeps 64).
+    ...(process.env.DORAYAKI_MERGE_MAX_SCALE ? { maxMergeScale: /^\d+$/.test(process.env.DORAYAKI_MERGE_MAX_SCALE) ? Number(process.env.DORAYAKI_MERGE_MAX_SCALE) : parseZoomNumbers("DORAYAKI_MERGE_MAX_SCALE", process.env.DORAYAKI_MERGE_MAX_SCALE) } : {}),
     // E027: drop splats whose long axis is under k pixels at their zoom (`16:2,15:2,14:2,13:2`).
     ...(process.env.DORAYAKI_MIN_LONG_AXIS_PX ? { minLongAxisPx: parseZoomNumbers("DORAYAKI_MIN_LONG_AXIS_PX", process.env.DORAYAKI_MIN_LONG_AXIS_PX) } : {}),
     thicknessScale: Number(process.env.DORAYAKI_ZOOM_THICKNESS_SCALE ?? 1),
