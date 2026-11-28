@@ -130,3 +130,17 @@ test("through a symbolic link, the linked file is replaced and the temporary fil
     assert.deepEqual(readdirSync(join(dir, "disk")), ["g.pmtiles"]);
   });
 });
+
+test("a link to a file not yet written (relative target) is followed too", () => {
+  withDir((dir) => {
+    mkdirSync(join(dir, "link"));
+    mkdirSync(join(dir, "disk"));
+    const link = join(dir, "link", "h.pmtiles");
+    symlinkSync("../disk/h.pmtiles", link);
+    const tiles = tilesOf(5);
+    writePmtilesFile(link, asFileTiles(tiles), OPTIONS);
+    assert.ok(lstatSync(link).isSymbolicLink());
+    assert.ok(Buffer.from(readFileSync(join(dir, "disk", "h.pmtiles"))).equals(Buffer.from(writePmtiles(tiles, OPTIONS))));
+    assert.deepEqual(readdirSync(join(dir, "link")), ["h.pmtiles"]);
+  });
+});
