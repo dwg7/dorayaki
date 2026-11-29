@@ -9,18 +9,27 @@
  *   full-EDF    every tile requested at the start, earliest deadline first (the whole route is known).
  *
  * A tile that arrives after its deadline is late; the report gives, per shot, the bytes newly wanted and, per policy, how many tiles and
- * bytes were late and the worst lateness. Tile sizes are the files' sizes. No terrain in Node: the look-at point is at height 0 (the demo
- * uses the terrain's), which moves the far edge of a pitched view a little.
+ * bytes were late and the worst lateness. Tile sizes are the files' sizes.
  *
- *   npm run measure:tour-demand -- <tileset dir> <shots.json> [--size 1280x800] [--dt 0.25] [--mbps 2,8] [--latency 0.15] [--parallel 6]
- *     [--start lng,lat,zoom,bearing,pitch] [--budget 40] [--splats 4000000]
+ * E044 makes it the whole tour linter (documents/director.md, Translation step 1). The ground is the demo's (`groundOf`, ground.ts, D32)
+ * over MapLibre's terrain as E042 found it (scripts/dem-terrain.ts): the timeline sets look-at heights from it as the player does (D18),
+ * and the selection measures each tile at it (E034, E039), as in the demo. Then every 0.1 s of the tour is checked (demo/src/tour-lint.ts):
+ * the camera's clearance above the ground, and the data edge (the look-at point without data, the frame's ground mostly without data).
+ * `--ground none` keeps the old flat ground (height 0). `--json <file>` writes the numbers. The exit code is 1 when a check fails hard.
+ *
+ *   npm run lint:tour -- <tileset dir> <shots.json> [--size 1280x800] [--dt 0.25] [--mbps 2,8] [--latency 0.15] [--parallel 6]
+ *     [--start lng,lat,zoom,bearing,pitch] [--budget 40] [--splats 4000000] [--ground dem|none] [--dem-cache data/dem] [--json out.json]
+ *   (npm run measure:tour-demand is the same command)
  */
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { visibleBounds, type View } from "../demo/src/camera.js";
+import { cameraModel, effectiveZoom, mercator, visibleBounds, type View } from "../demo/src/camera.js";
 import { selectBudgetedTiles } from "../demo/src/mixed-selection.js";
+import { groundOf } from "../demo/src/ground.js";
 import { buildTimeline, cameraOfMapView, mapViewOf, parseShotScript, sampleTimeline } from "../demo/src/shot-player.js";
+import { lintTimeline } from "../demo/src/tour-lint.js";
+import { DemTerrain } from "./dem-terrain.js";
 import type { TileAddress } from "../src/tile-geometry.js";
 
 const args = process.argv.slice(2);
@@ -38,6 +47,9 @@ const parallel = Number(opt("--parallel", "6"));
 const [sLng, sLat, sZoom, sBearing, sPitch] = opt("--start", "129.7215,33.1768,16.4,-30,62").split(",").map(Number) as [number, number, number, number, number];
 const budgetMB = Number(opt("--budget", "40"));
 const budgetSplats = Number(opt("--splats", "4000000"));
+const groundMode = opt("--ground", "dem");
+const demCache = opt("--dem-cache", "data/dem");
+const jsonOut = opt("--json", "");
 const [dir, shotsPath] = args;
 if (!dir || !shotsPath) {
   console.error("usage: measure-tour-demand <tileset dir> <shots.json> [--size WxH] [--dt s] [--mbps a,b] [--latency s] [--parallel n] [--start lng,lat,zoom,bearing,pitch]");
@@ -64,9 +76,17 @@ for (const z of new Set(tiles.map((t) => t.z))) {
   meanByZoom.set(z, s.reduce((a, b) => a + b, 0) / s.length);
 }
 
+// D32: the demo's ground, over MapLibre's terrain as E042 found it. The timeline is built at the start view's zoom (the player builds it
+// once, when the tour starts); each check reads the terrain at the frame's own zoom.
+const dem = new DemTerrain(demCache);
+const ground = groundOf(dem);
+const groundAtZoom = (lng: number, lat: number, zoom: number): number | null => { dem.zoom = zoom; return ground(lng, lat); };
+const useGround = groundMode !== "none";
 const script = parseShotScript(JSON.parse(readFileSync(shotsPath, "utf8")));
-const start = cameraOfMapView({ lng: sLng, lat: sLat, zoom: sZoom, bearing: sBearing, pitch: sPitch }, H);
-const timeline = buildTimeline(script.shots, start, H);
+const startElevation = useGround ? groundAtZoom(sLng, sLat, sZoom) ?? 0 : undefined;
+const start = cameraOfMapView({ lng: sLng, lat: sLat, zoom: sZoom, bearing: sBearing, pitch: sPitch, ...(startElevation !== undefined ? { elevation: startElevation } : {}) }, H);
+dem.zoom = sZoom;
+const timeline = buildTimeline(script.shots, start, H, useGround ? ground : undefined);
 
 // Deadlines: the first time each tile is wanted.
 const deadline = new Map<string, { t: number; shot: number }>();
@@ -74,7 +94,17 @@ const wantedPerSample: number[] = [];
 for (let t = 0; t <= timeline.duration + 1e-9; t += dt) {
   const { camera, index } = sampleTimeline(timeline, t);
   const v = mapViewOf(camera, H);
-  const view: View = { lng: v.center[0], lat: v.center[1], zoom: v.zoom, bearing: v.bearing, pitch: v.pitch, width: W, height: H, centreZ: 0 };
+  const view: View = {
+    lng: v.center[0], lat: v.center[1], zoom: v.zoom, bearing: v.bearing, pitch: v.pitch, width: W, height: H, centreZ: v.elevation ?? 0,
+  };
+  if (useGround) {
+    // MapLibre draws far terrain from coarser tiles (by distance, as the tile selection does): read each point at the zoom it is drawn at.
+    const c = cameraModel(view);
+    view.groundAt = (lng: number, lat: number) => {
+      const [X, Y] = mercator(lng, lat);
+      return groundAtZoom(lng, lat, Math.min(v.zoom, effectiveZoom(c, [(X - c.mx) * c.K, -(Y - c.my) * c.K, view.centreZ])));
+    };
+  }
   const want = selectBudgetedTiles(tiles, visibleBounds(view), view, {
     maxBytes: budgetMB * 1e6, maxSplats: budgetSplats, knownBytes: (x) => sizes.get(key(x)), priorBytes: (z) => meanByZoom.get(z) ?? 1e6,
   });
@@ -127,3 +157,32 @@ for (const mbps of speeds) {
   console.log(`${mbps} MB/s, ${latency} s latency, ${parallel} parallel: ${row("on-demand", (t) => t)}; ${row("ahead-3s", (t) => Math.max(0, t - 3))}; ${row("full-EDF", () => 0)}`);
   console.log(`  wait before playing for no late tile: ahead-3s ${preroll(3)}, full-EDF ${preroll(Infinity)}`);
 }
+
+// E044: clearance and data edge, every 0.1 s. Data: a z17 tile of the tileset under the point (the finest zoom holds every splat).
+const finest = Math.max(...tiles.map((t) => t.z));
+const withData = new Set(tiles.filter((t) => t.z === finest).map(key));
+const hasData = (lng: number, lat: number): boolean => {
+  const n = 2 ** finest;
+  const x = Math.floor(((lng + 180) / 360) * n);
+  const y = Math.floor(((1 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / Math.PI) / 2) * n);
+  return withData.has(`${finest}/${x}/${y}`);
+};
+// Sea: the finest DEM at or below 0.5 m above sea level (E042's land rule). Water has no splats, so it is not missing data.
+const isSea = (lng: number, lat: number): boolean => { const g = groundAtZoom(lng, lat, 17); return g !== null && g + dem.shiftM <= 0.5; };
+const lint = lintTimeline(timeline, { width: W, height: H, ground: useGround ? groundAtZoom : () => 0, hasData, ...(useGround ? { isSea } : {}) });
+const f1 = (x: number | null): string => (x === null ? "-" : x.toFixed(1));
+console.log(`clearance and data edge (every 0.1 s, ground: ${useGround ? "terrain (D32)" : "flat 0 m"}):`);
+for (const s of lint.shots) {
+  console.log(`  shot ${s.shot + 1} ${script.shots[s.shot]!.type.padEnd(8)}: lowest ${f1(s.minClearance)} m above the ground; data under at least ${(s.minDataShare * 100).toFixed(0)} % of the frame's land; look-at on land without data ${s.lookAtNoData} frames, on the sea ${s.lookAtSea}; ground unknown ${s.groundUnknown} frames`);
+}
+const minClear = Math.min(...lint.shots.map((s) => s.minClearance ?? Infinity));
+const errors = lint.diagnostics.filter((d) => d.severity === "error");
+console.log(`diagnostics: ${errors.length} errors, ${lint.diagnostics.length - errors.length} warnings; lowest clearance ${f1(Number.isFinite(minClear) ? minClear : null)} m`);
+for (const d of lint.diagnostics) console.log(`  ${d.severity.padEnd(7)} shot ${d.shot + 1}, ${d.from.toFixed(1)} to ${d.to.toFixed(1)} s, ${d.check}: ${d.message} (looking at ${d.at[1]} N ${d.at[0]} E)`);
+if (jsonOut) {
+  writeFileSync(jsonOut, JSON.stringify({
+    shots: shotsPath, duration: timeline.duration, tiles: needs.length, mb: +(needs.reduce((n, x) => n + x.bytes, 0) / 1e6).toFixed(1),
+    lowestClearance: Number.isFinite(minClear) ? +minClear.toFixed(1) : null, perShot: lint.shots, diagnostics: lint.diagnostics,
+  }, null, 1));
+}
+if (errors.length > 0) process.exitCode = 1;
