@@ -317,6 +317,25 @@ test("track pois (E037): the gaze goes to a point of interest within pois_near_m
   assert.throws(() => parseShotScript({ shots: [{ type: "track", duration_s: 5, path, alt_m: 100, pois: [[1, 2, 3, 4]] }] }), /pois/);
 });
 
+test("track pois on a planned track (E039): the gaze turns to the point and back smoothly in time, and the ends keep the gaze along the path", () => {
+  const o = { lng: 139.83, lat: 38.73 };
+  // A straight path east, 3 km, flown at up to 30 m/s; a point 250 m north of its middle.
+  const path = [offset(o, 0, 0), offset(o, 3000, 0)];
+  const [plng, plat] = offset(o, 1500, 250);
+  const tl = buildTimeline(shots([{ type: "track", path, alt_m: 100, lead_m: 300, pois: [[plng, plat, 50]], pois_near_m: 300, pois_far_m: 480,
+    motion: { cruise_mps: 30, accel_mps2: 2 } }]), start, H);
+  let top = 0, prev: number | undefined, turned = 0;
+  for (let t = 0; t <= tl.duration; t += 0.1) {
+    const b = sampleTimeline(tl, t).camera.bearing;
+    if (prev !== undefined) top = Math.max(top, Math.abs(((b - prev + 540) % 360) - 180) / 0.1);
+    turned = Math.max(turned, Math.abs(((b - 90 + 540) % 360) - 180));
+    prev = b;
+  }
+  assert.ok(top < 15, `bearing rate at most ${top.toFixed(1)} deg/s`);
+  assert.ok(turned > 45, `the gaze still turns to the point: ${turned.toFixed(0)} degrees off the path`);
+  for (const t of [0, tl.duration]) assert.ok(near(sampleTimeline(tl, t).camera.lat, o.lat, 1e-6), `at ${t} s: along the path`);
+});
+
 test("the shipyards tour (demo/shots/shipyards.json) parses: three planned tracks and a crane, no warnings", () => {
   const script = parseShotScript(JSON.parse(readFileSync("demo/shots/shipyards.json", "utf8")));
   assert.deepEqual(script.shots.map((s) => s.type), ["track", "track", "track", "crane"]);

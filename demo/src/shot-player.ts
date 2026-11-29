@@ -271,6 +271,10 @@ export function resolveCamera(spec: CameraSpec, base: CameraState, look: LngLat,
 
 /** Half the length over which a track's direction is smoothed (metres either way), for the side the camera stands on. */
 export const TRACK_TANGENT_HALF_WIDTH_M = 25;
+/** E039: the standard deviation (seconds) of the time smoothing of what points of interest do to a planned track's gaze. */
+export const POI_SMOOTH_S = 3;
+/** E039: the step (seconds) at which that offset is computed in advance. */
+export const POI_SMOOTH_DT_S = 0.25;
 /** The smallest height of a track's camera above its look-at point (metres), so it never looks up or sideways along a slope. */
 export const TRACK_MIN_HEIGHT_M = 1;
 /** E032: a track's steepest view toward a point of interest when the script gives none (hfu chose 70 with 0.9 by eye, 2026-11-28). */
@@ -411,16 +415,24 @@ function trackCamera(shot: TrackShot, groundAt: GroundAt | undefined, e: (u: num
   // E037: points of interest on the way, at their ground height when known.
   const pois = (shot.pois ?? []).map((q) => ({ x: (q.lng - p.lng0) * p.kx, y: (q.lat - p.lat0) * p.ky, v: q.alt ?? groundAt?.(q.lng, q.lat) ?? 0 }));
   const near = shot.pois_near_m ?? 300, far = shot.pois_far_m ?? 700;
-  return (u) => {
-    // With a planned motion, seconds map to arc length through the speed profile (the shot's easing is not used).
-    const s = shot.timing ? arcAt(shot.timing, u * shot.duration_s * (shot.motion?.timeScale ?? 1)) : e(u) * (p.length - lead);
+  /** The camera's place, the gaze along the path and the direction of travel at arc length s. */
+  const frame = (s: number) => {
     const base = alongPath(p, heights, s);
-    let look = poi ?? alongPath(p, heights, s + lead);
+    const look = poi ?? alongPath(p, heights, s + lead);
     const ahead = alongPath(p, heights, s + w), behind = alongPath(p, heights, s - w);
     const tx = ahead.x - behind.x, ty = ahead.y - behind.y, tn = Math.hypot(tx, ty) || 1;
     // Right of the direction of travel (x east, y north) is (ty, -tx).
-    const cx = base.x + (shot.offset_m * ty) / tn, cy = base.y - (shot.offset_m * tx) / tn;
-    // E037: the gaze turns from the path ahead to the points of interest in reach: a point's weight rises from 0 at `far` metres to 1
+    return { base, look, tx, ty, tn, cx: base.x + (shot.offset_m * ty) / tn, cy: base.y - (shot.offset_m * tx) / tn };
+  };
+  type Frame = ReturnType<typeof frame>;
+  const smooth = (t: number): number => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c); };
+  const GAZE_FULL = Math.cos(145 * DEG), GAZE_NONE = Math.cos(165 * DEG);
+  /**
+   * E037: what the points of interest do to the gaze along the path at one place: the angle it turns by (radians, + clockwise), the
+   * change in its range (m) and in its height (m). Zero without points in reach.
+   */
+  const poiOffset = ({ look, tx, ty, tn, cx, cy }: Frame): { a: number; dr: number; dv: number } => {
+    // The gaze turns from the path ahead to the points of interest in reach: a point's weight rises from 0 at `far` metres to 1
     // at `near` (smoothly) and falls again as the point goes behind the camera (from 100 to 155 degrees off ahead); the gaze goes to the
     // weighted centre of the points in reach, as far as the largest weight. It turns by direction and distance as seen from the
     // camera, not along the straight line between the two places (which passed under the camera and spun it round).
@@ -429,8 +441,7 @@ function trackCamera(shot: TrackShot, groundAt: GroundAt | undefined, e: (u: num
     // 170 degrees in 0.1 s after the Huis Ten Bosch hotel); a point there has no weight (full to 145 degrees off that gaze, none from
     // 165; a wider release took the hotel out of its own pan, where the path ahead already bends away).
     let pull = 0, wsum = 0, gx = 0, gy = 0, gv = 0;
-    const smooth = (t: number): number => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c); };
-    const ln = Math.hypot(look.x - cx, look.y - cy), GAZE_FULL = Math.cos(145 * DEG), GAZE_NONE = Math.cos(165 * DEG);
+    const ln = Math.hypot(look.x - cx, look.y - cy);
     for (const q of pois) {
       const d = Math.hypot(q.x - cx, q.y - cy), ahead = d > 0 ? ((q.x - cx) * tx + (q.y - cy) * ty) / (d * tn) : 1;
       const gaze = d > 0 && ln > 0 ? ((q.x - cx) * (look.x - cx) + (q.y - cy) * (look.y - cy)) / (d * ln) : 1;
@@ -438,11 +449,50 @@ function trackCamera(shot: TrackShot, groundAt: GroundAt | undefined, e: (u: num
       if (k <= 0) continue;
       pull = Math.max(pull, k); wsum += k; gx += k * q.x; gy += k * q.y; gv += k * q.v;
     }
-    if (pull > 0) {
-      const lx = look.x - cx, ly = look.y - cy, qx = gx / wsum - cx, qy = gy / wsum - cy;
-      const a0 = Math.atan2(lx, ly), turn = ((Math.atan2(qx, qy) - a0 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
-      const a = a0 + turn * pull, r = Math.hypot(lx, ly) + (Math.hypot(qx, qy) - Math.hypot(lx, ly)) * pull;
-      look = { x: cx + r * Math.sin(a), y: cy + r * Math.cos(a), v: look.v + (gv / wsum - look.v) * pull };
+    if (pull === 0) return { a: 0, dr: 0, dv: 0 };
+    const lx = look.x - cx, ly = look.y - cy, qx = gx / wsum - cx, qy = gy / wsum - cy;
+    const turn = ((Math.atan2(qx, qy) - Math.atan2(lx, ly) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+    return { a: turn * pull, dr: (Math.hypot(qx, qy) - Math.hypot(lx, ly)) * pull, dv: (gv / wsum - look.v) * pull };
+  };
+  // E039: with a planned motion the offset is known in advance; it is smoothed in time (a Gaussian of POI_SMOOTH_S seconds), so the
+  // gaze turns to a point and back no faster than the motion allows the eye to follow. Without it the gaze came back to the path in
+  // about 4 s after each pass (38 degrees per second in the E037 benchmark): the point goes behind and out of reach at once while
+  // the camera speeds away. The width shrinks to nothing at both ends, so the joints keep their exact gaze.
+  const planned = shot.timing && pois.length > 0 ? shot.timing : undefined;
+  const offsetAt = ((): ((t: number) => { a: number; dr: number; dv: number }) | undefined => {
+    if (!planned) return undefined;
+    const end = planned.t[planned.t.length - 1]!, n = Math.max(2, Math.ceil(end / POI_SMOOTH_DT_S) + 1), dt = end / (n - 1);
+    const raw = Array.from({ length: n }, (_, i) => poiOffset(frame(arcAt(planned, i * dt))));
+    const out = raw.map((_, i) => {
+      const sigma = Math.min(POI_SMOOTH_S, (i * dt) / 3, ((n - 1 - i) * dt) / 3);
+      if (sigma < dt) return raw[i]!;
+      const half = Math.ceil((3 * sigma) / dt);
+      let ws = 0, a = 0, dr = 0, dv = 0;
+      for (let j = Math.max(0, i - half); j <= Math.min(n - 1, i + half); j++) {
+        const k = Math.exp(-0.5 * (((j - i) * dt) / sigma) ** 2);
+        ws += k; a += k * raw[j]!.a; dr += k * raw[j]!.dr; dv += k * raw[j]!.dv;
+      }
+      return { a: a / ws, dr: dr / ws, dv: dv / ws };
+    });
+    return (t) => {
+      const f = Math.min(n - 1, Math.max(0, t / dt)), i = Math.min(n - 2, Math.floor(f)), k = f - i, x = out[i]!, y = out[i + 1]!;
+      return { a: x.a + (y.a - x.a) * k, dr: x.dr + (y.dr - x.dr) * k, dv: x.dv + (y.dv - x.dv) * k };
+    };
+  })();
+  return (u) => {
+    // With a planned motion, seconds map to arc length through the speed profile (the shot's easing is not used).
+    const time = u * shot.duration_s * (shot.motion?.timeScale ?? 1);
+    const s = shot.timing ? arcAt(shot.timing, time) : e(u) * (p.length - lead);
+    const f = frame(s);
+    const { base, cx, cy, tx, ty } = f;
+    let look = f.look;
+    if (pois.length > 0) {
+      const off = offsetAt ? offsetAt(time) : poiOffset(f);
+      if (off.a !== 0 || off.dr !== 0 || off.dv !== 0) {
+        const lx = look.x - cx, ly = look.y - cy;
+        const a = Math.atan2(lx, ly) + off.a, r = Math.max(1, Math.hypot(lx, ly) + off.dr);
+        look = { x: cx + r * Math.sin(a), y: cy + r * Math.cos(a), v: look.v + off.dv };
+      }
     }
     let aim = look;
     let dx = look.x - cx, dy = look.y - cy, h = Math.hypot(dx, dy);
@@ -584,19 +634,26 @@ const INTERRUPTS = ["pointerdown", "wheel", "touchstart", "keydown"] as const;
  * last frame times the rate, so the camera at any time is the same however it was reached (the timeline is a pure function of time).
  * Playing forward ends at the tour's end ("done"); playing backward stops at its start and waits there.
  */
-export function playShots(map: PlayerMap, script: ShotScript, options: PlayOptions = {}): TourHandle {
+/**
+ * The script's timeline from the map's present view, as the player builds it: with terrain, or with `groundAt`, the player sets the
+ * look-at point's height itself (see the file comment) and switches the map's clamping off; `restore` switches it back.
+ */
+export function timelineOnMap(map: PlayerMap, script: ShotScript, groundAtOption?: GroundAt): { timeline: Timeline; restore: () => void } {
   const c = map.getCenter();
   const heightPx = map.getCanvas().clientHeight;
-  // With terrain, or with the caller's `groundAt`, the player sets the look-at point's height itself (see the file comment) and
-  // switches the map's clamping off meanwhile.
   const terrain = !!map.getTerrain?.() && !!map.queryTerrainElevation && !!map.getCenterElevation;
-  const ownsHeight = (terrain || !!options.groundAt) && !!map.setCenterClampedToGround;
+  const ownsHeight = (terrain || !!groundAtOption) && !!map.setCenterClampedToGround;
   const wasClamped = map.getCenterClampedToGround?.() ?? true;
-  const groundAt: GroundAt | undefined = !ownsHeight ? undefined : options.groundAt ?? ((lng, lat) => map.queryTerrainElevation!({ lng, lat }));
-  const startElevation = !ownsHeight ? undefined : options.groundAt ? options.groundAt(c.lng, c.lat) ?? map.getCenterElevation?.() ?? 0 : map.getCenterElevation!();
+  const groundAt: GroundAt | undefined = !ownsHeight ? undefined : groundAtOption ?? ((lng, lat) => map.queryTerrainElevation!({ lng, lat }));
+  const startElevation = !ownsHeight ? undefined : groundAtOption ? groundAtOption(c.lng, c.lat) ?? map.getCenterElevation?.() ?? 0 : map.getCenterElevation!();
   const view = { lng: c.lng, lat: c.lat, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(), ...(startElevation !== undefined ? { elevation: startElevation } : {}) };
   const timeline = buildTimeline(script.shots, cameraOfMapView(view, heightPx), heightPx, groundAt);
   if (ownsHeight) map.setCenterClampedToGround!(false);
+  return { timeline, restore: () => { if (ownsHeight) map.setCenterClampedToGround!(wasClamped); } };
+}
+
+export function playShots(map: PlayerMap, script: ShotScript, options: PlayOptions = {}): TourHandle {
+  const { timeline, restore } = timelineOnMap(map, script, options.groundAt);
   const container = map.getContainer();
   const frames = options.frames ?? browserFrames;
   let frame = 0, last: number | undefined, rate = finiteRate(options.rate ?? 1), shown = -1, ended = false, lastAhead = -Infinity;
@@ -606,7 +663,7 @@ export function playShots(map: PlayerMap, script: ShotScript, options: PlayOptio
     ended = true;
     frames.cancel(frame);
     for (const type of INTERRUPTS) container.removeEventListener(type, onUser, { capture: true });
-    if (ownsHeight) map.setCenterClampedToGround!(wasClamped);
+    restore();
     options.onEnd?.(reason);
   };
   const onUser = (event: { target: unknown }): void => { if (!options.ignoreInput?.(event)) end("user"); };

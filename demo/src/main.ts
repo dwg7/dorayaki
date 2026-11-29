@@ -15,6 +15,7 @@ import { TileStreamer } from "./tile-streamer.js";
 import { keepZoomAcrossPans } from "./pan-zoom-keeper.js";
 import { terrainLift } from "./terrain-lift.js";
 import { keepCameraClearance } from "./camera-clearance.js";
+import { renderFrames, type RenderPlan } from "./frame-render.js";
 import { cameraOfMapView, parseShotScript, playShots, scriptDuration, type GroundAt, type TourHandle } from "./shot-player.js";
 import { keptTiles, nextRequests, planTour, waitBeforePlaying } from "./tour-plan.js";
 import { isShotControlEvent, ShotControl } from "./shot-control.js";
@@ -109,8 +110,19 @@ fixtureEl.replaceChildren(
   }),
 );
 
+// E039: `?render=<plan.json>&shots=<script>` renders the tour frame by frame to a local receiver (frame-render.ts): the map alone,
+// no controls, labels without fading, one canvas pixel per CSS pixel, a canvas that can be read after drawing, and a fixed size
+// (`?size=WxH`, default 1920x1080) whatever the window's.
+const RENDER = new URLSearchParams(location.search).get("render");
+if (RENDER) {
+  const [w, h] = (new URLSearchParams(location.search).get("size") ?? "1920x1080").split("x").map(Number);
+  const style = document.createElement("style");
+  style.textContent = `#panel, .maplibregl-control-container { display: none !important; } html, body { overflow: hidden; } #map { width: ${w}px !important; height: ${h}px !important; }`;
+  document.head.append(style);
+}
+
 // Layout C, floating, is the default (hfu, 2026-11-29); `?ui=panel` keeps the old floating panel until it is removed.
-if (new URLSearchParams(location.search).get("ui") !== "panel") layoutC = applyLayoutC(tileset);
+if (new URLSearchParams(location.search).get("ui") !== "panel" && !RENDER) layoutC = applyLayoutC(tileset);
 
 // Minimize / restore the info panel (the title stays).
 const panelEl = document.getElementById("panel") as HTMLElement;
@@ -187,6 +199,7 @@ const map = new MapLibreMap({
   // a road or a coastline crosses a tile edge they show as vertical lines below the splats (hfu, 2026-11-29).
   // Off by default; `?skirts=1` brings them back.
   terrainSkirtLength: flag("skirts", tileset) === "1" ? "auto" : "none",
+  ...(RENDER ? { canvasContextAttributes: { preserveDrawingBuffer: true }, fadeDuration: 0, pixelRatio: 1 } : {}),
   // Camera in the URL fragment as #map=zoom/lat/lng/bearing/pitch; it
   // overrides the initial view above and survives reloads.
   hash: "map",
@@ -549,6 +562,8 @@ map.on("load", () => {
     timings.classMs += performance.now() - t0;
     updateLegend();
   }
+  // Whether the layer holds the whole set the present view wants (E039: the frame renderer waits for it).
+  let progress = { wanted: 0, done: 0 }, settled = false;
   const streamer = new TileStreamer<LoadedTile>({
     candidates: tiles,
     ...(mixed ? { select: (_z: number, b: LngLatBoundsArray, maxZoom?: number) => mixedMode === "2"
@@ -557,13 +572,16 @@ map.on("load", () => {
     staged: flag("staged", tileset) !== "0", // show the next coarser zoom while the first set loads (`?staged=0` switches it off)
     // With `?mixed=1`: show tiles as they arrive (a moving camera otherwise waits for complete sets that keep being replaced)
     // and keep the last 64 tiles, for a camera coming back and for the tour's prefetch.
-    ...(mixed ? { progressive: 250, cache: 64 } : {}),
+    ...(mixed ? { progressive: 250, cache: RENDER ? 256 : 64 } : {}),
     load: loadTile,
     onProgress: ({ zoom, wanted, done }) => {
+      progress = { wanted, done };
+      if (done < wanted) settled = false;
       showProgress(done, wanted);
       statusBarFill.parentElement!.title = `z${zoom}: ${done} of ${wanted} tiles loaded`;
     },
     onReady: (set, zoom) => {
+      settled = progress.done >= progress.wanted; // the whole set, not a progressive part of it or the coarser first stage
       deliveries.push({ ms: Math.round(performance.now()), zoom, tiles: set.length, bytes: set.reduce((n, x) => n + x.data.byteLength, 0) });
       loaded = set.map((x) => x.data);
       layer.setTiles(loaded.map((t) => ({ tile: t.tile, ...(t.packed ? { packed: t.packed } : {}), ...(t.classes ? { classes: t.classes } : {}), levels: t.levels })));
@@ -618,7 +636,18 @@ map.on("load", () => {
   // Without `?shots=`, a tileset that has a tour (TOURS) gets the control with a Play button and does not start by itself.
   const shotsParam = new URLSearchParams(location.search).get("shots") ?? TOURS[tileset];
   const autoplay = new URLSearchParams(location.search).has("shots");
-  if (shotsParam) {
+  if (RENDER && shotsParam) {
+    // E039: render the plan's frames to the receiver (`?post=`, default http://127.0.0.1:8010/frame/) instead of playing.
+    const url = /^[\w-]+$/.test(shotsParam) ? `shots/${shotsParam}.json` : shotsParam;
+    const post = new URLSearchParams(location.search).get("post") ?? "http://127.0.0.1:8010/frame/";
+    map.once("idle", () => {
+      void Promise.all([fetch(url).then((r) => r.json()), fetch(RENDER).then((r) => r.json())]).then(async ([s, plan]) => {
+        const status = (text: string): void => { document.title = text; (window as { renderStatus?: string }).renderStatus = text; };
+        const result = await renderFrames(map, parseShotScript(s), plan as RenderPlan, { settled: () => settled, post, onStatus: status });
+        status(`render: done, ${result.frames} frames, ${result.late} incomplete`);
+      }).catch((e: unknown) => { (window as { renderStatus?: string }).renderStatus = `render: failed: ${e instanceof Error ? e.message : String(e)}`; console.error(e); });
+    });
+  } else if (shotsParam) {
     const url = /^[\w-]+$/.test(shotsParam) ? `shots/${shotsParam}.json` : shotsParam;
     // A small control shows the state (playing / finished / stopped by input) and offers Stop or Replay (shot-control.ts).
     const control = new ShotControl();

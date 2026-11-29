@@ -2164,3 +2164,31 @@ centre now; the cranes on the sea side look better: dolly round those.
 
 ### Decision
 Kept: skirts off by default, the release by the angle from the gaze, and the tour.
+
+## E039: a calmer gaze, and a video of the tour with every tile (2026-11-29)
+
+### Question
+hfu: the points-of-interest benchmark turns at up to 37.8 degrees per second against a comfort limit of 15, and some passes do make
+one queasy; fix it and raise the tours' level, then make a sped-up video with no missing tiles, about a minute, for LinkedIn.
+
+### Method and observations
+- Where it turned: at each pass the gaze went to the place at about 14 degrees per second and came back to the path in about 4 s
+  (up to 35 degrees per second): as the camera leaves a place, speeding away, the place goes behind (the release by angle) and out of
+  reach (300 to 480 m, kept narrow so that two near places do not share the gaze, E037) at the same time.
+- Player: what points of interest do to a planned track's gaze (the angle it turns by, the change in range and height) is now worked
+  out in advance every 0.25 s and smoothed in time (a Gaussian of 3 s), so the gaze turns to a place and back no faster than that;
+  the width shrinks to nothing at the track's ends, so the joints keep their exact gaze. `measure:flight`: the benchmark's bearing
+  rate 37.8 -> 13.5 degrees per second, pitch rate 28.1 -> 7.2, acceleration 410 -> 44 m/s2; the shipyards tour 14.1 -> 10.2, its
+  joints unchanged. The cost: at a pass the gaze reaches about 70 degrees off the path instead of 100 (the place stays in frame).
+- The video. A whole tour does not make a calm minute: the shipyards tour turns 1,820 degrees in all and its ground flow sums to 290
+  radians, 30 degrees and 4.8 radians per second if played in 60 s. So: seven clips of chosen ranges (the Sasebo yard, the hotel's
+  front, the Domtoren, the Hario towers, the strait and the bridges, the Oshima cranes, the crane up), each played faster where little
+  happens and slower in turns (`npm run video:plan`: rate 3x to 28x, the video's bearing at most 24 to 42 degrees per second per
+  clip), joined by 0.5 s cross-fades with a title, the place names, the attribution and the source
+  (`scripts/shots/shipyards-video.py`).
+- No missing tiles: the demo's `?render=` (`frame-render.ts`) renders frame by frame, each frame waiting until the splat streamer has
+  handed over the whole set the view wants and the map's sources are loaded, at a fixed 1920 x 1080 whatever the window, and POSTs
+  the canvas to a local receiver (`npm run video:frames`). About 1.6 s per frame from stars.
+
+### Decision
+Kept: the time smoothing in the player, `video:plan`, `video:frames`, `?render=` and the shipyards video recipe (documents/demo.md).

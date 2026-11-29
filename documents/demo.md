@@ -64,6 +64,7 @@ All optional; the camera is in the fragment, the rest in the query.
 | (no `#map=`) | a tileset opens at its own view when `START_VIEWS` in main.ts has one (`nagasaki`: Sasebo harbour from the south, zoom 14.25, pitch 60), else close in at its centre |
 | `?ui=panel` | the old floating panel. Layout C is the default since 2026-11-29 (hfu; proposed 2026-11-28, after Open MCT, built by hand, `layout-c.ts`): the map fills the rest of the window, the left column holds the controls (Data, Look, Tour, Free, Tiles), the bottom shows one display chosen by the left; `?view=<item>` opens one; on a phone the left becomes a row of icons and the controls move into the bottom sheet. On a wide screen the map is the whole window's background and the two panes float over it, translucent and blurred (2026-11-29, hfu; `?float=0`: the grid, the map only in what is left; the map's centre is still the window's, not the visible part's). The panes take the basemap's tone (2026-11-29, hfu): dark, white on black, with the dark bvmap-nightsky (the default), light with bvmap-starlight; `?theme=light|dark` overrides. The colours are tokens (CSS variables on `#ui-shell`), MapLibre's zoom buttons and attribution follow them, and `color-scheme` makes the native controls (selects, sliders, check boxes) match. The old panel stays behind `?ui=panel` until it is removed |
 | `?shots=<name or path>` | play a shot script once the first tiles are drawn (`shot-player.ts`; a bare name is `shots/<name>.json` next to the page, e.g. `?shots=sasebo`; the site build copies `demo/shots/` to `docs/shots/`). Without it, a tileset with a tour (`TOURS` in main.ts: `sasebo` for the Sasebo tilesets, `shipyards` for `nagasaki` since 2026-11-29) shows the control with a Play tour button and does not start by itself; a tour of a minute or more shows its times as m:ss. The control (`shot-control.ts`, top right) shows playing / finished / stopped, the time and a progress bar, with Stop or Replay; while playing, the bar seeks (click or drag), Pause holds the camera, and a rate menu plays the tour at -4x to 8x (negative: backward; the tour's clock is a media clock, `TourHandle` in shot-player.ts; the rate is kept for the next play, and a negative one plays from the end); any other pointer, wheel, touch or key input on the map stops the tour |
+| `?render=<plan.json>` | with `?shots=`: render the plan's frames to a local receiver instead of playing (E039; `?size=WxH`, `?post=`; "A video of a tour" below) |
 | `?staged=0` | switch off the staged first display: the next coarser zoom is shown while the first set of tiles loads (E014) |
 | `?dz=<metres>` | raise every tile, to test high-elevation behaviour |
 | `?keepzoom=0` | with terrain on, leave the zoom as MapLibre sets it when a pan drag ends. By default the demo puts the zoom back to what it was when the drag started (`pan-zoom-keeper.ts`; with an ease of `?zoomease=` ms, default 1500, 0 jumps): MapLibre GL JS 6.16.0 keeps the camera's height above sea level across a pan drag, so panning toward higher ground brought the camera down onto the slope and the zoom up to 22 (NOTES.md, 2026-11-17) |
@@ -96,6 +97,7 @@ Kept separate as AGENTS.md requires.
 | `pan-zoom-keeper.ts` | keep the zoom across a pan drag over terrain (workaround; `?keepzoom=0` switches it off) |
 | `mixed-selection.ts` | tiles of several zooms by distance (`?mixed=1`) |
 | `shot-player.ts` | shot scripts played as a camera (`?shots=`), step 1 of documents/demo.md |
+| `frame-render.ts` | E039: a tour rendered frame by frame to a local receiver, each frame with its whole tile set (`?render=`; "A video of a tour") |
 | `layout-c.ts` | layout C (the default; `?ui=panel` for the old panel): moves the page's own elements into a left control column and a bottom display; the tour control's buttons and status are placed apart (`ShotControl.parts`) |
 | `shot-control.ts` | the tour's status control: playing / finished / stopped, progress (seekable), Play tour / Stop / Replay, Pause, playback rate |
 | `status-format.ts` | the panel's status figures in bounded widths (MB with one decimal, splats in k or M): the panel shows a loaded and a drawn row in fixed columns and a loading bar, so it keeps its size while a tour plays (2026-11-28) |
@@ -125,6 +127,28 @@ With terrain on (Kawazu's default) MapLibre's terrain follows the DEM tile of ab
 zoom it is a smoothed ground that lies above the splats in places and hides them. The demo raises the layer by
 `terrainLift(zoom)` (`demo/src/terrain-lift.ts`): 0 at zoom 15 and above, 9 m per zoom level below, at most
 40 m. Measurements and what was tried: NOTES.md (2026-11-16, white holes at zoom 12.7).
+
+### A video of a tour (E039)
+
+Frame by frame, so no tile is missing however fast the video runs: `?render=<plan.json>&shots=<script>` (`frame-render.ts`) jumps
+to each frame's tour second, waits until the splat streamer has handed over the whole set the view wants and the basemap's and the
+terrain's tiles are loaded, draws twice, and POSTs the canvas (JPEG) to a local receiver. In this mode the map is alone (no panel, no
+controls), `?size=WxH` (default 1920x1080) whatever the window, one canvas pixel per CSS pixel, labels without fading, and the splat
+cache holds 256 tiles. `?post=` names the receiver (default `http://127.0.0.1:8010/frame/`).
+
+```sh
+npm run video:plan -- demo/shots/shipyards.json demo/build/plan-ship.json --segments "$(python3 scripts/shots/shipyards-video.py --segments)"
+npm run video:frames -- /Volumes/dorayaki/video/shipyards      # the receiver; keep it running
+# open http://127.0.0.1:8000/demo/?fixture=nagasaki&shots=shipyards&render=/demo/build/plan-ship.json and wait for document.title "render: done"
+python3 scripts/shots/shipyards-video.py demo/build/plan-ship.json /Volumes/dorayaki/video/shipyards shipyards.mp4
+```
+
+`video:plan` chooses the tour second of every frame: the tour plays faster where little happens and slower where the camera turns,
+tilts or flies low (each moment's demand: bearing rate over 30 deg/s, pitch rate over 15, the ground's flow over 1.5 rad/s; the largest
+within 6 s either way, smoothed over 3 s), within 1x to 60x, scaled to the length asked for. A whole tour of many minutes does not fit a
+minute (the shipyards tour turns 1,820 degrees in all), so `--segments from-to:seconds,...` makes clips of chosen ranges;
+`scripts/shots/shipyards-video.py` joins them with cross-fades and lays a title, the place names, the attribution and the source over
+them (PIL and ffmpeg).
 
 ### GitHub Pages site
 
