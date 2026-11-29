@@ -55,3 +55,33 @@ test("E029 planTour: every tile a held view wants, once, at the first time it is
   assert.ok(needs.every((n) => n.until >= 1.75), "and still wants it at the end");
   assert.ok(needs.every((n, i) => i === 0 || needs[i - 1]!.t <= n.t));
 });
+
+test("E043 nextRequests: a tile the tour is done with is not requested again", () => {
+  const needs = [need("17/0/0", 0, 1e6, 5), need("17/1/0", 0, 1e6, 30)];
+  const none = (): "none" => "none";
+  assert.deepEqual(nextRequests(needs, 6, none, 6, 1e9).map((n) => n.key), ["17/0/0", "17/1/0"], "last wanted 1 s ago: still within 2 s");
+  assert.deepEqual(nextRequests(needs, 8, none, 6, 1e9).map((n) => n.key), ["17/1/0"], "last wanted 3 s ago: done with");
+});
+
+test("E043 the route scheduler against the streamer's cache: each tile of a long tour is fetched once", async () => {
+  // 200 tiles, each wanted for 1 s, one starting every 0.25 s (the Sasebo tour wants about 217); the demo's settings: cache 64,
+  // 6 loads in flight, the scheduler every 100 ms with the tour's clock. Loads take 50 ms. Before E043 the tiles the camera had
+  // passed were evicted and requested again on every tick.
+  const needs = Array.from({ length: 200 }, (_, i) => need(`17/${i}/0`, i * 0.25, 1e6, i * 0.25 + 1));
+  const loads = new Map<string, number>();
+  const { TileStreamer } = await import("../demo/src/tile-streamer.js");
+  const streamer = new TileStreamer<string>({
+    candidates: needs.map((n) => n.tile),
+    cache: 64,
+    load: async (t) => { const k = `${t.z}/${t.x}/${t.y}`; loads.set(k, (loads.get(k) ?? 0) + 1); await new Promise((r) => setTimeout(r, 5)); return k; },
+    onReady: () => {},
+  });
+  for (let tourTime = 0; tourTime <= 52; tourTime += 0.1) {
+    streamer.request(nextRequests(needs, tourTime, (k) => streamer.state(k), Math.max(0, 6 - streamer.inflightCount), 120e6).map((n) => n.tile));
+    streamer.protect(keptTiles(needs, tourTime, 120e6));
+    await new Promise((r) => setTimeout(r, 1)); // let the loads in flight arrive now and then
+  }
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(loads.size, 200, "every tile fetched");
+  assert.equal(Math.max(...loads.values()), 1, "and fetched once");
+});
