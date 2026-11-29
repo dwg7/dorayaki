@@ -2296,5 +2296,26 @@ By column (brotli): x, y 9.8; z 11.9; scales 11.7; rotation 12.3; color 8.6 bits
 - A column format with deflate takes 36 % off both transfer and storage, at the price of a decode step in a worker. Worth a prototype
   (version 7) only with the decode time measured in a browser, on a phone-class CPU too, against the time the transfer saves.
 
+### How Martin and Cloudflare handle compression (read from the source and the docs, 2026-11-29)
+hfu set the column format aside and asked how the two servers handle compression. What stars sends today: a vector tile (bvmap, MVT
+stored gzip in its PMTiles) goes out with `Content-Encoding: gzip` as stored; a Dorayaki tile (`application/vnd.maplibre-tile`) goes out
+uncompressed even when the browser accepts gzip and brotli (the catalog lists no `content_encoding` for it).
+- Martin (main branch; the version that added MLT not confirmed): a PMTiles source whose tile type is not MVT and whose tile compression
+  is not none is refused when it is loaded (`crates/martin-core/src/tiles/pmtiles/source.rs`, `from_backend`: "Format ... and compression
+  ... are not yet supported"). That is why gzip MLT tiles could not be served (NOTES, D21 era). MLT is an "internal" encoding for Martin, like
+  PNG: never compressed on the fly, no `Content-Encoding`. On-the-fly compression (gzip, brotli, zstd by Accept-Encoding;
+  `preferred_encoding` only breaks ties) is for uncompressed MVT and JSON only; stored gzip or brotli MVT goes out as stored, or decoded for a
+  client that does not take it. The MLT docs advise against heavy compression on MLT.
+- Cloudflare (developers.cloudflare.com, Speed > Content compression; Compression Rules): compresses to the visitor by content type;
+  `application/x-protobuf` is in the default list, `application/vnd.maplibre-tile` is not. Compression Rules (all plans, Free: 10 rules) match
+  the response's media type and choose algorithms (Free compresses with Zstandard by default); that a rule can add a type outside the default
+  list is how the page reads, not stated outright. An origin response already in gzip or brotli is passed through when the visitor takes it.
+  Not compressed: 206 responses and responses with `cache-control: no-transform`.
+
+So, for MLT tiles today: stored compression (smaller archive too) needs Martin to accept compressed MLT in PMTiles (a change upstream, or
+a fork); transfer compression needs only a Cloudflare Compression Rule for `application/vnd.maplibre-tile` (the edge compresses, the
+browser inflates natively, nothing changes in Dorayaki), about 13 to 18 % off the transfer and nothing off the storage.
+
 ### Decision
-None yet: hfu to choose between HTTP compression (server setting), a version 7 prototype with its decode measured, or neither.
+The column format is set aside (hfu, 2026-11-29). Between a Cloudflare Compression Rule (transfer only) and stored compression (needs
+Martin to take compressed MLT): hfu to choose.
