@@ -141,6 +141,6 @@ export function visibleBounds(view: View, maxDistance = 20000): [number, number,
 }
 
 /** E039: how high above the ground the things on it reach (trees, houses), for the nearest ground a ray can show. */
-export const CANOPY_M = 40;
+export const CANOPY_M = 80;
 /** E039: the horizontal step (metres) at which `visibleBounds` follows a ray down to the ground. */
 export const GROUND_STEP_M = 25;

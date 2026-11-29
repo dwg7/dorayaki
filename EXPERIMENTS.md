@@ -2193,7 +2193,7 @@ one queasy; fix it and raise the tours' level, then make a sped-up video with no
   every frame's brightness found the jumps, and the frames showed the basemap where the hill should be (Hario, frames 98 and 141
   of the towers' clip; the same with terrain off). The tile selection takes the ground the screen shows from a plane at the centre's
   height; over a hill 60 to 90 m high near the camera the bottom of the screen shows ground much nearer, and that strip of tiles was
-  outside the bounds. `visibleBounds` now also follows each ray down to the ground (the terrain, 25 m steps) plus 40 m, and the
+  outside the bounds. `visibleBounds` now also follows each bottom ray down to the ground (the terrain, 25 m steps) plus a margin (80 m, below), and the
   streamer takes the union with the map's bounds. Fixed in those frames; with the live budget (40 MB) the larger area left the near
   ground coarse in some frames and fine in the next, so the render uses a budget of 250 MB and 25 million splats (consistent in
   those frames; 120 MB was not).
@@ -2202,6 +2202,10 @@ one queasy; fix it and raise the tours' level, then make a sped-up video with no
   time drawing 25 million splats on each tile's arrival, 0.2 s a draw), it is drawn once for the capture, the streamer hands over
   only whole sets, and the tiles 10 frames on are fetched meanwhile: about 0.7 s a frame once the tiles are warm.
   The live demo keeps 40 MB: coarser near ground over hills, but no hole.
+- After all that, one more near hill was missing in two frames (the towers' clip, 153 and 154): the terrain at the zoom shown is coarse
+  and its hilltop lies well under the splats (and the trees on them), so a ray came within 40 m of it only beyond the near ground. The
+  margin is 80 m now, and the streamer chooses again when terrain tiles arrive (right after a move the terrain under the camera may not
+  be there yet). The towers' clip was rendered again with it: only those two frames changed.
 - The render needs the page in view: the Browser pane hidden, the page drew only while a script ran in it (about 0.5 frames per
   second instead of 1.6).
 

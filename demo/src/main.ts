@@ -60,7 +60,7 @@ const EXTERNAL_TILESETS: Readonly<Record<string, string>> =
         sasebo: "tiles/sasebo-32q/tilejson.json",
         "sasebo-stars": "https://stars.optgeo.org/dorayaki-sasebo?v=20261128a",
         "sasebo-168": "tiles/sasebo-168/tilejson.json",
-        nagasaki: "https://stars.optgeo.org/dorayaki-nagasaki?v=20261129b",
+        nagasaki: "https://stars.optgeo.org/dorayaki-nagasaki?v=20261129c",
       };
 type ExternalTileset = string;
 type Tileset = DemoTileset | ExternalTileset;
@@ -607,6 +607,15 @@ map.on("load", () => {
     streamer.update(lod > 0 ? lod : map.getZoom(), bounds, [c.lng, c.lat]);
   };
   map.on("moveend", refresh);
+  // E039: the near ground the bounds reach (visibleBounds) needs the terrain under the camera; right after a move it may not have
+  // arrived, so choose again once terrain tiles arrive (at most every 100 ms). Without it the frame kept a hole over a hill.
+  if (groundOfView.groundAt) {
+    let pending: ReturnType<typeof setTimeout> | undefined;
+    map.on("sourcedata", (e: { sourceId?: string; tile?: unknown }) => {
+      if (e.sourceId !== "dem" || !e.tile || pending) return;
+      pending = setTimeout(() => { pending = undefined; refresh(); }, 100);
+    });
+  }
   if (terrain > 0) map.on("zoom", () => layer.setZOffset(dz + zoomLift()));
   refresh();
   // E028: every 250 ms, the tiles the view wants (the same budgeted selection) against the tiles the layer holds. Each wanted tile
@@ -658,7 +667,7 @@ map.on("load", () => {
       void Promise.all([fetch(url).then((r) => r.json()), fetch(RENDER).then((r) => r.json())]).then(async ([s, plan]) => {
         const status = (text: string): void => { document.title = text; (window as { renderStatus?: string }).renderStatus = text; };
         // For checking a frame afterwards: the tiles the layer holds and the view the selection saw.
-        Object.assign(window, { renderDebug: () => ({ held: loaded.map((t) => `${t.tile.z}/${t.tile.x}/${t.tile.y}`), view: currentView(), bounds: map.getBounds().toArray(), progress, settled, tilesLoaded: map.areTilesLoaded() }) });
+        Object.assign(window, { renderDebug: () => ({ held: loaded.map((t) => `${t.tile.z}/${t.tile.x}/${t.tile.y}`), view: currentView(), bounds: map.getBounds().toArray(), vb: visibleBounds(currentView()), hasGround: !!groundOfView.groundAt, progress, settled, tilesLoaded: map.areTilesLoaded() }) });
         const result = await renderFrames(map, parseShotScript(s), plan as RenderPlan, { settled: () => settled, post, onStatus: status, hide: (h: boolean) => { if (map.getLayer("surfels")) map.setLayoutProperty("surfels", "visibility", h ? "none" : "visible"); }, ...(mixed ? { ahead: (views: readonly MapView[]) => prefetchViews(views, 12) } : {}) });
         status(`render: done, ${result.frames} frames, ${result.late} incomplete`);
       }).catch((e: unknown) => { (window as { renderStatus?: string }).renderStatus = `render: failed: ${e instanceof Error ? e.message : String(e)}`; console.error(e); });
