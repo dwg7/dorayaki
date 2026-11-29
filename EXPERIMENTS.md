@@ -2263,3 +2263,38 @@ Every tile of the two 01JE archives (994 sheets, about 745 km2), from their PMTi
 ### Decision
 D30 (z6 to z17) and D31 (z17 at most 2.0 MB a tile) in the production recipe. Entropy coding (E016 estimated about 82 bits a splat
 against 96) to be tried next.
+
+## E041: entropy coding, how much there is to gain (2026-11-29)
+
+### Question
+hfu: try entropy coding (E016 estimated about 82 bits a splat against 96). And the trade: coding moves work to the client, where today
+the tile's 12-byte records go to the GPU as they are and the vertex shader unpacks the bits; does the bandwidth saved outweigh that?
+
+### Measurements
+`npm run measure:entropy -- /Volumes/dorayaki/out/nagasaki/17 200`: 200 z17 tiles of the 01JE 17:2 build, 27.3 million splats,
+lossless against version 6:
+
+| coding | bits a splat | | decoded by |
+| --- | ---: | ---: | --- |
+| version 6 as it is | 96.0 | | the GPU (as now) |
+| deflate of the block (what HTTP gzip would do) | 83.4 | -13 % | the browser, natively, if the server compresses |
+| brotli of the block | 78.5 | -18 % | the browser, natively, if the server compresses |
+| columns (Morton order, deltas) + deflate | 61.1 | -36 % | a worker: inflate (native) and repack into 12-byte records |
+| columns + brotli | 54.3 | -43 % | a worker, and brotli in JavaScript where the browser has no decoder for it |
+
+By column (brotli): x, y 9.8; z 11.9; scales 11.7; rotation 12.3; color 8.6 bits a splat.
+
+- Today the tiles cross Cloudflare uncompressed (no Content-Encoding on a tile from stars).
+- Transfer of a 1.6 MB tile: 0.64 s at 20 Mbps, 0.13 s at 100 Mbps; a third off saves 0.21 s and 0.04 s. Unpacking and repacking in a
+  worker is expected at tens of milliseconds a tile (not measured in a browser yet), more on a phone. The render of E039 was held by
+  the GPU and the main thread, not by bandwidth: for smoothness (D22, first) the gain is modest; for storage (D22, second) it is a third
+  of the prefecture's 143 GB.
+
+### Reading
+- HTTP compression costs the client nothing (the browser inflates natively, the code does not change) and takes 13 to 18 % off the
+  transfer, not the storage. It needs only a server setting (Cloudflare compresses by content type).
+- A column format with deflate takes 36 % off both transfer and storage, at the price of a decode step in a worker. Worth a prototype
+  (version 7) only with the decode time measured in a browser, on a phone-class CPU too, against the time the transfer saves.
+
+### Decision
+None yet: hfu to choose between HTTP compression (server setting), a version 7 prototype with its decode measured, or neither.

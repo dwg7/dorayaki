@@ -213,6 +213,7 @@ npm run measure:codec     # encode/decode timing in Node (bridge, Numazu tiles)
 npm run measure:quality -- <tileset dir> <ref zoom> <cand zoom|mixed> [<cand dir>] [--views lng,lat,zoom,bearing,pitch;...] [--out dir]  # E012: software-render both from fixed cameras, print holes/color/depth differences, optional PNGs
 npm run color:stats -- <index.json> <zips dir> <out.json> [--reference sasebo-si_saza-chou] [--per-project 12]   # E033: per-project Lab statistics by height class from sampled sheets, and the sheet-to-project map: the table DORAYAKI_COLOR_MATCH takes
 npm run measure:flight -- <shots.json> [--height px] [--dt s]   # E031: the tour's flight log before it plays: speed, acceleration, jerk, bearing and pitch rates, lowest height, cuts
+npm run measure:entropy -- <tiles dir of one zoom> [sample]   # E041: bits a splat if entropy coded (deflate, brotli, columns), lossless against version 6
 npm run video:plan -- <shots.json> <out plan.json> [--seconds 60] [--fps 30] [--segments from-to:seconds,...]   # E039: the tour second of each video frame (faster where little happens, slower in turns), whole or in clips
 npm run video:frames -- <out dir> [--port 8010]   # E039: the receiver of the demo's frame renderer (?render=<plan.json>&shots=...); scripts/shots/shipyards-video.py joins the clips (documents/demo.md)
 npm run shots:poi-tour -- <route.json> <out shots.json>   # E037: a tour past an ordered list of points of interest (scripts/shots/*.route.json; names from node scripts/shots/pois.mjs <w> <s> <e> <n>), heights from the hosted tileset
