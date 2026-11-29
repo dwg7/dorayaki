@@ -15,7 +15,7 @@ export type ViewKey = "data" | "look" | "tour" | "free" | "tiles";
 interface Item { key: ViewKey; icon: string; label: string; group: string; controls: HTMLElement; display: HTMLElement }
 
 /** The bottom's three heights (px): closed (only its handle), a thin strip (the display's first line), and standard. */
-const HEIGHTS = { closed: 14, thin: 34, standard: 118 } as const;
+const HEIGHTS = { closed: 14, thin: 34, standard: 146 } as const;
 type Height = keyof typeof HEIGHTS;
 const NARROW = "(max-width: 700px)";
 
@@ -33,7 +33,7 @@ html, body { height: 100%; margin: 0; }
 #ui-shell { position: fixed; inset: 0; display: grid; grid-template-columns: var(--ui-left) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) var(--ui-bottom);
   font: 13px/1.45 system-ui, sans-serif; color: var(--ui-fg); background: var(--ui-pane); --ui-left: 196px; --ui-bottom: ${HEIGHTS.standard}px; }
 #ui-shell a { color: var(--ui-link); }
-#ui-shell #status-bar { background: var(--ui-track); }
+#ui-shell #status-bar, #ui-shell #queue-bar { background: var(--ui-track); }
 /* MapLibre's own controls in the same colours. */
 #ui-shell.dark .maplibregl-ctrl-group { background: var(--ui-pane-float); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
 #ui-shell.dark .maplibregl-ctrl-group button + button { border-top-color: var(--ui-border-float); }
@@ -143,8 +143,7 @@ export function applyLayoutC(tileset: string): LayoutC {
 
   // Tiles: the status grid and its bar.
   const tilesDisplay = el("div", {}, el("div", { className: "ui-title", textContent: "Tiles" }));
-  for (const id of ["status", "status-bar"]) { const e = byId(id); if (e) tilesDisplay.append(e); }
-  tilesDisplay.append(el("div", { className: "ui-hint", textContent: "Red dashed line on the map: tile boundary." }));
+  for (const id of ["status", "status-bar", "queue", "queue-bar"]) { const e = byId(id); if (e) tilesDisplay.append(e); }
   const tilesControls = el("div", { className: "ui-hint", textContent: "What the layer holds and what the last frame drew, by zoom." });
 
   // Free: hints and a reset; the bottom shows the camera.

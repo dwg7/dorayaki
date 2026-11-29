@@ -165,6 +165,16 @@ const showLoaded = (zoom: number, tiles: number, bytes: number, splats: number):
 const showProgress = (done: number, wanted: number): void => {
   statusBarFill.style.width = wanted > 0 && done < wanted ? `${Math.round((100 * done) / wanted)}%` : "0";
 };
+/** Tiles waiting to arrive: how many, how long the oldest has waited (amber from 3 s), and a bar of one step a tile (24 fill it). */
+const QUEUE_FULL = 24;
+const STALLED_MS = 3000;
+const showQueue = (count: number, oldestMs: number): void => {
+  setCell(cell("st-qt"), formatTiles(count));
+  setCell(cell("st-qa"), count > 0 && oldestMs >= 1000 ? `oldest ${(oldestMs / 1000).toFixed(0)} s` : "");
+  document.getElementById("queue")?.classList.toggle("stalled", count > 0 && oldestMs >= STALLED_MS);
+  const fill = document.getElementById("queue-bar-fill");
+  if (fill) fill.style.width = `${Math.min(100, Math.round((100 * count) / QUEUE_FULL))}%`;
+};
 const statusTitle = statusEl.title;
 
 const external: TileSource | undefined = isExternal(tileset) ? await loadTileJson(EXTERNAL_TILESETS[tileset]!, document.baseURI) : undefined;
@@ -610,6 +620,7 @@ map.on("load", () => {
     // and keep the last 64 tiles, for a camera coming back and for the tour's prefetch.
     ...(mixed ? { ...(RENDER ? {} : { progressive: 250 }), cache: RENDER ? 400 : 64 } : {}),
     load: loadTile,
+    onInflight: (n) => showQueue(n, streamer.oldestInflightMs()),
     onProgress: ({ zoom, wanted, done }) => {
       progress = { wanted, done };
       if (done < wanted) settled = false;
@@ -631,6 +642,8 @@ map.on("load", () => {
       showProgress(0, 0);
     },
   });
+  // The oldest load's wait grows between arrivals too: look again twice a second while any is on its way.
+  if (!RENDER) setInterval(() => { if (streamer.inflightCount > 0) showQueue(streamer.inflightCount, streamer.oldestInflightMs()); }, 500);
   const refresh = (): void => {
     const b = map.getBounds();
     const c = map.getCenter(); // nearness is measured from where the map looks, not from the middle of the bounds (tilted views)
