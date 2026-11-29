@@ -2317,5 +2317,7 @@ a fork); transfer compression needs only a Cloudflare Compression Rule for `appl
 browser inflates natively, nothing changes in Dorayaki), about 13 to 18 % off the transfer and nothing off the storage.
 
 ### Decision
-The column format is set aside (hfu, 2026-11-29). Between a Cloudflare Compression Rule (transfer only) and stored compression (needs
-Martin to take compressed MLT): hfu to choose.
+The column format is set aside (hfu, 2026-11-29). Transfer compression by a Cloudflare Compression Rule for
+`application/vnd.maplibre-tile` on stars (hfu, the same day); stored compression is not pursued now (it needs Martin to take compressed MLT).
+To check once the rule is set: a Dorayaki tile from stars carries `Content-Encoding` (zstd, br or gzip) for a browser that takes it, and
+the bytes transferred drop by about the share measured above.
