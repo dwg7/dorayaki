@@ -915,3 +915,7 @@ it (10 fetches in 35 s). Not fixed yet.
 Fixed in E043: the route scheduler asked again for tiles the camera had passed (the cache dropped them on arrival), and the tour's
 protected tiles left the cache no room for the look-ahead's tiles. The Sasebo tour now fetches its 212 tiles once each (main: 8,427
 fetches, 6.98 GB, in the same warm run).
+
+2026-11-30 (E045): adding Nagayo to a clone of the 01JE work area rebuilt only Nagayo's 346 z17 tiles; every other tile came out
+byte-identical. Nagayo's files are named `01ke5811_org.las`, and the builder looked up the color project by the file name, so such sheets
+were silently left unmatched (also 01JE's two Hirado-Matsuura sheets). Matched, Nagayo's mean color is within dE 1.3 of 01JE's (20 unmatched).
