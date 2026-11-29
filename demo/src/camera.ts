@@ -24,6 +24,8 @@ export interface View {
    * for: `centreZ`.
    */
   groundAt?: (lng: number, lat: number) => number | null | undefined;
+  /** E042: how high above `groundAt` the data reaches, for the near-ground march of `visibleBounds` (default `CANOPY_M`). */
+  canopy?: number;
 }
 
 /** MapLibre's vertical field of view, radians. */
@@ -133,14 +135,20 @@ export function visibleBounds(view: View, maxDistance = 20000): [number, number,
         const e = c.position[0] + s * dir[0], n = c.position[1] + s * dir[1], z = c.position[2] + s * dir[2];
         const X = c.mx + e / c.K, Y = c.my - n / c.K;
         const g = view.groundAt(X * 360 - 180, (Math.atan(Math.sinh(Math.PI * (1 - 2 * Y))) * 180) / Math.PI);
-        if (g !== null && g !== undefined && z <= g + CANOPY_M) { push(e, n); break; }
+        if (g !== null && g !== undefined && z <= g + (view.canopy ?? CANOPY_M)) { push(e, n); break; }
       }
     }
   }
   return [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)];
 }
 
-/** E039: how high above the ground the things on it reach (trees, houses), for the nearest ground a ray can show. */
-export const CANOPY_M = 80;
+/**
+ * How high above the ground the things on it reach (trees, houses, cranes), for the nearest ground a ray can show. E039 set 80 m by
+ * looking (40 m had left a hill out of two frames). E042 measured the highest splat of 2 m cells above the terrain the view sees
+ * (Nagasaki 6,000 cells, Kawazu 1,800; terrain of map zooms 12 to 17): 99.9th percentile 33 to 42 m, the highest 83 m (Nagasaki). A
+ * percentile would cut the tallest things at the screen's bottom edge, which is where E039's hole was; the margin is the highest
+ * measured, rounded up.
+ */
+export const CANOPY_M = 85;
 /** E039: the horizontal step (metres) at which `visibleBounds` follows a ray down to the ground. */
 export const GROUND_STEP_M = 25;

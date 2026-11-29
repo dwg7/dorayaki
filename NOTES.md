@@ -901,3 +901,13 @@ detached; it came off once during the night). The download page's sheet list, sa
 repository downloads them one at a time with 60 s pauses, `01JE` around central Sasebo first (documents/datasets.md, last section). In its first ten minutes 9 files, no failures,
 sizes equal to the copies fetched earlier. The 32 sheets held as LAS are downloaded again as zips; their LAS copies are to be removed once each zip is checked against them.
 Documents reviewed on the same day: README, AGENTS, EXPERIMENTS (E022 step 4, E023, E024), and the stale status lines of the documents.
+
+## 2026-11-29: the ground measured (E042); a fetch loop during tours
+
+MapLibre's terrain at map zoom Z is the DEM of zoom floor(Z) - 1 (seen in the terrain's tile manager). Over Nagasaki and Kawazu the DEM
+follows the data's ground (median the 2 m lowering); the terrain of low zooms lies above the ground by about 0.6 px of the zoom's
+pixels (99.9th percentile) in both regions, so the lift is now 1.2 px of the current zoom instead of 9 m per zoom. Numbers: E042.
+
+While measuring, every run of the Sasebo tour on the Nagasaki tileset fetched the same 217 tiles about 3,700 times (main: 4,044 times;
+3.1 to 3.4 GB, mostly from the browser's cache): tiles are evicted and fetched again while the tour plays. A still view does not do
+it (10 fetches in 35 s). Not fixed yet.

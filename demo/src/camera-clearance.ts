@@ -84,9 +84,14 @@ export interface ClearanceMap {
 
 /**
  * Starts keeping the camera `minClearance` metres above the ground on `map`; returns a function that stops it. A function
- * is asked at every move, so the value can change while it runs (the demo's slider); 0 or less keeps nothing.
+ * is asked at every move, so the value can change while it runs (the demo's slider); 0 or less keeps nothing. `groundAt` is the
+ * ground under the camera (the demo passes its one ground, D32); by default the map's terrain. Unknown (null): no constraint.
  */
-export function keepCameraClearance(map: ClearanceMap, minClearance: number | (() => number)): () => void {
+export function keepCameraClearance(
+  map: ClearanceMap,
+  minClearance: number | (() => number),
+  groundAt: (lng: number, lat: number) => number | null = (lng, lat) => map.queryTerrainElevation({ lng, lat }) ?? null,
+): () => void {
   let working = false;
   const onMove = (): void => {
     if (working) return;
@@ -97,7 +102,7 @@ export function keepCameraClearance(map: ClearanceMap, minClearance: number | ((
       lng: c.lng, lat: c.lat, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(),
       heightPx: map.getCanvas().clientHeight, centreElevation: map.getCenterElevation(),
     };
-    const pitch = pitchForClearance(view, (lng, lat) => map.queryTerrainElevation({ lng, lat }) ?? null, min);
+    const pitch = pitchForClearance(view, groundAt, min);
     if (pitch >= view.pitch - 1e-6) return;
     working = true;
     try {

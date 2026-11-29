@@ -2336,3 +2336,109 @@ to 3 points better than Zstandard and Brotli (Cloudflare compresses fast, not ha
 the most off. hfu set the custom order Gzip, Brotli, Zstandard, Default the same evening; a request with Chrome's Accept-Encoding
 (`gzip, deflate, br, zstd`) now gets gzip: 17/112770/52714 1,548,303 bytes, 17/112795/52714 1,530,619, 14/14095/6589 1,299,886
 (about -15 % at z17, -7 % at z14). Copies already in Cloudflare's cache in another encoding go out of it within 4 hours (max-age 14400).
+
+## E042: the ground, measured (2026-11-29)
+
+### Question
+hfu: settle the ground. Three demo workarounds lean on MapLibre's terrain or stand in for it: `terrainLift` (9 m per zoom below 15,
+capped at 40 m, tuned by eye at Kawazu only), the camera clearance, and the 80 m near-ground margin of the tile selection (E039), with
+a ground function written out separately in each consumer. Measure the terrain over Nagasaki, derive the lift from it, replace the
+margin with a measured value without losing completeness, and give every consumer one ground. If the DEM itself is the problem, stop.
+
+### Method
+- Which terrain MapLibre draws: in the browser (MapLibre GL JS 6.16.0, the demo's `raster-dem`, tileSize 512), the terrain's tile
+  manager at map zooms 11.5 to 18 held DEM tiles of zoom floor(Z) - 1 (its `deltaZoom` is 1; the DEM's maxzoom is 16). So every map zoom
+  in [Z, Z + 1) has the same terrain, read bilinearly from the DEM of zoom Z - 1; zoom 16.6, the reference of NOTES.md 2026-11-16,
+  reads DEM zoom 15.
+- Samples (`npm run terrain:samples`): z17 tiles picked at random (seed 42) inside the archive's bounds, decoded, gridded in 2 m cells;
+  each sampled cell gives its lowest splat (the data's ground; a roof where nothing below it returned) and its highest. Nagasaki: the
+  hosted `dorayaki-nagasaki` archive (local copy), 300 tiles, 6,000 cells, 5,831 on land. Kawazu: `dorayaki-kawazu` (tile-aligned
+  build), all 30 of its z17 tiles, 1,800 cells.
+- `python3 scripts/measure-terrain.py`: the DEM tiles (stars' `mapterhorn-japan-bridge`, Terrarium WebP) read bilinearly at each
+  sample, lowered by the demo's fixed 2 m; percentiles over the land samples (DEM z16 above 0.5 m).
+
+### Measurements
+The DEM against the data (DEM z16 - 2 m - lowest splat of the cell):
+
+| | p1 | p5 | p50 | p95 | p99 | p99.9 | max |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Nagasaki | -18.1 | -11.8 | -2.2 | -1.3 | -0.2 | +1.7 | +6.2 |
+| Kawazu | -22.4 | -15.2 | -2.1 | -1.3 | -0.8 | +0.2 | +0.3 |
+
+The DEM follows the data's ground: the median is the 2 m lowering; the long negative tail is cells whose lowest splat is a roof or a
+canopy. Above the data by more than the 2 m in 0.5 % of Nagasaki's cells (up to 6 m; ground that changed since the DEM, or splats
+under a structure). **The DEM is not the problem; its smoothing at low zoom is.**
+
+terrain(Z) - terrain(16.6), metres (land samples; the measurement asked for, as NOTES.md recorded it at Kawazu):
+
+| map zoom | DEM | Nagasaki p1 | p5 | p50 | p95 | p99 | p99.9 | Kawazu p1 | p50 | p99 | p99.9 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 8.x | z7 | -67.1 | -41.2 | +0.5 | +33.0 | +53.7 | +68.1 | -101.3 | -0.5 | +106.1 | +114.2 |
+| 9.x | z8 | -37.3 | -25.2 | -0.2 | +20.0 | +31.5 | +44.9 | -61.5 | +2.8 | +49.3 | +56.8 |
+| 10.x | z9 | -23.0 | -15.6 | -0.3 | +12.0 | +19.3 | +27.7 | -32.6 | +1.4 | +30.8 | +40.4 |
+| 11.x | z10 | -13.8 | -9.0 | -0.1 | +7.2 | +10.9 | +15.1 | -16.2 | +0.7 | +13.9 | +18.2 |
+| 12.x | z11 | -7.3 | -4.3 | -0.1 | +3.9 | +5.9 | +7.9 | -6.8 | +0.1 | +6.3 | +9.1 |
+| 13.x | z12 | -3.2 | -1.8 | 0.0 | +1.7 | +2.7 | +3.7 | -3.2 | 0.0 | +2.8 | +4.9 |
+| 14.x | z13 | -1.4 | -0.8 | 0.0 | +0.8 | +1.3 | +2.2 | -1.3 | 0.0 | +1.3 | +2.3 |
+| 15.x | z14 | -0.6 | -0.3 | 0.0 | +0.3 | +0.6 | +1.0 | -0.5 | 0.0 | +0.8 | +1.1 |
+
+Kawazu at 12.x: -12.2 to +10.0 m over 1,800 samples, against -11.7 to +13.7 m over 64 in NOTES.md: the same terrain.
+
+What the lift has to cover is the terrain above the data's ground, terrain(Z) - lowest splat. Its 99.9th percentile, in metres and in
+pixels of the band's lowest zoom (512 px tiles):
+
+| map zoom | Nagasaki m | px | Kawazu m | px |
+| --- | ---: | ---: | ---: | ---: |
+| 8.x | 65.1 | 0.25 | 111.2 | 0.44 |
+| 9.x | 42.2 | 0.33 | 53.8 | 0.43 |
+| 10.x | 24.2 | 0.38 | 38.3 | 0.61 |
+| 11.x | 12.7 | 0.40 | 17.0 | 0.54 |
+| 12.x | 6.3 | 0.39 | 7.9 | 0.50 |
+| 13.x | 3.2 | 0.41 | 4.0 | 0.51 |
+| 14.x | 2.0 | 0.51 | 1.3 | 0.32 |
+
+In metres the need doubles each zoom down; in pixels it is nearly constant (the DEM's pixel is two map pixels at every zoom). Kawazu
+(steeper) needs 1.1 to 1.8 times Nagasaki below zoom 12.
+
+The data above the terrain the view sees (highest splat of a cell - terrain(Z), all cells, map zooms 12 to 17): Nagasaki p99 27 to
+28 m, p99.9 33 to 34 m, max 83 m; Kawazu p99 32 to 33 m, p99.9 40 to 42 m, max 63 m.
+
+Tour completeness (E029's `?measure=1`, the 58 s Sasebo tour on the hosted Nagasaki tileset, 632 x 817 px, `C_target` while the tour
+plays):
+
+| margin | plan | first run (tiles from the network) | second run (warm) |
+| --- | --- | ---: | ---: |
+| 80 m (E039) | 177 tiles, 212.6 MB | 0.765 (cold), 0.828 | **1.000** (0 s under 0.95) |
+| 85 m (E042) | 177 tiles, 212.6 MB | 0.378 (cold) | **1.000** (0 s under 0.95) |
+
+main's own bundle, the same tour: 0.996. The first runs depend on the shared line (the Nagasaki city download was running on it) far
+more than on the margin; once the tiles were in the browser's cache both margins kept every wanted tile.
+
+The lift, rendered (frame renderer, 1920 x 1080, every tile in; four views over the hills east of Sasebo: zoom 12.4 from above and at
+pitch 55, 11.4 from above, 13.6 at pitch 60), pixels differing from the old rule's frame by more than 40 grey levels:
+
+| | 12.4 above | 12.4 pitch 55 | 11.4 above | 13.6 pitch 60 |
+| --- | ---: | ---: | ---: | ---: |
+| lift 0 | 9.1 % | 11.5 % | 6.7 % | 13.7 % |
+| 0.6 px | 3.9 % | 8.5 % | 2.0 % | 11.4 % |
+| 1.2 px | 2.0 % | 5.5 % | 0.3 % | 8.6 % |
+
+Without a lift the basemap shows through the data in dark patches (the holes of 2026-11-16). At 1.2 px the densest difference from
+the old rule (a 240 px square at 3x) shows no hole: which of two overlapping splats is in front differs. In the tilted views most of
+the difference is parallax: the old rule lifted 22 m (zoom 12.4) and moved everything on screen.
+
+Also seen: in every tour run the streamer fetched the same 217 tiles about 3,700 times (main: 218 tiles, 4,044 times; 3.1 to 3.4 GB,
+most from the browser's cache): a loop of eviction and fetching while the tour plays, not while the view is still. Not from this
+change; not fixed here.
+
+### Decision (proposed to hfu, D32)
+- The lift is **1.2 px of the current zoom** (`terrainLift(zoom, lat)`; `?lift=<px>`), continuous in the zoom, no cap, no cut-off at
+  zoom 15. It covers the 99.9th percentile need of every measured band in both regions at the bottom of each band (1.2 px there), and
+  at its top (0.6 px of the band's own pixels) every band but Kawazu's 10.x (0.61 px), where it covers the 99.5th. **One global rule
+  serves both regions**: the need in pixels is nearly the same; in metres it is not, which is why a rule in metres per zoom had to be
+  tuned per region. The old rule lifted 2 px at zoom 12.5 (22.5 m; 13.6 m now).
+- The near-ground margin is **85 m**: the highest data above the terrain measured (83 m), not a percentile; E039's hole came from cutting
+  at 40 m, which is the 99.9th percentile here.
+- One ground (`demo/src/ground.ts`) for the tile selection, the tour's plan, the shot player, the frame renderer and the camera clearance.
+- Open: with pitch, MapLibre draws the far terrain from coarser DEM tiles than the centre's, and the lift is one value for the view;
+  lifting each splat by its own distance (in the shader) would follow the terrain's level of detail. And the fetch loop above.
