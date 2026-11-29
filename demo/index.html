@@ -28,8 +28,13 @@
         font-variant-numeric: tabular-nums; white-space: nowrap;
       }
       #status span:not(:first-child):not(:nth-child(6)) { text-align: right; }
-      #status-bar { height: 3px; margin: 2px 0 3px; background: rgba(0, 0, 0, 0.08); border-radius: 2px; overflow: hidden; }
-      #status-bar-fill { height: 100%; width: 0; background: #3a7bd5; transition: width 0.15s; }
+      /* Loading (hfu, 2026-11-29: "work in progress, please wait" should read at a glance): a thick amber bar with moving stripes. */
+      #status-bar { height: 7px; margin: 3px 0 4px; background: rgba(0, 0, 0, 0.08); border-radius: 4px; overflow: hidden; }
+      #status-bar-fill { height: 100%; width: 0; border-radius: 4px; transition: width 0.15s;
+        background: repeating-linear-gradient(-45deg, #f5a524 0 7px, #f9c04f 7px 14px); background-size: 20px 100%;
+        animation: loading-stripes 0.6s linear infinite; }
+      @keyframes loading-stripes { from { background-position: 0 0; } to { background-position: 20px 0; } }
+      @media (prefers-reduced-motion: reduce) { #status-bar-fill { animation: none; } }
     </style>
   </head>
   <body>

@@ -352,7 +352,7 @@ test("describePlayback: the status line, the button and the progress for each st
   assert.equal(describePlayback({ kind: "error", message: "x" }).button, undefined);
   assert.equal(playing.lamp, "green");
   const waiting = describePlayback({ kind: "buffering", elapsed: 5.2, wait: 4.1 });
-  assert.equal(waiting.lamp, "red");
+  assert.equal(waiting.lamp, "amber");
   assert.equal(waiting.text, "Loading tiles before the tour · 5 s, about 5 s more");
   assert.equal(waiting.button, "Stop");
   assert.ok(near(waiting.progress, 5.2 / 9.3));

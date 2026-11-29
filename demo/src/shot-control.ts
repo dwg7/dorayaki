@@ -40,7 +40,7 @@ export class ShotControl implements IControl {
     this.root.dataset.shotControl = "1";
     Object.assign(this.root.style, { padding: "6px 8px", font: "12px/1.4 system-ui, sans-serif", width: "230px", background: "rgba(255,255,255,0.92)" });
     const track = this.track;
-    Object.assign(track.style, { height: "8px", background: "#ddd", margin: "4px 0", borderRadius: "3px", overflow: "hidden", touchAction: "none" });
+    Object.assign(track.style, { height: "10px", background: "#ddd", margin: "4px 0", borderRadius: "3px", overflow: "hidden", touchAction: "none" });
     Object.assign(this.bar.style, { height: "100%", width: "0%", background: "#2a6fdb", pointerEvents: "none" });
     track.append(this.bar);
     // Seeking: a click or a drag on the bar while playing.
@@ -101,10 +101,15 @@ export class ShotControl implements IControl {
     this.label.textContent = d.text;
     this.lamp.hidden = d.lamp === undefined;
     this.lamp.style.display = d.lamp === undefined ? "none" : "inline-block"; // the inline display would beat `hidden`
-    this.lamp.style.background = d.lamp === "red" ? "#e0322b" : "#2fa84f";
-    this.lamp.style.boxShadow = d.lamp === "red" ? "0 0 5px #e0322b" : "none";
-    this.root.title = d.lamp === "red" ? "Waiting for the tour's tiles before playing (E029)" : "";
-    this.bar.style.width = `${Math.round(Math.min(1, Math.max(0, d.progress)) * 100)}%`;
+    // Waiting for tiles is amber, not red (hfu, 2026-11-29: work in progress, please wait; not an error), with moving stripes in the bar
+    // (the keyframes `loading-stripes` are in demo/index.html, beside the tiles' own loading bar).
+    const waiting = d.lamp === "amber";
+    this.lamp.style.background = waiting ? "#f5a524" : "#2fa84f";
+    this.lamp.style.boxShadow = waiting ? "0 0 6px #f5a524" : "none";
+    this.root.title = waiting ? "Waiting for the tour's tiles before playing (E029)" : "";
+    Object.assign(this.bar.style, waiting
+      ? { width: "100%", background: "repeating-linear-gradient(-45deg, #f5a524 0 7px, #f9c04f 7px 14px)", backgroundSize: "20px 100%", animation: "loading-stripes 0.6s linear infinite" }
+      : { width: `${Math.round(Math.min(1, Math.max(0, d.progress)) * 100)}%`, background: "#2a6fdb", animation: "none" });
     this.button.hidden = d.button === undefined;
     this.button.style.display = d.button === undefined ? "none" : "inline-block";
     if (d.button) this.button.textContent = d.button;
