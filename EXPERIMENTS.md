@@ -2483,6 +2483,114 @@ The plan: 184 tiles, 206 MB; the 28 tiles beyond it are the look-ahead's. A firs
 ### Decision
 Keep both. A tour fetches each tile once.
 
+## E044: Director plan v0 and the whole tour linter (2026-11-30)
+
+### Question
+director.md's Translation step 1: can a tour be compiled from a plan (purpose, subject, framing in screen terms, motion, timing) and
+checked before it plays, so that a plan that fails is never shipped? First the linter had to be complete (clearance and data edge beside
+E028's tile demand), and every existing tour had to go through it.
+
+### Step 1: the linter
+`npm run lint:tour` (the same command as `measure:tour-demand`, extended; frame checks in `demo/src/tour-lint.ts`, no DOM):
+
+- every 0.1 s of the player's own timeline the camera is placed as MapLibre places it (`cameraModel`);
+- **clearance**: the camera's height above the ground under it, the ground being the demo's (`groundOf`, D32) over MapLibre's terrain
+  as E042 found it (`scripts/dem-terrain.ts`: the DEM tile of zoom min(16, floor(Z) - 1), bilinear, lowered 2 m; far points read at
+  the coarser zoom MapLibre draws them at, `effectiveZoom`). Below 0 m an error, below 15 m a warning (the demo's `?clearance=`
+  would lower the pitch while playing), unknown ground a warning (not safe);
+- **data edge**: the look-at point on land without data is an error; less than half of the frame's land with data is a warning (a 9 x 7
+  grid of screen rays, within 20 km). Data is a z17 tile of the tileset. The sea is not missing data (no splats on water): points whose
+  finest DEM is at most 0.5 m above sea level are left out and counted apart. The first version counted the sea as missing data: 7
+  look-at errors on shipyards, 8 of their 9 points at DEM 0 m.
+
+Every tour in `demo/shots` on the Nagasaki tileset's tiles, 1280 x 800, 2.4 MB/s:
+
+| tour | duration | tiles wanted | lowest clearance | errors / warnings | full-EDF wait |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| sasebo | 145.6 s | 299 (269.3 MB) | 54.6 m | 0 / 0 | 84.4 s |
+| sasebo-e031b, b2x, b3x | 105.9, 71.9, 60.6 s | 292 (263.3 MB) | 58.9 to 59.0 m | 0 / 0 | 84.6 s |
+| sasebo-e031c, e032b | 105.9 s | 303 (269.6 MB) | 123.2 m | 0 / 0 | 88.4 s |
+| sasebo-e032a | 105.9 s | 308 (268.9 MB) | 123.2 m | 0 / 0 | 86.2 s |
+| sasebo-pois | 490.1 s | 1,428 (1,274.3 MB) | 87.8 m | 0 / 2 (0.2 s each) | 104.2 s |
+| shipyards | 953.2 s | 3,529 (3,420.7 MB) | 54.7 m | **2** / 9 | > 600 s |
+
+No tour came near the ground. The stop condition of the brief fired on shipyards: for 651.6 to 654.6 s and 659.6 to 664.8 s the camera
+looked at land without data near 33.05 N 129.76 E. The cause is a hole in the data, not the tour's height: in the 01JE tileset five z17
+tiles over land have no splats, three on the Hario side of the wide strait (112776/52769 to 52771, hills to 48 m) and two on the Saikai
+side east of the narrows (112780/52773 and 52774, to 39 m). The leg from the narrows (N1) to E1 crossed the Saikai hole, and the gaze,
+600 m ahead, rested on it. Whether these sheets are missing from Open Nagasaki itself was not checked.
+
+hfu chose to fix shipyards first. E1 moved from 129.7625, 33.0484 to 129.7680, 33.0470, over the sea south-east of the hole; the leg
+now passes its north-east corner over the water. Shipyards then: 969.2 s (16 s longer), 3,703 tiles (3,751.0 MB), lowest clearance
+54.7 m, **0 errors**, 9 warnings: the Hario hole in the frame (43 % of the land with data, 620 to 623 s), a moment over the bay
+(0 %, 171.4 to 172.6 s, not looked into) and the turn after the new E1 (0 to 10 %, 678 to 688 s, the camera looking at the sea with
+only the hole as land in the frame). The linter does not yet say how many rays met land, so a 0 % of a few rays reads like a 0 % of many.
+
+### Step 2: Director plan v0
+`demo/src/director-plan.ts` (no DOM) and `npm run plan:compile`. A plan is pure data (`demo/plans/sasebo-harbour.json`):
+
+- `subjects`: a name and a footprint ring given by hand (a scene index comes later), optionally a look-at point (default: the centroid);
+- `beats`: `purpose` (words, copied to the shot's `intent`), `subject`, `framing` (`fill`: the share of the frame the footprint takes,
+  the larger of width and height; `pitch_deg`, default 70, framing B; `from`: `"sea"` or a bearing), `motion` (`hold` or `dolly`),
+  `timing` (`duration_s`; a dolly's is planned);
+- `defaults`: pitch, side and `max_ground_flow` (0.5 per second).
+
+The compiler solves each framing into metres: the distance by bisection on the zoom until the projected footprint (`cameraModel`, the
+same camera as the linter's) has the asked fill; `from: "sea"` tries every bearing 5 degrees apart, each with its own distance, keeps
+those whose camera stands over the sea, and takes the middle of the longest run of bearings whose line of sight is the most sea (not
+bearing + 180, director.md). One subject seen from one side keeps one bearing for the whole plan; a dolly keeps the bearing and pitch of
+the beat before it. Its duration is the shortest that keeps the ground flow (speed over height, director.md's comfort limit) under the
+limit with the player's easeInOut: T = 3 |ln(d1/d0)| / (0.5 cos pitch). Diagnostics name the plan's layer (subject, framing, motion,
+timing). With `--lint <tileset dir>` the compiled script goes through the linter and is written only if the linter passes.
+
+A first try limited the dolly's rate of scale (d'/d) to 0.5 per second instead: 2.8 s, a peak of 890.7 m/s, 1.4 per second of ground
+flow at 70 degrees. The flight log showed it; the document's measure (speed over height) is what is used.
+
+"Show Sasebo harbour from the sea", the harbour's footprint by hand (the inner harbour and its quays from Shinminato to Tategami), three
+beats (hold the whole harbour at fill 0.9 for 6 s, dolly in to fill 1.8, hold 5 s):
+
+| beat | bearing | range | height | camera | duration |
+| --- | ---: | ---: | ---: | --- | ---: |
+| hold, fill 0.9 | 5 | 2,400 m | 821 m | 129.71483, 33.13629 (sea) | 6 s |
+| dolly to fill 1.8 | 5 | 1,519 m | 520 m | 129.71560, 33.14369 (sea) | 8.1 s (planned) |
+| hold, fill 1.8 | 5 | 1,519 m | 520 m | the same | 5 s |
+
+The linter passed it (0 errors, 0 warnings), so it was written (`demo/shots/sasebo-harbour.json`). A plan aimed at the Saikai hole
+(look-at 129.7600, 33.0488) compiled (the camera over the sea at bearing 285) and was refused by the linter (the look-at on land without
+data for all 4 s): nothing written.
+
+### Step 3: against the hand-written shipyards tour
+
+| | shipyards (by hand, E036 to E038, after E1) | sasebo-harbour (compiled) |
+| --- | ---: | ---: |
+| camera path | about 39.8 km (41.1 m/s mean) | 0.88 km |
+| duration | 969.2 s | 19.1 s |
+| tiles wanted | 3,703 (3,751.0 MB, 3.9 MB/s) | 89 (53.3 MB, 2.8 MB/s; 40 MB in the first second, a cut) |
+| full-EDF wait at 2.4 MB/s | > 600 s | 19.8 s |
+| lowest clearance | 54.7 m | 519.5 m |
+| peak speed, acceleration, bearing rate (flight log) | 208.1 m/s, 55.1 m/s2, 10.2 deg/s | 319.5 m/s, 196.2 m/s2, 0 deg/s |
+| linter | 0 errors, 9 warnings | 0 / 0 |
+| written | waypoints, heights and speeds by hand, in a Python generator | 3 beats; distances, bearing, duration solved |
+
+The two are not the same kind of tour: shipyards is a long flight on tracks; the plan is one subject held and approached. What the
+comparison shows is that the compiled plan states its intent in screen terms and gets its metres, side and speed from the data and the
+limits, while every number of shipyards was chosen by hand and checked by looking. The dolly's peak speed and acceleration are higher
+than any of shipyards' because the camera is high (the ground flow, not the speed, is what is limited).
+
+### Rendered candidates (the visual choice)
+Rendered in the demo at the compiled views (`data/e044/harbour-candidates.jpg`, not in the repository): with the look-at at the
+footprint's centroid (A, as compiled), the centroid lies on the water, so the frame is mostly water, the quays in its top third, and at
+fill 1.8 the city leaves the frame. With the look-at on the north quays (B, 129.7200, 33.1610, given in the plan's `look_at`), the same
+fills put the quays and the town in the middle of the frame and the Tategami yard on the right (bearing 10, 2,934 and 2,206 m, dolly
+5.1 s). A footprint that is mostly water frames the water: the look-at of a harbour belongs on its quays. Which to keep is hfu's choice.
+
+### Not done
+- The render mode (`?render=`, E039) stalls before the first frame on this branch and on main's site; not diagnosed. The stills above
+  were taken in the normal demo.
+- The scene index, revisions in words and the language model (out of scope).
+
+### Decision (proposed: D33)
+The plan's shape above, and: a plan that fails the linter is not shipped (`plan:compile --lint` writes nothing then).
 ## E045: adding a stage, tried on Nagayo alone (2026-11-30)
 
 ### Question

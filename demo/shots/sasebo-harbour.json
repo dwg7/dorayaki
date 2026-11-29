@@ -1,0 +1,4 @@
+{"_note":"Compiled from the director plan demo/plans/sasebo-harbour.json (E044, demo/src/director-plan.ts): edit the plan, not this file. Show Sasebo harbour from the sea: the whole harbour first, then closer, the quays filling the frame.","_plan":"demo/plans/sasebo-harbour.json","shots":[
+{"type":"hold","subject":"sasebo-harbour","intent":"Establish: the whole harbour, seen from the sea.","look_at":{"lng":129.716937,"lat":33.156471},"camera":{"bearing":5,"pitch":70,"range_m":2400},"duration_s":6,"easing":"linear"},
+{"type":"dolly","subject":"sasebo-harbour","intent":"Move in over the water toward the quays.","look_at":{"lng":129.716937,"lat":33.156471},"to":{"range_m":1519},"duration_s":8.1,"easing":"easeInOut"},
+{"type":"hold","subject":"sasebo-harbour","intent":"Rest on the quays.","look_at":{"lng":129.716937,"lat":33.156471},"camera":{"bearing":5,"pitch":70,"range_m":1519},"duration_s":5,"easing":"linear"}]}
