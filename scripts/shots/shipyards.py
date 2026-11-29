@@ -39,7 +39,7 @@ W1 = [129.7511, 33.0588]     # the wide Hario Strait
 
 # After the towers: south to the wide strait (W1), east through the narrows (N1) over the Saikai bridges, out over the water east of
 # them (E1), then a right turn over the Saikai land (TP) and west to the bay east of Oshima (B1).
-E1 = [129.7625, 33.0484]
+E1 = [129.7680, 33.0470]
 TP = add(E1, 230, 1200)
 B1 = [129.6486, 33.0421]
 def between(p, q, f): a, b = xy(p), xy(q); return ll((a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f))
