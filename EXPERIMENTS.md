@@ -2431,7 +2431,7 @@ Also seen: in every tour run the streamer fetched the same 217 tiles about 3,700
 most from the browser's cache): a loop of eviction and fetching while the tour plays, not while the view is still. Not from this
 change; not fixed here (E043 fixed it).
 
-### Decision (proposed to hfu, D32)
+### Decision (D32, approved by hfu on 2026-11-30)
 - The lift is **1.2 px of the current zoom** (`terrainLift(zoom, lat)`; `?lift=<px>`), continuous in the zoom, no cap, no cut-off at
   zoom 15. It covers the 99.9th percentile need of every measured band in both regions at the bottom of each band (1.2 px there), and
   at its top (0.6 px of the band's own pixels) every band but Kawazu's 10.x (0.61 px), where it covers the 99.5th. **One global rule
