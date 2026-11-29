@@ -221,6 +221,28 @@ test("cache: a tile that left the set is found again without loading it; prefetc
   assert.equal(s.prefetch([A, B]), 0, "nothing new to load");
 });
 
+test("E043 protect: protected tiles do not count against the cache, so a prefetched tile is kept beside them", async () => {
+  const L = manualLoader();
+  const s = new TileStreamer<string>({ candidates: [A, B, C], load: L.load, onReady: () => {}, cache: 1 });
+  const tour = Array.from({ length: 5 }, (_, i) => ({ z: 17, x: 10 + i, y: 1 }));
+  s.protect(tour.map(key));
+  s.request(tour);
+  for (const t of tour) L.finish(t);
+  await tick();
+  assert.ok(tour.every((t) => s.state(key(t)) === "have"), "five protected tiles held with a cache of one");
+  s.prefetch([A]);
+  L.finish(A);
+  await tick();
+  assert.equal(s.state(key(A)), "have", "the look-ahead's tile stays (it was dropped on arrival when the protected tiles counted)");
+  s.prefetch([B]);
+  L.finish(B);
+  await tick();
+  assert.deepEqual([s.state(key(A)), s.state(key(B))], ["none", "have"], "beyond the cache the oldest unprotected goes");
+  s.protect([]);
+  assert.equal(tour.filter((t) => s.state(key(t)) === "have").length, 0, "unprotected, the tour's tiles go before the newer B");
+  assert.equal(s.state(key(B)), "have");
+});
+
 test("onInflight counts the loads on their way, and the oldest wait is reported (hfu, 2026-11-29)", async () => {
   const L = manualLoader();
   const counts: number[] = [];
