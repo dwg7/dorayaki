@@ -2263,3 +2263,76 @@ Every tile of the two 01JE archives (994 sheets, about 745 km2), from their PMTi
 ### Decision
 D30 (z6 to z17) and D31 (z17 at most 2.0 MB a tile) in the production recipe. Entropy coding (E016 estimated about 82 bits a splat
 against 96) to be tried next.
+
+## E041: entropy coding, how much there is to gain (2026-11-29)
+
+### Question
+hfu: try entropy coding (E016 estimated about 82 bits a splat against 96). And the trade: coding moves work to the client, where today
+the tile's 12-byte records go to the GPU as they are and the vertex shader unpacks the bits; does the bandwidth saved outweigh that?
+
+### Measurements
+`npm run measure:entropy -- /Volumes/dorayaki/out/nagasaki/17 200`: 200 z17 tiles of the 01JE 17:2 build, 27.3 million splats,
+lossless against version 6:
+
+| coding | bits a splat | | decoded by |
+| --- | ---: | ---: | --- |
+| version 6 as it is | 96.0 | | the GPU (as now) |
+| deflate of the block (what HTTP gzip would do) | 83.4 | -13 % | the browser, natively, if the server compresses |
+| brotli of the block | 78.5 | -18 % | the browser, natively, if the server compresses |
+| columns (Morton order, deltas) + deflate | 61.1 | -36 % | a worker: inflate (native) and repack into 12-byte records |
+| columns + brotli | 54.3 | -43 % | a worker, and brotli in JavaScript where the browser has no decoder for it |
+
+By column (brotli): x, y 9.8; z 11.9; scales 11.7; rotation 12.3; color 8.6 bits a splat.
+
+- Today the tiles cross Cloudflare uncompressed (no Content-Encoding on a tile from stars).
+- Transfer of a 1.6 MB tile: 0.64 s at 20 Mbps, 0.13 s at 100 Mbps; a third off saves 0.21 s and 0.04 s. Unpacking and repacking in a
+  worker is expected at tens of milliseconds a tile (not measured in a browser yet), more on a phone. The render of E039 was held by
+  the GPU and the main thread, not by bandwidth: for smoothness (D22, first) the gain is modest; for storage (D22, second) it is a third
+  of the prefecture's 143 GB.
+
+### Reading
+- HTTP compression costs the client nothing (the browser inflates natively, the code does not change) and takes 13 to 18 % off the
+  transfer, not the storage. It needs only a server setting (Cloudflare compresses by content type).
+- A column format with deflate takes 36 % off both transfer and storage, at the price of a decode step in a worker. Worth a prototype
+  (version 7) only with the decode time measured in a browser, on a phone-class CPU too, against the time the transfer saves.
+
+### How Martin and Cloudflare handle compression (read from the source and the docs, 2026-11-29)
+hfu set the column format aside and asked how the two servers handle compression. What stars sends today: a vector tile (bvmap, MVT
+stored gzip in its PMTiles) goes out with `Content-Encoding: gzip` as stored; a Dorayaki tile (`application/vnd.maplibre-tile`) goes out
+uncompressed even when the browser accepts gzip and brotli (the catalog lists no `content_encoding` for it).
+- Martin (main branch; the version that added MLT not confirmed): a PMTiles source whose tile type is not MVT and whose tile compression
+  is not none is refused when it is loaded (`crates/martin-core/src/tiles/pmtiles/source.rs`, `from_backend`: "Format ... and compression
+  ... are not yet supported"). That is why gzip MLT tiles could not be served (AGENTS.md: `DORAYAKI_TILE_COMPRESSION`, "Martin 1.14 cannot read gzip MLT tiles"). MLT is an "internal" encoding for Martin, like
+  PNG: never compressed on the fly, no `Content-Encoding`. On-the-fly compression (gzip, brotli, zstd by Accept-Encoding;
+  `preferred_encoding` only breaks ties) is for uncompressed MVT and JSON only; stored gzip or brotli MVT goes out as stored, or decoded for a
+  client that does not take it. The MLT docs advise against heavy compression on MLT.
+- Cloudflare (developers.cloudflare.com, Speed > Content compression; Compression Rules): compresses to the visitor by content type;
+  `application/x-protobuf` is in the default list, `application/vnd.maplibre-tile` is not. Compression Rules (all plans, Free: 10 rules) match
+  the response's media type and choose algorithms (Free compresses with Zstandard by default); that a rule can add a type outside the default
+  list is how the page reads, not stated outright. An origin response already in gzip or brotli is passed through when the visitor takes it.
+  Not compressed: 206 responses and responses with `cache-control: no-transform`.
+
+So, for MLT tiles today: stored compression (smaller archive too) needs Martin to accept compressed MLT in PMTiles (a change upstream, or
+a fork); transfer compression needs only a Cloudflare Compression Rule for `application/vnd.maplibre-tile` (the edge compresses, the
+browser inflates natively, nothing changes in Dorayaki), about 13 to 18 % off the transfer and nothing off the storage.
+
+### Decision
+The column format is set aside (hfu, 2026-11-29). Transfer compression by a Cloudflare Compression Rule for
+`application/vnd.maplibre-tile` on stars (hfu, the same day); stored compression is not pursued now (it needs Martin to take compressed MLT).
+Set by hfu the same evening (Compression Rules: host stars.optgeo.org and media type `application/vnd.maplibre-tile`, "Enable Zstandard",
+which falls back to Brotli, then Gzip). Checked with tiles fetched under each Accept-Encoding (a query parameter added, so not from the cache):
+
+| tile | identity | zstd | br | gzip |
+| --- | ---: | ---: | ---: | ---: |
+| 17/112770/52714 | 1,813,794 | 1,608,155 (-11.3 %) | 1,600,292 (-11.8 %) | 1,545,318 (-14.8 %) |
+| 17/112795/52714 (forest) | 1,859,862 | 1,580,114 (-15.0 %) | 1,584,905 (-14.8 %) | 1,527,987 (-17.8 %) |
+| 17/112766/52730 | 747,150 | 656,172 (-12.2 %) | 653,496 (-12.5 %) | 628,968 (-15.8 %) |
+| 16/56383/26357 | 870,846 | 827,869 (-4.9 %) | 826,094 (-5.1 %) | 805,168 (-7.5 %) |
+| 14/14095/6589 | 1,391,190 | 1,339,022 (-3.8 %) | 1,327,988 (-4.5 %) | 1,295,493 (-6.9 %) |
+
+Every tile carries `Content-Encoding` now, and the demo draws them as before (the browser inflates). At the edge gzip packs these tiles 2
+to 3 points better than Zstandard and Brotli (Cloudflare compresses fast, not hard), and gzip is the cheapest to inflate; Chrome sends
+`zstd` in its Accept-Encoding, so it gets Zstandard as the rule stands. Preferring gzip (the rule's custom order: Gzip first) would take
+the most off. hfu set the custom order Gzip, Brotli, Zstandard, Default the same evening; a request with Chrome's Accept-Encoding
+(`gzip, deflate, br, zstd`) now gets gzip: 17/112770/52714 1,548,303 bytes, 17/112795/52714 1,530,619, 14/14095/6589 1,299,886
+(about -15 % at z17, -7 % at z14). Copies already in Cloudflare's cache in another encoding go out of it within 4 hours (max-age 14400).

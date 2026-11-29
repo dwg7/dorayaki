@@ -18,6 +18,7 @@
     "site": "esbuild scripts/build-site.ts --bundle --platform=node --format=esm --packages=external --outfile=demo/build/build-site.mjs --log-level=warning && node demo/build/build-site.mjs",
     "measure:codec": "esbuild scripts/measure-codec.ts --bundle --platform=node --format=esm --outfile=demo/build/measure-codec.mjs --log-level=warning && node demo/build/measure-codec.mjs",
     "measure:flight": "esbuild scripts/measure-flight.ts --bundle --platform=node --format=esm --outfile=demo/build/measure-flight.mjs --log-level=warning && node demo/build/measure-flight.mjs",
+    "measure:entropy": "esbuild scripts/measure-entropy.ts --bundle --platform=node --format=esm --outfile=demo/build/measure-entropy.mjs --log-level=warning && node demo/build/measure-entropy.mjs",
     "video:plan": "esbuild scripts/video-plan.ts --bundle --platform=node --format=esm --outfile=demo/build/video-plan.mjs --log-level=warning && node demo/build/video-plan.mjs",
     "video:frames": "esbuild scripts/video-frames.ts --bundle --platform=node --format=esm --outfile=demo/build/video-frames.mjs --log-level=warning && node demo/build/video-frames.mjs",
     "shots:poi-tour": "esbuild scripts/poi-tour.ts --bundle --platform=node --format=esm --outfile=demo/build/poi-tour.mjs --log-level=warning && node demo/build/poi-tour.mjs",
