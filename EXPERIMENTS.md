@@ -2207,3 +2207,40 @@ one queasy; fix it and raise the tours' level, then make a sped-up video with no
 
 ### Decision
 Kept: the time smoothing in the player, `video:plan`, `video:frames`, `?render=` and the shipyards video recipe (documents/demo.md).
+
+## E040: data volume of the forest at z17, and the lower zooms (2026-11-29)
+
+### Question
+hfu: should Dorayaki build lower zooms such as z8? And was spending data on the forest (D29, `17:2`) sound, judged by the statistics:
+can the design carry on to the whole prefecture?
+
+### Measurements
+Every tile of the two 01JE archives (994 sheets, about 745 km2), from their PMTiles directories:
+
+| | before (color matched, D28) | after (`17:2`, D29) |
+| --- | --- | --- |
+| z13 to z16 | 2.21 GB (67, 232, 748, 2,655 tiles) | the same, tile for tile |
+| z17 (9,899 tiles) | 6.89 GB; median 0.73 MB, max 1.20 MB | 15.93 GB; median 1.49 MB, p90 2.91, p99 4.47, max 5.95 MB |
+| archive | 9.10 GB | 18.14 GB (E035 estimated 17.7) |
+
+- Two kinds of z17 tile: 3,949 (40 %) did not change (built-up land and sea, under the cap already); 5,950 (60 %, the forest) grew x2
+  to x4 (4,052 x2 to 3, 1,450 x3 to 4, 448 over x4). The half of the tiles that grew most carry 91 % of the 9.0 GB growth.
+- A per-tile cap on z17 (bytes cut from the tiles over it): 4.0 MB -1 % (204 tiles), 3.0 MB -4 % (881), 2.5 MB -8 % (1,743),
+  2.0 MB -15 % (3,125).
+- The prefecture: Open Nagasaki's index lists 7,824 point-cloud sheets, 7.9 times 01JE. In proportion: about 143 GB with `17:2`, 72 GB
+  without (more forest and islands outside 01JE: likely above that); the tile phase about 44 h (01JE: 20,231 s), the work directory
+  peak about 460 GB (01JE: 58 GB) on the 2 TB SSD with 1.3 TB free.
+- The coarsest zoom is z13. The view from afar over 01JE (the share link, zoom 7.8) loads all 67 z13 tiles, 45 MB; over the prefecture
+  it would be about 530 tiles and 350 MB. With z12 to z6 under the same per-tile cap each zoom has a quarter of the tiles of the one
+  above: about 0.15 GB for the prefecture, and a view from afar draws a few dozen tiles (15 to 30 MB).
+
+### Reading
+- The viewer's budget (40 MB a view) bounds what a visitor loads whatever the archive holds: the larger forest tiles shrink the area
+  drawn at z17 to about a kilometre round the camera, which is where canopy detail is seen. Smoothness (D22, first) is not at stake;
+  the cost is storage (D22, second) and the weight of single tiles (a 6 MB tile is slow to arrive and takes a large share of a budget).
+- The forest's z17 detail is kept (hfu re-approved D29) with a cap of 2.0 MB a tile (D31); and the pyramid goes down to z6 (D30), which
+  keeps the client an ordinary web map.
+
+### Decision
+D30 (z6 to z17) and D31 (z17 at most 2.0 MB a tile) for the production recipe, after a test on a small block; entropy coding
+(E016 estimated about 82 bits a splat against 96) to be tried next.
