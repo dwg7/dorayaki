@@ -652,6 +652,10 @@ export type PlaybackState =
   | { kind: "user" | "stopped"; time: number; duration: number };
 
 const seconds = (s: number): string => `${Math.floor(s)}`;
+/** A time within a tour of `total` seconds: whole seconds for a short tour, m:ss from a minute on. */
+const at = (t: number, total: number): string => (total >= 60 ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}` : seconds(t));
+/** A tour's length: "38 s", or "14:34" from a minute on. */
+const span = (total: number): string => (total >= 60 ? at(total, total) : `${seconds(total)} s`);
 
 /** The length of a script in seconds (the sum of its shots). */
 export const scriptDuration = (script: ShotScript): number => script.shots.reduce((n, s) => n + s.duration_s, 0);
@@ -670,15 +674,15 @@ export function describePlayback(state: PlaybackState): { text: string; button?:
       return { text: `Loading tiles before the tour · ${seconds(state.elapsed)} s, ${left}`, button: "Stop", lamp: "amber",
         progress: known ? state.elapsed / (state.elapsed + Math.max(0, state.wait)) : 0 };
     }
-    case "ready": return { text: `Camera tour: ${state.count} shots, ${seconds(state.duration)} s`, button: "Play tour", progress: 0 };
+    case "ready": return { text: `Camera tour: ${state.count} shots, ${span(state.duration)}`, button: "Play tour", progress: 0 };
     case "error": return { text: `Shots: ${state.message}`, progress: 0 };
     case "playing": {
       const r = state.rate ?? 1;
       const mark = r === 0 ? "⏸ Paused" : r < 0 ? `◀◀ ${-r}×` : r === 1 ? "▶ Playing" : `▶▶ ${r}×`;
-      return { text: `${mark} ${state.index + 1}/${state.count} · ${state.type} · ${seconds(state.time)} / ${seconds(state.duration)} s`, button: "Stop", progress: state.time / state.duration, lamp: "green" };
+      return { text: `${mark} ${state.index + 1}/${state.count} · ${state.type} · ${at(state.time, state.duration)} / ${span(state.duration)}`, button: "Stop", progress: state.time / state.duration, lamp: "green" };
     }
-    case "done": return { text: `■ Finished (${seconds(state.duration)} s)`, button: "Replay", progress: 1 };
-    case "user": return { text: `⏸ Stopped by your input at ${seconds(state.time)} / ${seconds(state.duration)} s`, button: "Replay", progress: state.time / state.duration };
-    case "stopped": return { text: `■ Stopped at ${seconds(state.time)} / ${seconds(state.duration)} s`, button: "Replay", progress: state.time / state.duration };
+    case "done": return { text: `■ Finished (${span(state.duration)})`, button: "Replay", progress: 1 };
+    case "user": return { text: `⏸ Stopped by your input at ${at(state.time, state.duration)} / ${span(state.duration)}`, button: "Replay", progress: state.time / state.duration };
+    case "stopped": return { text: `■ Stopped at ${at(state.time, state.duration)} / ${span(state.duration)}`, button: "Replay", progress: state.time / state.duration };
   }
 }
