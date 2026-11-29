@@ -35,14 +35,28 @@ import { isStale, piecePaths } from "../src/pointcloud/tile-ledger.js";
 import { parseLasSpec } from "../src/pointcloud/las-spec.js";
 import { buildTilePieces, type TileBuildConfig } from "../src/pointcloud/tile-build.js";
 import { SHARD_RECORD_BYTES, forEachShardRecord, writeShardRecord } from "../src/pointcloud/tile-shard.js";
-import type { Splat } from "../src/surfel-block.js";
+import { decodeSurfelBlock, surfelBlockByteLength, type Splat } from "../src/surfel-block.js";
+import { extractSurfelBlocks } from "../src/mlt-frame.js";
+import { mergeChildren } from "../src/pointcloud/pyramid.js";
 import { tileLatitude, tileLongitude, tileWidthMetres, type TileAddress } from "../src/tile-geometry.js";
 
 const ZOOM = 17;
 /** Zooms below z17 that are built from the z17 tiles (E024; `DORAYAKI_LOWER_ZOOMS=16,15,14,13`; default 16,15 as before). */
 const LOWER_ZOOMS = (process.env.DORAYAKI_LOWER_ZOOMS ?? "16,15").split(",").map(Number).sort((a, b) => b - a);
 if (LOWER_ZOOMS.some((z, i) => !Number.isInteger(z) || z >= 17 || z < 0 || LOWER_ZOOMS.indexOf(z) !== i)) throw new Error(`DORAYAKI_LOWER_ZOOMS must list distinct integers below 17, got ${process.env.DORAYAKI_LOWER_ZOOMS}`);
-const MIN_ZOOM = LOWER_ZOOMS.length > 0 ? LOWER_ZOOMS[LOWER_ZOOMS.length - 1]! : ZOOM;
+/**
+ * D30, E040: zooms below the lowest built from the z17 tiles, each made from its four children's splats (src/pointcloud/pyramid.ts):
+ * `DORAYAKI_PYRAMID_ZOOMS=12,11,10,9,8,7,6`, consecutive and going down from the lowest of DORAYAKI_LOWER_ZOOMS. At most
+ * `DORAYAKI_PYRAMID_TARGET_SPLATS` (default 160000) a tile.
+ */
+const PYRAMID_ZOOMS = (process.env.DORAYAKI_PYRAMID_ZOOMS ?? "").split(",").filter((x) => x !== "").map(Number).sort((a, b) => b - a);
+const PYRAMID_TARGET = Number(process.env.DORAYAKI_PYRAMID_TARGET_SPLATS ?? 160000);
+{
+  const lowest = LOWER_ZOOMS.length > 0 ? LOWER_ZOOMS[LOWER_ZOOMS.length - 1]! : ZOOM;
+  if (PYRAMID_ZOOMS.some((z, i) => z !== lowest - 1 - i)) throw new Error(`DORAYAKI_PYRAMID_ZOOMS must go down one by one from ${lowest - 1}, got ${process.env.DORAYAKI_PYRAMID_ZOOMS}`);
+  if (PYRAMID_ZOOMS.length > 0 && process.env.DORAYAKI_CLASS_PLANE === "1") throw new Error("DORAYAKI_PYRAMID_ZOOMS does not carry a class plane yet");
+}
+const MIN_ZOOM = PYRAMID_ZOOMS.length > 0 ? PYRAMID_ZOOMS[PYRAMID_ZOOMS.length - 1]! : LOWER_ZOOMS.length > 0 ? LOWER_ZOOMS[LOWER_ZOOMS.length - 1]! : ZOOM;
 const classPlane = process.env.DORAYAKI_CLASS_PLANE === "1";
 /** E033: a color-match table (`npm run color:stats`); each sheet's colors are brought to the reference project's as they are scattered. */
 const colorMatchTable: ColorMatchTable | undefined = process.env.DORAYAKI_COLOR_MATCH ? JSON.parse(readFileSync(process.env.DORAYAKI_COLOR_MATCH, "utf8")) as ColorMatchTable : undefined;
@@ -67,6 +81,12 @@ function parseTargets(spec: string): number | Record<number, number> {
     out[Number(m[1])] = Number(m[2]);
   }
   return out;
+}
+
+/** D31: splats per tile from bytes per tile, by zoom: the block's header and the frame (32 bytes allowed) come off first. */
+function tileSplatsOfBytes(bytes: Readonly<Record<number, number>>): Record<number, number> {
+  const record = surfelBlockByteLength(1) - surfelBlockByteLength(0);
+  return Object.fromEntries(Object.entries(bytes).map(([z, b]) => [z, Math.floor((b - surfelBlockByteLength(0) - 32) / record)]));
 }
 
 function recipe(): TileBuildConfig {
@@ -95,6 +115,8 @@ function recipe(): TileBuildConfig {
     colorScale: Number(process.env.DORAYAKI_ZOOM_COLOR_SCALE ?? 1),
     // E024: size as the criterion: splats per whole tile below z17 (`50000`, or `16:45000,15:50000`); a piece over its share is merged harder.
     ...(process.env.DORAYAKI_ZOOM_TARGET_SPLATS ? { targetSplats: parseTargets(process.env.DORAYAKI_ZOOM_TARGET_SPLATS) } : {}),
+    // D31: the most bytes a z17 tile may take (`17:2000000`), as splats: over it the smallest splats go (pyramid.ts keepLargest).
+    ...(process.env.DORAYAKI_MAX_TILE_BYTES ? { maxTileSplats: tileSplatsOfBytes(parseZoomNumbers("DORAYAKI_MAX_TILE_BYTES", process.env.DORAYAKI_MAX_TILE_BYTES)) } : {}),
   };
 }
 
@@ -351,6 +373,21 @@ async function orchestrate(argv: string[]): Promise<void> {
         mkdirSync(`${out}/${z}/${t.x}`, { recursive: true });
         writeFileSync(`${out}/${z}/${t.x}/${t.y}.mlt`, data);
         add(t, data.byteLength, splats.length);
+      }
+    }
+    // D30: the pyramid below, each tile from its children's tiles as written.
+    for (const z of PYRAMID_ZOOMS) {
+      const children = archiveTiles.filter((t) => t.z === z + 1);
+      const parents = new Map<string, TileAddress>();
+      for (const c of children) parents.set(`${c.x >> 1}/${c.y >> 1}`, { z, x: c.x >> 1, y: c.y >> 1 });
+      for (const p of [...parents.values()].sort((a, b) => a.x - b.x || a.y - b.y)) {
+        const kids = children.filter((c) => c.x >> 1 === p.x && c.y >> 1 === p.y).sort((a, b) => a.y - b.y || a.x - b.x)
+          .map((c) => ({ tile: c, splats: extractSurfelBlocks(new Uint8Array(readFileSync(`${out}/${c.z}/${c.x}/${c.y}.mlt`))).flatMap((b) => decodeSurfelBlock(b)) }));
+        const splats = mergeChildren(p, kids, { maxSplats: PYRAMID_TARGET });
+        const data = encodeTile(splats);
+        mkdirSync(`${out}/${z}/${p.x}`, { recursive: true });
+        writeFileSync(`${out}/${z}/${p.x}/${p.y}.mlt`, data);
+        add(p, data.byteLength, splats.length);
       }
     }
     archiveTiles.sort((a, b) => a.z - b.z || a.x - b.x || a.y - b.y);

@@ -14,6 +14,7 @@
 import { splatOfGaussian, type Gaussian, type PlacedSplat } from "../gaussian/to-surfels.js";
 import { tileWidthMetres, type TileAddress } from "../tile-geometry.js";
 import { adaptiveGaussians, type AdaptiveOptions } from "./adaptive.js";
+import { keepLargest } from "./pyramid.js";
 import { VoxelAccumulator } from "./voxel-accumulator.js";
 
 /** Cells along a tile's edge at every zoom (BASE_CELLS of demo/src/tile-selection.ts). */
@@ -57,6 +58,11 @@ export interface TileBuildConfig {
    * than one voxel at the lower zooms; a zoom not listed keeps every splat.
    */
   minLongAxisPx?: Readonly<Record<number, number>>;
+  /**
+   * D31, E040: by zoom, the most splats a z17 tile may hold whatever the merge: over it, the smallest splats (by area) go. For the z17 tile
+   * only (a lower zoom's piece is a share of a tile made by many jobs). `{ 17: 166000 }` is about 2.0 MB.
+   */
+  maxTileSplats?: Readonly<Record<number, number>>;
   /** Class slots per voxel (0 = the points carry no class); the class is carried by `adaptive.opacityOf`. */
   classSlots?: number;
 }
@@ -149,8 +155,15 @@ export function buildTilePieces(feed: TilePointFeed, tile: TileAddress, config: 
     const minPx = config.minLongAxisPx?.[z];
     // A pixel at this zoom: the zoom's tile width (the z17 width x 2^d) over 512.
     const minLong = minPx !== undefined ? (minPx * width * scale) / 512 : 0;
-    const kept = minLong > 0 ? result.gaussians.filter((g) => 4 * Math.max(...g.scales) >= minLong) : result.gaussians;
+    const sized = minLong > 0 ? result.gaussians.filter((g) => 4 * Math.max(...g.scales) >= minLong) : result.gaussians;
+    const cap = d === 0 ? config.maxTileSplats?.[z] : undefined;
+    const kept = cap !== undefined && sized.length > cap ? keepLargestGaussians(sized, cap) : sized;
     const splats = kept.map((g) => splatOfGaussian(g, (ox + g.position[0] / width) / scale, (oy - g.position[1] / width) / scale));
-    return { tile: target, splats, perLevel: result.perLevel, points: acc.points, voxels: acc.voxels, ...(mergeScale !== undefined ? { mergeScale } : {}), ...(overTarget ? { overTarget } : {}), ...(minPx !== undefined ? { pruned: result.gaussians.length - kept.length } : {}) };
+    return { tile: target, splats, perLevel: result.perLevel, points: acc.points, voxels: acc.voxels, ...(mergeScale !== undefined ? { mergeScale } : {}), ...(overTarget ? { overTarget } : {}), ...(minPx !== undefined || cap !== undefined ? { pruned: result.gaussians.length - kept.length } : {}) };
   });
+}
+
+/** D31: the `max` largest Gaussians by area (the product of the two largest scales), in their order. */
+function keepLargestGaussians(gs: readonly Gaussian[], max: number): Gaussian[] {
+  return keepLargest(gs.map((g) => ({ sx: g.scales[0], sy: g.scales[1], sz: g.scales[2], g })), max).map((x) => x.g);
 }

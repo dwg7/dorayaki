@@ -2245,6 +2245,21 @@ Every tile of the two 01JE archives (994 sheets, about 745 km2), from their PMTi
 - The forest's z17 detail is kept (hfu re-approved D29) with a cap of 2.0 MB a tile (D31); and the pyramid goes down to z6 (D30), which
   keeps the client an ordinary web map.
 
+### Implementation and test
+- D31: `DORAYAKI_MAX_TILE_BYTES=17:2000000` (converted to splats: the block's header and 32 bytes of frame off, 12 bytes a splat); a z17
+  tile over it keeps its largest splats by area (`keepLargest`, src/pointcloud/pyramid.ts), after the merge (17:2) has done what it may.
+  On E035's forest block (4 x 4 z17 tiles rebuilt from copies of their shards with the production recipe): 28.2 -> 25.1 MB (-11 %), the
+  largest tile 2.95 -> 2.00 MB; `measure:quality` from three close views (zoom 17.6 to 18.8): holes 0.03 to 0.18 %, MAE 0.10 to 0.16,
+  PSNR 42 to 50 dB; side by side the two cannot be told apart.
+- D30: `DORAYAKI_PYRAMID_ZOOMS=12,11,10,9,8,7,6` (`DORAYAKI_PYRAMID_TARGET_SPLATS`, default 160000): at gather, each tile below the
+  lowest built zoom is made from its four children's splats as written (`mergeChildren`): the children's splats as weighted Gaussians
+  (area x opacity) merged by moments in a 256 x 256 grid of cubes over the tile (about 2 pixels a cell at the tile's own zoom; coarser
+  only if over the target). From the 01JE z13 tiles: z12 23 tiles 10.8 MB, z11 8 tiles 2.5 MB, z10 4 tiles 0.6 MB, z9 to z6 under
+  0.3 MB together; 11 s in all. In the demo (a local tileset of these with minzoom 6): the share link's view (zoom 7.8) loads one z7
+  tile of 10 kB (was all 67 z13 tiles, 45 MB) and shows the area in its colors; at zoom 10.4, six z11 tiles, 1.5 MB, like an aerial
+  photograph.
+- Both are in `produce:opennagasaki` now; the next production run carries them.
+
 ### Decision
-D30 (z6 to z17) and D31 (z17 at most 2.0 MB a tile) for the production recipe, after a test on a small block; entropy coding
-(E016 estimated about 82 bits a splat against 96) to be tried next.
+D30 (z6 to z17) and D31 (z17 at most 2.0 MB a tile) in the production recipe. Entropy coding (E016 estimated about 82 bits a splat
+against 96) to be tried next.

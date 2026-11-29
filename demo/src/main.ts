@@ -61,6 +61,7 @@ const EXTERNAL_TILESETS: Readonly<Record<string, string>> =
         "sasebo-stars": "https://stars.optgeo.org/dorayaki-sasebo?v=20261128a",
         "sasebo-168": "tiles/sasebo-168/tilejson.json",
         nagasaki: "https://stars.optgeo.org/dorayaki-nagasaki?v=20261129c",
+        "nagasaki-local": "tiles/nagasaki-local/tilejson.json", // a local build of the prefecture tileset (D30 test: z6 to z17)
       };
 type ExternalTileset = string;
 type Tileset = DemoTileset | ExternalTileset;
@@ -75,7 +76,7 @@ const isExternal = (name: string): name is ExternalTileset => Object.hasOwn(EXTE
 const TILESET_DEFAULTS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   kawazu: { terrain: "1", extent: "1.3" },
   // Sasebo as Kawazu (merged splats, hills above the sea), plus tiles of several zooms by distance under a budget (`?mixed=0` switches it off).
-  ...Object.fromEntries(["sasebo", "sasebo-stars", "sasebo-168", "nagasaki"].map((n) => [n, { terrain: "1", extent: "1.3", mixed: "1" }])),
+  ...Object.fromEntries(["sasebo", "sasebo-stars", "sasebo-168", "nagasaki", "nagasaki-local"].map((n) => [n, { terrain: "1", extent: "1.3", mixed: "1" }])),
 };
 /** Camera tours offered (shot scripts in demo/shots/, copied to the site's shots/): the control shows a Play button for these tilesets. */
 // The growing prefecture tileset (D26) covers Sasebo, so the Sasebo tour plays on it too.
