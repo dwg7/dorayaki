@@ -2319,5 +2319,18 @@ browser inflates natively, nothing changes in Dorayaki), about 13 to 18 % off th
 ### Decision
 The column format is set aside (hfu, 2026-11-29). Transfer compression by a Cloudflare Compression Rule for
 `application/vnd.maplibre-tile` on stars (hfu, the same day); stored compression is not pursued now (it needs Martin to take compressed MLT).
-To check once the rule is set: a Dorayaki tile from stars carries `Content-Encoding` (zstd, br or gzip) for a browser that takes it, and
-the bytes transferred drop by about the share measured above.
+Set by hfu the same evening (Compression Rules: host stars.optgeo.org and media type `application/vnd.maplibre-tile`, "Enable Zstandard",
+which falls back to Brotli, then Gzip). Checked with tiles fetched under each Accept-Encoding (a query parameter added, so not from the cache):
+
+| tile | identity | zstd | br | gzip |
+| --- | ---: | ---: | ---: | ---: |
+| 17/112770/52714 | 1,813,794 | 1,608,155 (-11.3 %) | 1,600,292 (-11.8 %) | 1,545,318 (-14.8 %) |
+| 17/112795/52714 (forest) | 1,859,862 | 1,580,114 (-15.0 %) | 1,584,905 (-14.8 %) | 1,527,987 (-17.8 %) |
+| 17/112766/52730 | 747,150 | 656,172 (-12.2 %) | 653,496 (-12.5 %) | 628,968 (-15.8 %) |
+| 16/56383/26357 | 870,846 | 827,869 (-4.9 %) | 826,094 (-5.1 %) | 805,168 (-7.5 %) |
+| 14/14095/6589 | 1,391,190 | 1,339,022 (-3.8 %) | 1,327,988 (-4.5 %) | 1,295,493 (-6.9 %) |
+
+Every tile carries `Content-Encoding` now, and the demo draws them as before (the browser inflates). At the edge gzip packs these tiles 2
+to 3 points better than Zstandard and Brotli (Cloudflare compresses fast, not hard), and gzip is the cheapest to inflate; Chrome sends
+`zstd` in its Accept-Encoding, so it gets Zstandard as the rule stands. Preferring gzip (the rule's custom order: Gzip first) would take
+the most off.
