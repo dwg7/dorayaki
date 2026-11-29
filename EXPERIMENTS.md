@@ -2333,4 +2333,6 @@ which falls back to Brotli, then Gzip). Checked with tiles fetched under each Ac
 Every tile carries `Content-Encoding` now, and the demo draws them as before (the browser inflates). At the edge gzip packs these tiles 2
 to 3 points better than Zstandard and Brotli (Cloudflare compresses fast, not hard), and gzip is the cheapest to inflate; Chrome sends
 `zstd` in its Accept-Encoding, so it gets Zstandard as the rule stands. Preferring gzip (the rule's custom order: Gzip first) would take
-the most off.
+the most off. hfu set the custom order Gzip, Brotli, Zstandard, Default the same evening; a request with Chrome's Accept-Encoding
+(`gzip, deflate, br, zstd`) now gets gzip: 17/112770/52714 1,548,303 bytes, 17/112795/52714 1,530,619, 14/14095/6589 1,299,886
+(about -15 % at z17, -7 % at z14). Copies already in Cloudflare's cache in another encoding go out of it within 4 hours (max-age 14400).
