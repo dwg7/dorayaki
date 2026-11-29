@@ -1,5 +1,5 @@
 /**
- * Layout C (`?ui=c`, proposed 2026-11-28 with hfu, after Open MCT, built by hand first): the map fills what is left of the window;
+ * Layout C (the default since 2026-11-29, `?ui=panel` for the old panel; proposed 2026-11-28 with hfu, after Open MCT, built by hand first):
  * the left column holds the controls, the bottom holds one display, and the item chosen on the left decides which display the
  * bottom shows. By default the map is the whole window's background and the two panes float over it, translucent (`?float=0`: the
  * grid, the map only in what is left). On a narrow screen the left column becomes a row of
