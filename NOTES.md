@@ -911,3 +911,7 @@ pixels (99.9th percentile) in both regions, so the lift is now 1.2 px of the cur
 While measuring, every run of the Sasebo tour on the Nagasaki tileset fetched the same 217 tiles about 3,700 times (main: 4,044 times;
 3.1 to 3.4 GB, mostly from the browser's cache): tiles are evicted and fetched again while the tour plays. A still view does not do
 it (10 fetches in 35 s). Not fixed yet.
+
+Fixed in E043: the route scheduler asked again for tiles the camera had passed (the cache dropped them on arrival), and the tour's
+protected tiles left the cache no room for the look-ahead's tiles. The Sasebo tour now fetches its 212 tiles once each (main: 8,427
+fetches, 6.98 GB, in the same warm run).

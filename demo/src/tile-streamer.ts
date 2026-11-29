@@ -41,7 +41,7 @@ export interface TileStreamerOptions<T> {
    * keeps moving while tiles take seconds to arrive shows nothing new at all (2026-11-27: a whole Sasebo tour over stars).
    */
   progressive?: number;
-  /** Tiles kept after they leave the set (most recent first), so a camera coming back or a prefetch finds them (default 0). */
+  /** Tiles kept after they leave the set (most recent first), so a camera coming back or a prefetch finds them (default 0); tiles protected with `protect` do not count. */
   cache?: number;
 }
 
@@ -95,17 +95,22 @@ export class TileStreamer<T> {
     this.trim();
   }
 
-  /** The oldest recent tiles go first beyond the cache size, except tiles protected for a tour (E029). */
+  /**
+   * The oldest recent tiles go first beyond the cache size; tiles protected for a tour (E029) are kept besides and do not count. E043:
+   * when they counted, a tour protecting more than `cache` tiles left no room at all, and a tile the look-ahead fetched was dropped as
+   * soon as it arrived and fetched again half a second later.
+   */
   private trim(): void {
     const max = this.opts.cache ?? 0;
-    if (this.recent.size <= max) return;
+    let free = 0;
+    for (const k of this.recent.keys()) if (!this.protectedKeys.has(k)) free++;
     for (const old of [...this.recent.keys()]) {
-      if (this.recent.size <= max) break;
-      if (!this.protectedKeys.has(old)) this.recent.delete(old);
+      if (free <= max) break;
+      if (!this.protectedKeys.has(old)) { this.recent.delete(old); free--; }
     }
   }
 
-  /** Tiles kept beyond the cache size until `protect` is called again (E029: the tiles of a tour that is playing). */
+  /** Tiles kept besides the cache until `protect` is called again (E029: the tiles of a tour that is playing). */
   private protectedKeys = new Set<string>();
   protect(keys: Iterable<string>): void {
     this.protectedKeys = new Set(keys);

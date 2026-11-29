@@ -75,13 +75,16 @@ export function waitBeforePlaying(needs: readonly TourNeed[], have: (key: string
 
 /**
  * The next tiles to request: in deadline order, skipping those held or in flight, at most `slots`, and not more than `aheadBytes` of
- * tiles fetched but not yet due (so a long tour does not fill memory far ahead of the camera).
+ * tiles fetched but not yet due (so a long tour does not fill memory far ahead of the camera). A tile the tour no longer wants (last
+ * wanted more than `behind` seconds ago, the window `keptTiles` keeps) is not requested again: E043, it had been evicted as soon as it
+ * arrived and fetched again 100 ms later, about 17 times per tile over the Sasebo tour.
  */
-export function nextRequests(needs: readonly TourNeed[], tourTime: number, state: (key: string) => "have" | "inflight" | "none", slots: number, aheadBytes: number): TourNeed[] {
+export function nextRequests(needs: readonly TourNeed[], tourTime: number, state: (key: string) => "have" | "inflight" | "none", slots: number, aheadBytes: number, behind = 2): TourNeed[] {
   const out: TourNeed[] = [];
   let ahead = 0;
   for (const n of needs) {
     if (out.length >= slots) break;
+    if (n.until < tourTime - behind) continue; // done with: neither kept nor wanted again
     const s = state(n.key);
     if (n.t > tourTime) ahead += n.bytes; // fetched or not, it is ahead of the camera
     if (s !== "none") continue;

@@ -2429,7 +2429,7 @@ the difference is parallax: the old rule lifted 22 m (zoom 12.4) and moved every
 
 Also seen: in every tour run the streamer fetched the same 217 tiles about 3,700 times (main: 218 tiles, 4,044 times; 3.1 to 3.4 GB,
 most from the browser's cache): a loop of eviction and fetching while the tour plays, not while the view is still. Not from this
-change; not fixed here.
+change; not fixed here (E043 fixed it).
 
 ### Decision (proposed to hfu, D32)
 - The lift is **1.2 px of the current zoom** (`terrainLift(zoom, lat)`; `?lift=<px>`), continuous in the zoom, no cap, no cut-off at
@@ -2442,3 +2442,43 @@ change; not fixed here.
 - One ground (`demo/src/ground.ts`) for the tile selection, the tour's plan, the shot player, the frame renderer and the camera clearance.
 - Open: with pitch, MapLibre draws the far terrain from coarser DEM tiles than the centre's, and the lift is one value for the view;
   lifting each splat by its own distance (in the shader) would follow the terrain's level of detail. And the fetch loop above.
+
+## E043: a tour fetched its tiles over and over; each tile once (2026-11-29)
+
+### Question
+While a tour plays with `?mixed=1`, the streamer fetched the same tiles again and again (E042: 217 tiles about 3,700 times over the
+Sasebo tour, 3.1 to 3.4 GB, most from the browser's cache); a still view did not. Why, and can a tour fetch each tile once?
+
+### Cause
+Two holes between E029's route scheduler and the streamer's cache (`cache: 64`), each making a fetch loop:
+
+1. `nextRequests` walked the whole plan in deadline order and asked again for every tile not held, including tiles the camera had
+   passed long ago. `keptTiles` no longer protected those, so the cache dropped one as soon as it arrived (beyond 64 tiles the oldest
+   unprotected go) and the next tick, 100 ms later, asked for it again: 6 loads in flight, all the time, for tiles nobody wanted.
+2. Protected tiles counted against the 64. A tour protecting more than 64 tiles (the window ahead holds 120 MB) left no room at all, so
+   a tile the 1.5 and 3 s look-ahead (`prefetchViews`) fetched outside the plan was dropped on arrival and fetched again by the next
+   look-ahead, half a second later.
+
+The progressive hand-over and `refresh` on the DEM's `sourcedata` were not involved: they ask for the view's own set, which is held.
+
+### Change
+- `nextRequests` skips a tile last wanted more than `behind` seconds ago (2 s, the window `keptTiles` keeps).
+- The cache counts only unprotected tiles: `cache` tiles are kept beside the protected ones, the oldest unprotected going first.
+- Tests: `nextRequests` leaves a tile the tour is done with; the scheduler run against a real streamer (200 tiles, cache 64, 6 in
+  flight, the 100 ms tick) fetches each tile once (it fetched them again and again before); a prefetched tile stays beside more
+  protected tiles than the cache holds.
+
+### Measurement
+The Sasebo tour (`/demo/?fixture=nagasaki&measure=1&shots=sasebo`; now 146 s, its track played at `time_scale` 1) on the hosted Nagasaki
+tileset, 632 x 817 px, browser cache warm, `dorayaki.e028`:
+
+| | fetches | tiles | most fetches of one tile | bytes fetched | `C_target` mean / min while playing | seconds under 0.95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| main | 8,427 | 212 | 386 | 6.98 GB | 1.000 / 0.758 | 0.25 |
+| `nextRequests` only | 233 (after 72 s) | 212 | 5 | | 1.000 / 1.000 | 0 |
+| both | **212** | 212 | **1** | 0.19 GB | **1.000 / 1.000** | 0 |
+
+The plan: 184 tiles, 206 MB; the 28 tiles beyond it are the look-ahead's. A first visit (tiles from the network) was not measured here.
+
+### Decision
+Keep both. A tour fetches each tile once.
