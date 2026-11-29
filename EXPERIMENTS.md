@@ -2059,3 +2059,37 @@ than 10 %, the rest not at all). For 01JE that is z17 6.9 GB -> about 15.3 GB, t
 ### Decision
 `17:2` is the forest's remedy at z17: canopy as trees where the camera is close, the lower zooms as before. Whether the production
 recipe takes it (about x1.9 the archive) is hfu's call.
+
+## E036: waypoints joined: the shipyards tour (2026-11-29)
+
+### Question
+hfu asked for camerawork that looks slowly at the Sasebo and Oshima shipyards, built as well-designed waypoints joined together, passing
+between the Hario radio towers on the way, with straits (and bridges) as possible waypoints. Can the six primitives and the planned track
+(E031) make one continuous flight of that kind?
+
+### Method
+- Subjects located in the data: the Sasebo yard by eye; the three Hario towers as splat columns in the 01JE z17 tiles (tops about 194 m
+  above sea level, about 300 m apart, as published); the Hario Strait narrows and the two Saikai bridges from GSI's annotations and
+  geocoder; the Oshima yard by eye.
+- Three planned tracks: A circles the Sasebo yard looking at it; B is the transit, looking 600 m ahead along its path; C circles the Oshima
+  yard looking at it. A joint is continuous when the camera's place and the point it looks at are the same on both sides: A ends 600 m
+  from the yard on B's line, B's path passes the yard at its 600 m point, B ends 600 m before the Oshima yard where C starts.
+- B's heights: the highest splat within 60 m of the path, every 50 m, from the z17 tiles; the camera kept at least 35 m above it (the
+  towers excepted: the line passes about 130 m from each), about 50 m above the bridges. A new `speeds_mps` (one limit per waypoint)
+  slows B at the towers, the strait and the quay and lets it fly at up to 150 m/s high over the bay and Saikai.
+- The waypoints come from a short generator (`scripts/shots/shipyards.py`); `npm run measure:flight` and the demo checked the result.
+
+### Observations
+- `measure:flight`: no cuts; at the joints the camera stops (a planned track starts and ends at rest) and moves on without a jump once the
+  generator used the player's own metres (a 0.33 % difference between the two had left a 2 m step) and kept the height level around the
+  joint (the corner rounding blends heights).
+- In the demo the towers rise ahead and pass on both sides; the strait shows the bridges behind as the camera turns over Saikai.
+- The tour is long: 26 km, about 11 minutes at 1x. Its tile plan (E029) is 3,102 tiles and 3.08 GB. Keeping the whole plan from
+  eviction filled the streamer: from about 8 minutes on, the view kept drawing an earlier place's tiles and the Oshima yard did not
+  appear. Keeping only the tiles still wanted, up to the 120 MB ahead that are fetched anyway (`keptTiles`), fixed it.
+- The land south-east of the narrows has no data yet (the Saikai project is still downloading); the route turns away from it.
+
+### Decision
+Kept as a worked example of waypoints joined (`?shots=shipyards`); the length (11 minutes) is hfu's call (the rate menu plays it 2x to
+8x). The tour-loading change is kept for every tour.
+

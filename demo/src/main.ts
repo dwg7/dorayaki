@@ -16,7 +16,7 @@ import { keepZoomAcrossPans } from "./pan-zoom-keeper.js";
 import { terrainLift } from "./terrain-lift.js";
 import { keepCameraClearance } from "./camera-clearance.js";
 import { cameraOfMapView, parseShotScript, playShots, scriptDuration, type GroundAt, type TourHandle } from "./shot-player.js";
-import { nextRequests, planTour, waitBeforePlaying } from "./tour-plan.js";
+import { keptTiles, nextRequests, planTour, waitBeforePlaying } from "./tour-plan.js";
 import { isShotControlEvent, ShotControl } from "./shot-control.js";
 import { buildSliders } from "./controls.js";
 import { changedParams } from "./tune-params.js";
@@ -599,7 +599,7 @@ map.on("load", () => {
             knownBytes: (t) => tileSizes.get(sizeKey(t)), priorBytes: guessTileBytes, ...(ground ? { groundAt: ground } : {}),
           });
           e028.plan = { tiles: needs.length, bytes: needs.reduce((n, x) => n + x.bytes, 0) };
-          streamer.protect(needs.map((n) => n.key));
+          streamer.protect(keptTiles(needs, 0, 120e6));
           const t0 = performance.now();
           let tourStart: number | undefined;
           let arrived = 0;
@@ -609,6 +609,7 @@ map.on("load", () => {
             // The tour's own clock (the player's media time: it follows the rate, pauses and seeks).
             const tourTime = tourStart === undefined ? 0 : stop?.time() ?? time;
             streamer.request(nextRequests(needs, tourTime, (k) => streamer.state(k), Math.max(0, 6 - streamer.inflightCount), 120e6).map((n) => n.tile));
+            streamer.protect(keptTiles(needs, tourTime, 120e6)); // only the tiles around the camera (a long tour's whole plan fills the streamer)
             if (tourStart !== undefined) return;
             // Waiting: the rate so far (bytes arrived since planning over the time since), and whether it delivers the rest in time.
             arrived = e028.fetches.reduce((n, f) => n + f.bytes, 0) - bytesBefore;

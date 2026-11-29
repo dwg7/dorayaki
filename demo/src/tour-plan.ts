@@ -16,6 +16,8 @@ export interface TourNeed {
   key: string;
   /** Seconds into the tour when the tile is first wanted. */
   t: number;
+  /** Seconds into the tour when the tile is last wanted. */
+  until: number;
   /** Known or guessed bytes. */
   bytes: number;
 }
@@ -46,7 +48,9 @@ export function planTour(shots: readonly Shot[], start: CameraState, o: TourPlan
     const want = selectBudgetedTiles(o.candidates, visibleBounds(view), view, { maxBytes: o.maxBytes, maxSplats: o.maxSplats, knownBytes: o.knownBytes, priorBytes: o.priorBytes });
     for (const tile of want) {
       const key = keyOf(tile);
-      if (!seen.has(key)) seen.set(key, { tile, key, t, bytes: o.knownBytes(tile) ?? o.priorBytes(tile.z) });
+      const had = seen.get(key);
+      if (had) had.until = t;
+      else seen.set(key, { tile, key, t, until: t, bytes: o.knownBytes(tile) ?? o.priorBytes(tile.z) });
     }
   }
   return [...seen.values()].sort((a, b) => a.t - b.t);
@@ -81,6 +85,25 @@ export function nextRequests(needs: readonly TourNeed[], tourTime: number, state
     if (s !== "none") continue;
     if (n.t > tourTime && ahead > aheadBytes) break;
     out.push(n);
+  }
+  return out;
+}
+
+/**
+ * The tiles to keep from eviction at `tourTime`: those still wanted (last wanted at or after `tourTime - behind` seconds) and due by
+ * now or within the first `aheadBytes` of the tiles ahead, in deadline order (the window `nextRequests` fetches). A long tour (the
+ * shipyards tour wants 3 GB over 11 minutes) then keeps only the tiles around the camera instead of all of them, which had filled the
+ * streamer and left the view on the tiles of an earlier place.
+ */
+export function keptTiles(needs: readonly TourNeed[], tourTime: number, aheadBytes: number, behind = 2): string[] {
+  const out: string[] = [];
+  let ahead = 0;
+  for (const n of needs) {
+    if (n.t > tourTime) {
+      ahead += n.bytes;
+      if (ahead > aheadBytes) break;
+    }
+    if (n.until >= tourTime - behind) out.push(n.key);
   }
   return out;
 }

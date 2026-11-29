@@ -66,11 +66,21 @@ export function arcLengths(xy: readonly P[]): number[] {
 
 /**
  * The time along the path, by arc length, for a stretch from `s0` to `s1` of the path (the part the camera's base point travels):
- * returns increasing times and arc lengths sampled every `step` metres, starting and ending at rest.
+ * returns increasing times and arc lengths sampled every `step` metres, starting and ending at rest. `caps` (optional, one per vertex of
+ * `xy`): a speed limit at each waypoint, so one track can fly fast and high in one part and slow and low in another.
  */
-export function speedProfile(xy: readonly P[], s0: number, s1: number, m: TrackMotion, step = 2, window = 25): { t: number[]; s: number[] } {
+export function speedProfile(xy: readonly P[], s0: number, s1: number, m: TrackMotion, step = 2, window = 25, caps?: readonly number[]): { t: number[]; s: number[] } {
   const arc = arcLengths(xy);
   const total = arc[arc.length - 1]!;
+  // A speed limit by waypoint (`caps`, one per vertex, m/s), linear between vertices; the cruise speed still bounds it.
+  const capAt = (s: number): number => {
+    if (!caps) return Infinity;
+    const c = Math.min(total, Math.max(0, s));
+    let i = 1;
+    while (i < arc.length - 1 && arc[i]! < c) i++;
+    const a = arc[i - 1]!, b = arc[i]!, f = b > a ? (c - a) / (b - a) : 0;
+    return caps[i - 1]! + (caps[i]! - caps[i - 1]!) * f;
+  };
   const at = (s: number): P => {
     const c = Math.min(total, Math.max(0, s));
     let i = 1;
@@ -92,7 +102,7 @@ export function speedProfile(xy: readonly P[], s0: number, s1: number, m: TrackM
   const omega = (m.headingRate * Math.PI) / 180;
   const vmax = ss.map((s) => {
     const k = curvatureAt(s);
-    return Math.min(m.cruise, k > 0 ? Math.sqrt(m.lateralAccel / k) : Infinity, k > 0 ? omega / k : Infinity);
+    return Math.min(m.cruise, capAt(s), k > 0 ? Math.sqrt(m.lateralAccel / k) : Infinity, k > 0 ? omega / k : Infinity);
   });
   vmax[0] = 0; vmax[n - 1] = 0;
   const v = [...vmax];

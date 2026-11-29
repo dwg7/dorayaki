@@ -252,6 +252,7 @@ test/*.test.ts               node:test test suites
 scripts/generate-demo-tile.ts  writes one demo tile per synthetic tileset
 scripts/build-tiled.ts       the builder: scatter, tile jobs, gather, archive
 scripts/produce-opennagasaki.sh  Open Nagasaki sheets -> build:tiled, with a run report
+scripts/shots/shipyards.py   E036: the waypoints of the shipyards tour -> demo/shots/shipyards.json (python3; joined tracks, heights from the splats)
 scripts/build-site.ts        builds docs/: single-file index.html (JS+CSS inline), worker, synthetic tiles, shots
 scripts/measure-codec.ts     codec timing in Node
 scripts/measure-quality.ts   E012/E015 quality comparison between tile zooms, tilesets, or the mixed-zoom choice

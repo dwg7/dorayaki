@@ -290,6 +290,22 @@ test("track heights: the path's alt sets the look-at height; the camera stands a
   assert.ok(near(sampleTimeline(g, 2).camera.elevation!, 20));
 });
 
+test("track speeds_mps: a speed limit at each path point slows the planned flight there; the list must match the path", () => {
+  const path = [[129.70, 33.15], [129.71, 33.15], [129.72, 33.15]];
+  const motion = { cruise_mps: 40, accel_mps2: 2 };
+  const free = parseShotScript({ shots: [{ type: "track", path, alt_m: 100, motion }] }).shots[0]!;
+  const slow = parseShotScript({ shots: [{ type: "track", path, alt_m: 100, motion, speeds_mps: [40, 10, 40] }] }).shots[0]!;
+  assert.ok(slow.duration_s > free.duration_s + 20, `slowed through the middle: ${slow.duration_s.toFixed(1)} s against ${free.duration_s.toFixed(1)} s`);
+  assert.throws(() => parseShotScript({ shots: [{ type: "track", path, alt_m: 100, motion, speeds_mps: [40, 10] }] }), /speeds_mps/);
+  assert.throws(() => parseShotScript({ shots: [{ type: "track", path, alt_m: 100, motion, speeds_mps: [40, 0, 40] }] }), /speeds_mps/);
+});
+
+test("the shipyards tour (demo/shots/shipyards.json) parses: three planned tracks and a crane, no warnings", () => {
+  const script = parseShotScript(JSON.parse(readFileSync("demo/shots/shipyards.json", "utf8")));
+  assert.deepEqual(script.shots.map((s) => s.type), ["track", "track", "track", "crane"]);
+  assert.deepEqual(script.warnings, []);
+});
+
 test("playShots with the caller's groundAt and no terrain: the player owns the height, from groundAt", () => {
   const f = fakeMap();
   let clamped = true;

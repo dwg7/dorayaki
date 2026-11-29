@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { cameraOfMapView, parseShotScript } from "../demo/src/shot-player.js";
-import { nextRequests, planTour, waitBeforePlaying, type TourNeed } from "../demo/src/tour-plan.js";
+import { keptTiles, nextRequests, planTour, waitBeforePlaying, type TourNeed } from "../demo/src/tour-plan.js";
 import type { TileAddress } from "../src/tile-geometry.js";
 
-const need = (key: string, t: number, bytes: number): TourNeed => {
+const need = (key: string, t: number, bytes: number, until = t): TourNeed => {
   const [z, x, y] = key.split("/").map(Number) as [number, number, number];
-  return { tile: { z, x, y }, key, t, bytes };
+  return { tile: { z, x, y }, key, t, until, bytes };
 };
 
 test("E029 waitBeforePlaying: zero when the rate delivers every missing tile by its deadline, else the shortfall in seconds", () => {
@@ -27,6 +27,16 @@ test("E029 nextRequests: deadline order, skipping held and in-flight tiles, at m
   assert.deepEqual(nextRequests(needs, 0, state, 0, 1e9), []);
 });
 
+test("keptTiles: only the tiles still wanted, up to the bytes allowed ahead (a long tour does not keep its whole plan)", () => {
+  // Wanted 0-5 s, 0-30 s, 10-20 s, 40-50 s, 60-70 s; 1 MB each.
+  const needs = [need("17/0/0", 0, 1e6, 5), need("17/1/0", 0, 1e6, 30), need("17/2/0", 10, 1e6, 20), need("17/3/0", 40, 1e6, 50), need("17/4/0", 60, 1e6, 70)];
+  assert.deepEqual(keptTiles(needs, 0, 1e9), ["17/0/0", "17/1/0", "17/2/0", "17/3/0", "17/4/0"]);
+  // At 25 s: the first tile is done (last wanted at 5 s), the third too (20 s, more than 2 s ago); 2 MB ahead allowed.
+  assert.deepEqual(keptTiles(needs, 25, 2e6), ["17/1/0", "17/3/0", "17/4/0"]);
+  assert.deepEqual(keptTiles(needs, 25, 1e6), ["17/1/0", "17/3/0"], "the bytes ahead stop at 1 MB");
+  assert.deepEqual(keptTiles(needs, 21, 0), ["17/1/0", "17/2/0"], "a tile last wanted 1 s ago is still kept");
+});
+
 test("E029 planTour: every tile a held view wants, once, at the first time it is wanted, in deadline order", () => {
   // A 4 x 4 block of z17 tiles and their z16 and z15 parents around Sasebo.
   const candidates: TileAddress[] = [];
@@ -42,5 +52,6 @@ test("E029 planTour: every tile a held view wants, once, at the first time it is
   assert.ok(needs.length > 0);
   assert.equal(new Set(needs.map((n) => n.key)).size, needs.length, "each tile once");
   assert.ok(needs.every((n) => n.t === 0), "a still camera wants everything at the start");
+  assert.ok(needs.every((n) => n.until >= 1.75), "and still wants it at the end");
   assert.ok(needs.every((n, i) => i === 0 || needs[i - 1]!.t <= n.t));
 });
