@@ -207,9 +207,13 @@ export function parseShotScript(json: unknown): ShotScript {
           // Round the corners in local metres (heights carried along), then plan the speed of the base point over [0, length - lead].
           const lp = localPath(points);
           const r = roundCorners(lp.xy, points.map((q) => q[2] ?? 0), motion.radius);
+          // `speeds_mps` (optional): a speed limit at each path point, carried through the rounding like the heights.
+          const speeds = raw.speeds_mps;
+          if (speeds !== undefined && !(Array.isArray(speeds) && speeds.length === points.length && speeds.every((v) => finite(v) && v > 0))) throw new Error(`${where}: speeds_mps must give a positive speed for each path point`);
+          const caps = speeds === undefined ? undefined : roundCorners(lp.xy, speeds as number[], motion.radius).extra;
           shot.path = r.xy.map(([x, y], i): PathPoint => (withAlt ? [lp.lng0 + x / lp.kx, lp.lat0 + y / lp.ky, r.extra[i]!] : [lp.lng0 + x / lp.kx, lp.lat0 + y / lp.ky]));
           const rounded = localPath(shot.path);
-          const timing = speedProfile(rounded.xy, 0, Math.max(0, rounded.length - Math.min(lead_m, rounded.length)), motion);
+          const timing = speedProfile(rounded.xy, 0, Math.max(0, rounded.length - Math.min(lead_m, rounded.length)), motion, 2, 25, caps);
           shot.motion = motion;
           shot.timing = timing;
           // The planned flight's seconds, shown `timeScale` times faster (the shape of the motion is kept).
