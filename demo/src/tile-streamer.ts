@@ -26,6 +26,11 @@ export interface TileStreamerOptions<T> {
   /** Called when a request starts and whenever one of its tiles arrives. */
   onProgress?: (info: { zoom: number; wanted: number; done: number }) => void;
   /**
+   * Called whenever a load starts or ends, with the loads on their way (requested, not yet arrived: the view's set, prefetches and
+   * a tour's route alike). With `onProgress` it tells a stalled fetch (loads waiting, none arriving) from a set that is all here.
+   */
+  onInflight?: (count: number) => void;
+  /**
    * Choose the tiles to hold for a view instead of the tiles of one zoom: `maxZoom`, when given, asks for a set that
    * goes no finer than that (used for the staged first delivery). The zoom reported with a set is its finest tile's.
    */
@@ -63,6 +68,8 @@ export class TileStreamer<T> {
   private shown: Array<StreamedTile<T>> = [];
   private partialTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly inflight = new Map<string, Promise<StreamedTile<T> | null>>();
+  /** When each load on its way started (performance.now()). */
+  private readonly inflightSince = new Map<string, number>();
   private generation = 0;
   private lastSignature = "";
   /** Whether any set has been handed over since the start or the last reset. */
@@ -127,6 +134,13 @@ export class TileStreamer<T> {
     return this.inflight.size;
   }
 
+  /** How long the oldest load on its way has waited (ms; 0 when none is). */
+  oldestInflightMs(now: number = performance.now()): number {
+    let oldest = Infinity;
+    for (const t of this.inflightSince.values()) oldest = Math.min(oldest, t);
+    return Number.isFinite(oldest) ? Math.max(0, now - oldest) : 0;
+  }
+
   /** Start loading these tiles now (E029), whatever their number; held, recent and in-flight ones are skipped. */
   request(tiles: readonly TileAddress[]): void {
     for (const t of tiles) if (this.state(key(t)) === "none") void this.loadOne(t);
@@ -137,13 +151,20 @@ export class TileStreamer<T> {
     const k = key(t);
     let p = this.inflight.get(k);
     if (!p) {
+      const settle = (): void => {
+        this.inflight.delete(k);
+        this.inflightSince.delete(k);
+        this.opts.onInflight?.(this.inflight.size);
+      };
       p = this.opts.load(t).then((data) => {
         const r = data === null ? null : { tile: t, data };
-        this.inflight.delete(k);
+        settle();
         this.remember(k, r);
         return r;
       });
       this.inflight.set(k, p);
+      this.inflightSince.set(k, performance.now());
+      this.opts.onInflight?.(this.inflight.size);
     }
     return p;
   }
