@@ -934,3 +934,7 @@ the renderer waited at frame 11 with 38 of 39 tiles. The normal demo hides it (p
 failed load is tried again (0.5, 1, 2, 4 s), then left out of that set and asked for again by a later one. With the fix the same plan
 rendered all 21 frames, none incomplete; no load failed in that run, so the retry is checked by the tests only. Whether the stall
 before the first frame on main's site (Nagasaki over stars) had the same cause is not checked.
+Checked later the same day with main's site build from before the fix (`docs/`, no retry) over stars, the pane in view: the first 40 s
+of the shipyards tour (nagasaki) and the harbour plan (sasebo), 21 frames each, both rendered to the end, none incomplete, no failed
+load seen. The stall before the first frame did not come back, so its cause stays open: a failed load (fixed above) or a hidden pane
+(the renderer waits for frames a hidden page does not draw). The site was rebuilt with the fix.
