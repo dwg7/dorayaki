@@ -1,11 +1,12 @@
 {
-  "_note": "E044, Director plan v0 (documents/director.md): the first case, \"show Sasebo harbour from the sea\". The harbour's footprint is given by hand (the inner harbour and its quays: Shinminato and the ferry terminal, the station front, the customs and coast guard quay, the Tategami shipyard on the south; read from GSI's annotations). Compile with npm run plan:compile.",
+  "_note": "E044, Director plan v0 (documents/director.md): the first case, \"show Sasebo harbour from the sea\". The harbour's footprint is given by hand (the inner harbour and its quays: Shinminato and the ferry terminal, the station front, the customs and coast guard quay, the Tategami shipyard on the south; read from GSI's annotations). The look-at is on the north quays, given by hand (E044's candidate B, hfu's choice, 2026-11-30): the footprint's centroid lies on the water and framed the water. Compile with npm run plan:compile.",
   "title": "Sasebo harbour from the sea",
   "intent": "Show Sasebo harbour from the sea: the whole harbour first, then closer, the quays filling the frame.",
   "subjects": {
     "sasebo-harbour": {
       "name": "Sasebo harbour (inner harbour and quays)",
-      "footprint": [[129.7080, 33.1640], [129.7240, 33.1660], [129.7290, 33.1590], [129.7240, 33.1490], [129.7120, 33.1460], [129.7060, 33.1520]]
+      "footprint": [[129.7080, 33.1640], [129.7240, 33.1660], [129.7290, 33.1590], [129.7240, 33.1490], [129.7120, 33.1460], [129.7060, 33.1520]],
+      "look_at": [129.7200, 33.1610]
     }
   },
   "defaults": { "pitch_deg": 70, "from": "sea", "max_ground_flow": 0.5 },

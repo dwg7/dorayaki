@@ -68,7 +68,7 @@ Translation:
 1. **Director plan v0**: the plan's shape, a compiler for `hold` and `dolly` from screen-space framing, and the linter's checks
    (clearance, data edge, tile demand). First case: "show Sasebo harbour from the sea", with the harbour's footprint given by hand.
    Done on 2026-11-30 (E044: `demo/src/director-plan.ts`, `demo/plans/`, `npm run plan:compile`, `npm run lint:tour`; D33 proposed).
-   Found on the way: the look-at at a footprint's centroid frames a harbour's water, not its quays (E044's candidates A and B).
+   Found on the way: the look-at at a footprint's centroid frames a harbour's water, not its quays (E044: hfu chose B, the look-at on the quays, given by hand).
    Next, before the scene index (hfu, 2026-11-30): mature the camera planning on the established shipyards tour; routes that fly
    along expressways and JR lines come once it has matured.
 2. **Scene index v0**: three to five subjects (harbour, shipyard, station, national route 35) from GSI's optimized vector tiles

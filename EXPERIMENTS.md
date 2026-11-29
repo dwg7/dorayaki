@@ -2547,7 +2547,8 @@ A first try limited the dolly's rate of scale (d'/d) to 0.5 per second instead: 
 flow at 70 degrees. The flight log showed it; the document's measure (speed over height) is what is used.
 
 "Show Sasebo harbour from the sea", the harbour's footprint by hand (the inner harbour and its quays from Shinminato to Tategami), three
-beats (hold the whole harbour at fill 0.9 for 6 s, dolly in to fill 1.8, hold 5 s):
+beats (hold the whole harbour at fill 0.9 for 6 s, dolly in to fill 1.8, hold 5 s), as first compiled with the look-at at the
+footprint's centroid (candidate A below):
 
 | beat | bearing | range | height | camera | duration |
 | --- | ---: | ---: | ---: | --- | ---: |
@@ -2555,20 +2556,20 @@ beats (hold the whole harbour at fill 0.9 for 6 s, dolly in to fill 1.8, hold 5 
 | dolly to fill 1.8 | 5 | 1,519 m | 520 m | 129.71560, 33.14369 (sea) | 8.1 s (planned) |
 | hold, fill 1.8 | 5 | 1,519 m | 520 m | the same | 5 s |
 
-The linter passed it (0 errors, 0 warnings), so it was written (`demo/shots/sasebo-harbour.json`). A plan aimed at the Saikai hole
+The linter passed it (0 errors, 0 warnings), so it was written. A plan aimed at the Saikai hole
 (look-at 129.7600, 33.0488) compiled (the camera over the sea at bearing 285) and was refused by the linter (the look-at on land without
 data for all 4 s): nothing written.
 
 ### Step 3: against the hand-written shipyards tour
 
-| | shipyards (by hand, E036 to E038, after E1) | sasebo-harbour (compiled) |
+| | shipyards (by hand, E036 to E038, after E1) | sasebo-harbour (compiled, B) |
 | --- | ---: | ---: |
-| camera path | about 39.8 km (41.1 m/s mean) | 0.88 km |
-| duration | 969.2 s | 19.1 s |
-| tiles wanted | 3,703 (3,751.0 MB, 3.9 MB/s) | 89 (53.3 MB, 2.8 MB/s; 40 MB in the first second, a cut) |
+| camera path | about 39.8 km (41.1 m/s mean) | 0.73 km |
+| duration | 969.2 s | 16.1 s |
+| tiles wanted | 3,703 (3,751.0 MB, 3.9 MB/s) | 97 (59.8 MB, 3.7 MB/s; 39.6 MB in the first second, a cut) |
 | full-EDF wait at 2.4 MB/s | > 600 s | 19.8 s |
-| lowest clearance | 54.7 m | 519.5 m |
-| peak speed, acceleration, bearing rate (flight log) | 208.1 m/s, 55.1 m/s2, 10.2 deg/s | 319.5 m/s, 196.2 m/s2, 0 deg/s |
+| lowest clearance | 54.7 m | 754.5 m |
+| peak speed, acceleration, bearing rate (flight log) | 208.1 m/s, 55.1 m/s2, 10.2 deg/s | 418.5 m/s, 362.7 m/s2, 0 deg/s |
 | linter | 0 errors, 9 warnings | 0 / 0 |
 | written | waypoints, heights and speeds by hand, in a Python generator | 3 beats; distances, bearing, duration solved |
 
@@ -2582,7 +2583,19 @@ Rendered in the demo at the compiled views (`data/e044/harbour-candidates.jpg`, 
 footprint's centroid (A, as compiled), the centroid lies on the water, so the frame is mostly water, the quays in its top third, and at
 fill 1.8 the city leaves the frame. With the look-at on the north quays (B, 129.7200, 33.1610, given in the plan's `look_at`), the same
 fills put the quays and the town in the middle of the frame and the Tategami yard on the right (bearing 10, 2,934 and 2,206 m, dolly
-5.1 s). A footprint that is mostly water frames the water: the look-at of a harbour belongs on its quays. Which to keep is hfu's choice.
+5.1 s). A footprint that is mostly water frames the water: the look-at of a harbour belongs on its quays.
+
+hfu chose B (2026-11-30). The plan now gives the look-at by hand (`look_at` of the subject; a rule for it waits for the scene index:
+the land's centroid of a harbour, whose quays surround the water, lies on the water too). Recompiled and linted
+(`demo/shots/sasebo-harbour.json`): 16.1 s, 97 tiles (59.8 MB), full-EDF wait at 2.4 MB/s 19.8 s, lowest clearance 754.5 m, 0 errors,
+0 warnings, at least 94 % of the frame's land with data; the dolly's peak ground flow about 0.48 per second (418.5 m/s at about
+870 m). The quay point itself counts as sea in the linter (its DEM is at most 0.5 m above sea level).
+
+| beat | bearing | range | height | camera | duration |
+| --- | ---: | ---: | ---: | --- | ---: |
+| hold, fill 0.9 | 10 | 2,934 m | 1,003 m | 129.71486, 33.13661 (sea) | 6 s |
+| dolly to fill 1.8 | 10 | 2,206 m | 754 m | 129.71614, 33.14266 (sea) | 5.1 s (planned) |
+| hold, fill 1.8 | 10 | 2,206 m | 754 m | the same | 5 s |
 
 ### Not done
 - The render mode (`?render=`, E039) stalls before the first frame on this branch and on main's site; not diagnosed. The stills above
