@@ -1,6 +1,6 @@
 # Datasets: Numazu, Kawazu, Sasebo and Open Nagasaki, with size and scale
 
-The tilesets built from real data, where they are hosted, and what they cost. Hosted on stars (Martin): `dorayaki-numazu` (version 6, `?v=20261127a`), `dorayaki-kawazu` (`?v=20261122a`), `dorayaki-sasebo` (32 sheets, production recipe D21 + D24, `?v=20261128a`; historical once the prefecture tileset covers it), `dorayaki-nagasaki` (the growing prefecture tileset, D26: first stage 01JE, 994 sheets, color-matched, `?v=20261129b`). The sections below were separate documents until 2026-11-27 and keep their dates.
+The tilesets built from real data, where they are hosted, and what they cost. Hosted on stars (Martin): `dorayaki-numazu` (version 6, `?v=20261127a`), `dorayaki-kawazu` (`?v=20261122a`), `dorayaki-sasebo` (32 sheets, production recipe D21 + D24, `?v=20261128a`; historical once the prefecture tileset covers it), `dorayaki-nagasaki` (the growing prefecture tileset, D26: first stage 01JE, 994 sheets, color-matched, the forest's trees at z17 (17:2), `?v=20261129c`). The sections below were separate documents until 2026-11-27 and keep their dates.
 
 Commands named in the older sections below that are no longer in package.json (`build:tileset`, `merge:tilesets`, `demo:numazu`, `measure:*` other than `measure:codec` and `measure:quality`, `prototype:tile-scatter`, `compare:tile-build`) and `DORAYAKI_BLOCK_VERSION` were removed on 2026-11-27 (compaction, [decisions.md](decisions.md)); they are in Git at the tag `pre-compaction-2026-11-27`. Their results are in EXPERIMENTS.md.
 
@@ -830,12 +830,12 @@ Hosting: target and temporary name checked first; uploaded as `.dorayaki-nagasak
 host, `rm` of the old, 8 s, `mv -n` (pre-approved by hfu). Checked afterwards: TileJSON with `?v=20261129b` (zoom 13 to 17, same bounds)
 and one tile of each zoom 13 to 17 byte-identical to the local files. The demo and the site pin `?v=20261129b`.
 
-### 01JE with the forest at z17 (17:2, E035): building (2026-11-29)
+### 01JE with the forest at z17 (17:2, E035): live (2026-11-29, `?v=20261129c`)
 
-Started at 07:32 with the production recipe including `DORAYAKI_MERGE_MAX_SCALE=17:2` and the color matching, in the same work area
-(`data/tiled-work/nagasaki`: scatter kept, `done/` and `pieces/` removed so every tile is built again). Expected about 17.7 GB. The archive
-is written through the link `demo/tiles/dorayaki-nagasaki.pmtiles` -> `/Volumes/dorayaki/out/dorayaki-nagasaki.pmtiles` on the SSD (the
-archive writer now writes its temporary files beside the linked file). When it ends: publish on stars as before (temporary name,
-SHA-256, `rm`, `mv -n`, TileJSON and one tile per zoom checked), then a new `?v=` in main.ts and the site. The color-matched archive
-without 17:2 is kept as `/Volumes/dorayaki/archive/pmtiles/dorayaki-nagasaki-01je-color.pmtiles`.
+Built from 07:32 to 13:11 (20,231 s, tile phase only: the scatter was kept) with the production recipe including
+`DORAYAKI_MERGE_MAX_SCALE=17:2` and the color matching, in the same work area (`data/tiled-work/nagasaki`). Archive 18,140,580,503 bytes
+(SHA-256 11ce4774...), as E035 estimated; z17 9,899 tiles 15.93 GB (was 6.89), the lower zooms unchanged tile for tile (E040). Published on
+stars at 16:4x by the same procedure (temporary name, SHA-256 compared on both sides, `rm`, 8 s, `mv -n`); TileJSON zoom 13 to 17 and one
+tile of each zoom checked. Local copies: this archive `/Volumes/dorayaki/archive/pmtiles/dorayaki-nagasaki-01je-172.pmtiles`, the one before
+`/Volumes/dorayaki/archive/pmtiles/dorayaki-nagasaki-01je-color.pmtiles`.
 

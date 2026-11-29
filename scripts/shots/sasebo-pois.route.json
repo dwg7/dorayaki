@@ -1,6 +1,6 @@
 {
  "_note": "E037: the route of the points-of-interest tour (npm run shots:poi-tour -- scripts/shots/sasebo-pois.route.json demo/shots/sasebo-pois.json). Names and points from GSI's optimized vector tiles (layer Anno, z16) by scripts/shots/pois.mjs 129.69 33.14 129.76 33.19; the order chosen by hand: the station, up the town to the city hall, Yumihari-dake, the shipyard, round the harbour, Tenjin-yama, Eboshi-dake.",
- "tilejson": "https://stars.optgeo.org/dorayaki-nagasaki?v=20261129b",
+ "tilejson": "https://stars.optgeo.org/dorayaki-nagasaki?v=20261129c",
  "pois": [
   { "name": "佐世保駅", "lng": 129.725932, "lat": 33.163812 },
   { "name": "佐世保中央駅", "lng": 129.720764, "lat": 33.171103 },

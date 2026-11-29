@@ -15,7 +15,8 @@ import { TileStreamer } from "./tile-streamer.js";
 import { keepZoomAcrossPans } from "./pan-zoom-keeper.js";
 import { terrainLift } from "./terrain-lift.js";
 import { keepCameraClearance } from "./camera-clearance.js";
-import { cameraOfMapView, parseShotScript, playShots, scriptDuration, type GroundAt, type TourHandle } from "./shot-player.js";
+import { renderFrames, type RenderPlan } from "./frame-render.js";
+import { cameraOfMapView, parseShotScript, playShots, scriptDuration, type GroundAt, type MapView, type TourHandle } from "./shot-player.js";
 import { keptTiles, nextRequests, planTour, waitBeforePlaying } from "./tour-plan.js";
 import { isShotControlEvent, ShotControl } from "./shot-control.js";
 import { buildSliders } from "./controls.js";
@@ -59,7 +60,8 @@ const EXTERNAL_TILESETS: Readonly<Record<string, string>> =
         sasebo: "tiles/sasebo-32q/tilejson.json",
         "sasebo-stars": "https://stars.optgeo.org/dorayaki-sasebo?v=20261128a",
         "sasebo-168": "tiles/sasebo-168/tilejson.json",
-        nagasaki: "https://stars.optgeo.org/dorayaki-nagasaki?v=20261129b",
+        nagasaki: "https://stars.optgeo.org/dorayaki-nagasaki?v=20261129c",
+        "nagasaki-local": "tiles/nagasaki-local/tilejson.json", // a local build of the prefecture tileset (D30 test: z6 to z17)
       };
 type ExternalTileset = string;
 type Tileset = DemoTileset | ExternalTileset;
@@ -74,7 +76,7 @@ const isExternal = (name: string): name is ExternalTileset => Object.hasOwn(EXTE
 const TILESET_DEFAULTS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   kawazu: { terrain: "1", extent: "1.3" },
   // Sasebo as Kawazu (merged splats, hills above the sea), plus tiles of several zooms by distance under a budget (`?mixed=0` switches it off).
-  ...Object.fromEntries(["sasebo", "sasebo-stars", "sasebo-168", "nagasaki"].map((n) => [n, { terrain: "1", extent: "1.3", mixed: "1" }])),
+  ...Object.fromEntries(["sasebo", "sasebo-stars", "sasebo-168", "nagasaki", "nagasaki-local"].map((n) => [n, { terrain: "1", extent: "1.3", mixed: "1" }])),
 };
 /** Camera tours offered (shot scripts in demo/shots/, copied to the site's shots/): the control shows a Play button for these tilesets. */
 // The growing prefecture tileset (D26) covers Sasebo, so the Sasebo tour plays on it too.
@@ -109,8 +111,19 @@ fixtureEl.replaceChildren(
   }),
 );
 
+// E039: `?render=<plan.json>&shots=<script>` renders the tour frame by frame to a local receiver (frame-render.ts): the map alone,
+// no controls, labels without fading, one canvas pixel per CSS pixel, a canvas that can be read after drawing, and a fixed size
+// (`?size=WxH`, default 1920x1080) whatever the window's.
+const RENDER = new URLSearchParams(location.search).get("render");
+if (RENDER) {
+  const [w, h] = (new URLSearchParams(location.search).get("size") ?? "1920x1080").split("x").map(Number);
+  const style = document.createElement("style");
+  style.textContent = `#panel, .maplibregl-control-container { display: none !important; } html, body { overflow: hidden; } #map { width: ${w}px !important; height: ${h}px !important; }`;
+  document.head.append(style);
+}
+
 // Layout C, floating, is the default (hfu, 2026-11-29); `?ui=panel` keeps the old floating panel until it is removed.
-if (new URLSearchParams(location.search).get("ui") !== "panel") layoutC = applyLayoutC(tileset);
+if (new URLSearchParams(location.search).get("ui") !== "panel" && !RENDER) layoutC = applyLayoutC(tileset);
 
 // Minimize / restore the info panel (the title stays).
 const panelEl = document.getElementById("panel") as HTMLElement;
@@ -187,6 +200,7 @@ const map = new MapLibreMap({
   // a road or a coastline crosses a tile edge they show as vertical lines below the splats (hfu, 2026-11-29).
   // Off by default; `?skirts=1` brings them back.
   terrainSkirtLength: flag("skirts", tileset) === "1" ? "auto" : "none",
+  ...(RENDER ? { canvasContextAttributes: { preserveDrawingBuffer: true }, fadeDuration: 0, pixelRatio: 1 } : {}),
   // Camera in the URL fragment as #map=zoom/lat/lng/bearing/pitch; it
   // overrides the initial view above and survives reloads.
   hash: "map",
@@ -549,6 +563,8 @@ map.on("load", () => {
     timings.classMs += performance.now() - t0;
     updateLegend();
   }
+  // Whether the layer holds the whole set the present view wants (E039: the frame renderer waits for it).
+  let progress = { wanted: 0, done: 0 }, settled = false;
   const streamer = new TileStreamer<LoadedTile>({
     candidates: tiles,
     ...(mixed ? { select: (_z: number, b: LngLatBoundsArray, maxZoom?: number) => mixedMode === "2"
@@ -557,13 +573,16 @@ map.on("load", () => {
     staged: flag("staged", tileset) !== "0", // show the next coarser zoom while the first set loads (`?staged=0` switches it off)
     // With `?mixed=1`: show tiles as they arrive (a moving camera otherwise waits for complete sets that keep being replaced)
     // and keep the last 64 tiles, for a camera coming back and for the tour's prefetch.
-    ...(mixed ? { progressive: 250, cache: 64 } : {}),
+    ...(mixed ? { ...(RENDER ? {} : { progressive: 250 }), cache: RENDER ? 400 : 64 } : {}),
     load: loadTile,
     onProgress: ({ zoom, wanted, done }) => {
+      progress = { wanted, done };
+      if (done < wanted) settled = false;
       showProgress(done, wanted);
       statusBarFill.parentElement!.title = `z${zoom}: ${done} of ${wanted} tiles loaded`;
     },
     onReady: (set, zoom) => {
+      settled = progress.done >= progress.wanted; // the whole set, not a progressive part of it or the coarser first stage
       deliveries.push({ ms: Math.round(performance.now()), zoom, tiles: set.length, bytes: set.reduce((n, x) => n + x.data.byteLength, 0) });
       loaded = set.map((x) => x.data);
       layer.setTiles(loaded.map((t) => ({ tile: t.tile, ...(t.packed ? { packed: t.packed } : {}), ...(t.classes ? { classes: t.classes } : {}), levels: t.levels })));
@@ -580,9 +599,24 @@ map.on("load", () => {
   const refresh = (): void => {
     const b = map.getBounds();
     const c = map.getCenter(); // nearness is measured from where the map looks, not from the middle of the bounds (tilted views)
-    streamer.update(lod > 0 ? lod : map.getZoom(), [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], [c.lng, c.lat]);
+    let bounds: LngLatBoundsArray = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+    // E039: with the ground known, also the near ground the screen's bottom shows over high ground (visibleBounds).
+    if (groundOfView.groundAt) {
+      const v = visibleBounds(currentView());
+      bounds = [Math.min(bounds[0], v[0]), Math.min(bounds[1], v[1]), Math.max(bounds[2], v[2]), Math.max(bounds[3], v[3])];
+    }
+    streamer.update(lod > 0 ? lod : map.getZoom(), bounds, [c.lng, c.lat]);
   };
   map.on("moveend", refresh);
+  // E039: the near ground the bounds reach (visibleBounds) needs the terrain under the camera; right after a move it may not have
+  // arrived, so choose again once terrain tiles arrive (at most every 100 ms). Without it the frame kept a hole over a hill.
+  if (groundOfView.groundAt) {
+    let pending: ReturnType<typeof setTimeout> | undefined;
+    map.on("sourcedata", (e: { sourceId?: string; tile?: unknown }) => {
+      if (e.sourceId !== "dem" || !e.tile || pending) return;
+      pending = setTimeout(() => { pending = undefined; refresh(); }, 100);
+    });
+  }
   if (terrain > 0) map.on("zoom", () => layer.setZOffset(dz + zoomLift()));
   refresh();
   // E028: every 250 ms, the tiles the view wants (the same budgeted selection) against the tiles the layer holds. Each wanted tile
@@ -618,7 +652,28 @@ map.on("load", () => {
   // Without `?shots=`, a tileset that has a tour (TOURS) gets the control with a Play button and does not start by itself.
   const shotsParam = new URLSearchParams(location.search).get("shots") ?? TOURS[tileset];
   const autoplay = new URLSearchParams(location.search).has("shots");
-  if (shotsParam) {
+  // The tiles the view would choose at these camera views, fetched ahead (a tour's 1.5 and 3 s ahead; the renderer's next frames).
+  const prefetchViews = (views: readonly MapView[], max: number): void => {
+    const canvas = map.getCanvas();
+    for (const v of views) {
+      const view: View = { lng: v.center[0], lat: v.center[1], zoom: v.zoom, bearing: v.bearing, pitch: v.pitch, width: canvas.clientWidth, height: canvas.clientHeight, centreZ: v.elevation ?? map.getCenterElevation(), ...groundOfView };
+      streamer.prefetch(selectBudgetedTiles(tiles, visibleBounds(view), view, { maxBytes: budgetMB * 1e6, maxSplats: budgetSplats, knownBytes: (t) => tileSizes.get(sizeKey(t)), priorBytes: guessTileBytes }), max);
+    }
+  };
+  if (RENDER && shotsParam) {
+    // E039: render the plan's frames to the receiver (`?post=`, default http://127.0.0.1:8010/frame/) instead of playing.
+    const url = /^[\w-]+$/.test(shotsParam) ? `shots/${shotsParam}.json` : shotsParam;
+    const post = new URLSearchParams(location.search).get("post") ?? "http://127.0.0.1:8010/frame/";
+    map.once("idle", () => {
+      void Promise.all([fetch(url).then((r) => r.json()), fetch(RENDER).then((r) => r.json())]).then(async ([s, plan]) => {
+        const status = (text: string): void => { document.title = text; (window as { renderStatus?: string }).renderStatus = text; };
+        // For checking a frame afterwards: the tiles the layer holds and the view the selection saw.
+        Object.assign(window, { renderDebug: () => ({ held: loaded.map((t) => `${t.tile.z}/${t.tile.x}/${t.tile.y}`), view: currentView(), bounds: map.getBounds().toArray(), vb: visibleBounds(currentView()), hasGround: !!groundOfView.groundAt, progress, settled, tilesLoaded: map.areTilesLoaded() }) });
+        const result = await renderFrames(map, parseShotScript(s), plan as RenderPlan, { settled: () => settled, post, onStatus: status, hide: (h: boolean) => { if (map.getLayer("surfels")) map.setLayoutProperty("surfels", "visibility", h ? "none" : "visible"); }, ...(mixed ? { ahead: (views: readonly MapView[]) => prefetchViews(views, 12) } : {}) });
+        status(`render: done, ${result.frames} frames, ${result.late} incomplete`);
+      }).catch((e: unknown) => { (window as { renderStatus?: string }).renderStatus = `render: failed: ${e instanceof Error ? e.message : String(e)}`; console.error(e); });
+    });
+  } else if (shotsParam) {
     const url = /^[\w-]+$/.test(shotsParam) ? `shots/${shotsParam}.json` : shotsParam;
     // A small control shows the state (playing / finished / stopped by input) and offers Stop or Replay (shot-control.ts).
     const control = new ShotControl();
@@ -675,13 +730,7 @@ map.on("load", () => {
           console.info(`shots: playing ${script.shots.length} shot(s) from ${url}`);
           stop = playShots(map, script, {
             // Load the tiles the camera will need 1.5 and 3 s from now (with `?mixed=1`, as the view would choose them there).
-            ...(mixed ? { onAhead: (views) => {
-              const canvas = map.getCanvas();
-              for (const v of views) {
-                const view: View = { lng: v.center[0], lat: v.center[1], zoom: v.zoom, bearing: v.bearing, pitch: v.pitch, width: canvas.clientWidth, height: canvas.clientHeight, centreZ: v.elevation ?? map.getCenterElevation(), ...groundOfView };
-                streamer.prefetch(selectBudgetedTiles(tiles, visibleBounds(view), view, { maxBytes: budgetMB * 1e6, maxSplats: budgetSplats, knownBytes: (t) => tileSizes.get(sizeKey(t)), priorBytes: guessTileBytes }), 6);
-              }
-            } } : {}),
+            ...(mixed ? { onAhead: (views) => prefetchViews(views, 6) } : {}),
             ignoreInput: isShotControlEvent,
             rate: control.rate,
             onShot: (i, shot) => { index = i; e028.tour.shot = i; console.info(`shots: ${i + 1}/${script.shots.length} ${shot.type} (${shot.duration_s} s)`); },

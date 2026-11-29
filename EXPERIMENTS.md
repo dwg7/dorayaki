@@ -2164,3 +2164,102 @@ centre now; the cranes on the sea side look better: dolly round those.
 
 ### Decision
 Kept: skirts off by default, the release by the angle from the gaze, and the tour.
+
+## E039: a calmer gaze, and a video of the tour with every tile (2026-11-29)
+
+### Question
+hfu: the points-of-interest benchmark turns at up to 37.8 degrees per second against a comfort limit of 15, and some passes do make
+one queasy; fix it and raise the tours' level, then make a sped-up video with no missing tiles, about a minute, for LinkedIn.
+
+### Method and observations
+- Where it turned: at each pass the gaze went to the place at about 14 degrees per second and came back to the path in about 4 s
+  (up to 35 degrees per second): as the camera leaves a place, speeding away, the place goes behind (the release by angle) and out of
+  reach (300 to 480 m, kept narrow so that two near places do not share the gaze, E037) at the same time.
+- Player: what points of interest do to a planned track's gaze (the angle it turns by, the change in range and height) is now worked
+  out in advance every 0.25 s and smoothed in time (a Gaussian of 3 s), so the gaze turns to a place and back no faster than that;
+  the width shrinks to nothing at the track's ends, so the joints keep their exact gaze. `measure:flight`: the benchmark's bearing
+  rate 37.8 -> 13.5 degrees per second, pitch rate 28.1 -> 7.2, acceleration 410 -> 44 m/s2; the shipyards tour 14.1 -> 10.2, its
+  joints unchanged. The cost: at a pass the gaze reaches about 70 degrees off the path instead of 100 (the place stays in frame).
+- The video. A whole tour does not make a calm minute: the shipyards tour turns 1,820 degrees in all and its ground flow sums to 290
+  radians, 30 degrees and 4.8 radians per second if played in 60 s. So: seven clips of chosen ranges (the Sasebo yard, the hotel's
+  front, the Domtoren, the Hario towers, the strait and the bridges, the Oshima cranes, the crane up), each played faster where little
+  happens and slower in turns (`npm run video:plan`: rate 3x to 28x, the video's bearing at most 24 to 42 degrees per second per
+  clip), joined by 0.5 s cross-fades with a title, the place names, the attribution and the source
+  (`scripts/shots/shipyards-video.py`).
+- No missing tiles: the demo's `?render=` (`frame-render.ts`) renders frame by frame, each frame waiting until the splat streamer has
+  handed over the whole set the view wants and the map's sources are loaded, at a fixed 1920 x 1080 whatever the window, and POSTs
+  the canvas to a local receiver (`npm run video:frames`).
+- The first full render (1,677 frames, none taken incomplete) still had frames whose near hills were missing: a scan of
+  every frame's brightness found the jumps, and the frames showed the basemap where the hill should be (Hario, frames 98 and 141
+  of the towers' clip; the same with terrain off). The tile selection takes the ground the screen shows from a plane at the centre's
+  height; over a hill 60 to 90 m high near the camera the bottom of the screen shows ground much nearer, and that strip of tiles was
+  outside the bounds. `visibleBounds` now also follows each bottom ray down to the ground (the terrain, 25 m steps) plus a margin (80 m, below), and the
+  streamer takes the union with the map's bounds. Fixed in those frames; with the live budget (40 MB) the larger area left the near
+  ground coarse in some frames and fine in the next, so the render uses a budget of 250 MB and 25 million splats (consistent in
+  those frames; 120 MB was not).
+- Render speed: with that budget a frame first took 4 to 5.5 s. Following every ray to 20 km on the terrain (thousands of queries
+  a view) is now limited to the bottom edge's rays; while a frame waits the splat layer is hidden (the page had been busy 80 % of the
+  time drawing 25 million splats on each tile's arrival, 0.2 s a draw), it is drawn once for the capture, the streamer hands over
+  only whole sets, and the tiles 10 frames on are fetched meanwhile: about 0.7 s a frame once the tiles are warm.
+  The live demo keeps 40 MB: coarser near ground over hills, but no hole.
+- After all that, one more near hill was missing in two frames (the towers' clip, 153 and 154): the terrain at the zoom shown is coarse
+  and its hilltop lies well under the splats (and the trees on them), so a ray came within 40 m of it only beyond the near ground. The
+  margin is 80 m now, and the streamer chooses again when terrain tiles arrive (right after a move the terrain under the camera may not
+  be there yet). The towers' clip was rendered again with it: only those two frames changed.
+- The render needs the page in view: the Browser pane hidden, the page drew only while a script ran in it (about 0.5 frames per
+  second instead of 1.6).
+
+### Decision
+Kept: the time smoothing in the player, `video:plan`, `video:frames`, `?render=` and the shipyards video recipe (documents/demo.md).
+
+## E040: data volume of the forest at z17, and the lower zooms (2026-11-29)
+
+### Question
+hfu: should Dorayaki build lower zooms such as z8? And was spending data on the forest (D29, `17:2`) sound, judged by the statistics:
+can the design carry on to the whole prefecture?
+
+### Measurements
+Every tile of the two 01JE archives (994 sheets, about 745 km2), from their PMTiles directories:
+
+| | before (color matched, D28) | after (`17:2`, D29) |
+| --- | --- | --- |
+| z13 to z16 | 2.21 GB (67, 232, 748, 2,655 tiles) | the same, tile for tile |
+| z17 (9,899 tiles) | 6.89 GB; median 0.73 MB, max 1.20 MB | 15.93 GB; median 1.49 MB, p90 2.91, p99 4.47, max 5.95 MB |
+| archive | 9.10 GB | 18.14 GB (E035 estimated 17.7) |
+
+- Two kinds of z17 tile: 3,949 (40 %) did not change (built-up land and sea, under the cap already); 5,950 (60 %, the forest) grew x2
+  to x4 (4,052 x2 to 3, 1,450 x3 to 4, 448 over x4). The half of the tiles that grew most carry 91 % of the 9.0 GB growth.
+- A per-tile cap on z17 (bytes cut from the tiles over it): 4.0 MB -1 % (204 tiles), 3.0 MB -4 % (881), 2.5 MB -8 % (1,743),
+  2.0 MB -15 % (3,125).
+- The prefecture: Open Nagasaki's index lists 7,824 point-cloud sheets, 7.9 times 01JE. In proportion: about 143 GB with `17:2`, 72 GB
+  without (more forest and islands outside 01JE: likely above that); the tile phase about 44 h (01JE: 20,231 s), the work directory
+  peak about 460 GB (01JE: 58 GB) on the 2 TB SSD with 1.3 TB free.
+- The coarsest zoom is z13. The view from afar over 01JE (the share link, zoom 7.8) loads all 67 z13 tiles, 45 MB; over the prefecture
+  it would be about 530 tiles and 350 MB. With z12 to z6 under the same per-tile cap each zoom has a quarter of the tiles of the one
+  above: about 0.15 GB for the prefecture, and a view from afar draws a few dozen tiles (15 to 30 MB).
+
+### Reading
+- The viewer's budget (40 MB a view) bounds what a visitor loads whatever the archive holds: the larger forest tiles shrink the area
+  drawn at z17 to about a kilometre round the camera, which is where canopy detail is seen. Smoothness (D22, first) is not at stake;
+  the cost is storage (D22, second) and the weight of single tiles (a 6 MB tile is slow to arrive and takes a large share of a budget).
+- The forest's z17 detail is kept (hfu re-approved D29) with a cap of 2.0 MB a tile (D31); and the pyramid goes down to z6 (D30), which
+  keeps the client an ordinary web map.
+
+### Implementation and test
+- D31: `DORAYAKI_MAX_TILE_BYTES=17:2000000` (converted to splats: the block's header and 32 bytes of frame off, 12 bytes a splat); a z17
+  tile over it keeps its largest splats by area (`keepLargest`, src/pointcloud/pyramid.ts), after the merge (17:2) has done what it may.
+  On E035's forest block (4 x 4 z17 tiles rebuilt from copies of their shards with the production recipe): 28.2 -> 25.1 MB (-11 %), the
+  largest tile 2.95 -> 2.00 MB; `measure:quality` from three close views (zoom 17.6 to 18.8): holes 0.03 to 0.18 %, MAE 0.10 to 0.16,
+  PSNR 42 to 50 dB; side by side the two cannot be told apart.
+- D30: `DORAYAKI_PYRAMID_ZOOMS=12,11,10,9,8,7,6` (`DORAYAKI_PYRAMID_TARGET_SPLATS`, default 160000): at gather, each tile below the
+  lowest built zoom is made from its four children's splats as written (`mergeChildren`): the children's splats as weighted Gaussians
+  (area x opacity) merged by moments in a 256 x 256 grid of cubes over the tile (about 2 pixels a cell at the tile's own zoom; coarser
+  only if over the target). From the 01JE z13 tiles: z12 23 tiles 10.8 MB, z11 8 tiles 2.5 MB, z10 4 tiles 0.6 MB, z9 to z6 under
+  0.3 MB together; 11 s in all. In the demo (a local tileset of these with minzoom 6): the share link's view (zoom 7.8) loads one z7
+  tile of 10 kB (was all 67 z13 tiles, 45 MB) and shows the area in its colors; at zoom 10.4, six z11 tiles, 1.5 MB, like an aerial
+  photograph.
+- Both are in `produce:opennagasaki` now; the next production run carries them.
+
+### Decision
+D30 (z6 to z17) and D31 (z17 at most 2.0 MB a tile) in the production recipe. Entropy coding (E016 estimated about 82 bits a splat
+against 96) to be tried next.

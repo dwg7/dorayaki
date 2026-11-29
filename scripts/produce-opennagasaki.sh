@@ -91,6 +91,8 @@ export DORAYAKI_LOWER_ZOOMS=16,15,14,13 DORAYAKI_ZOOM_CELL_SCALE=2 DORAYAKI_Z17_
 export DORAYAKI_ZOOM_TARGET_SPLATS=17:100000,16:100000,15:160000,14:160000,13:160000
 export DORAYAKI_MIN_LONG_AXIS_PX=16:2,15:2,14:2,13:2   # E027 (D24): drop splats under 2 px at the lower zooms
 export DORAYAKI_MERGE_MAX_SCALE=17:2   # E035 (hfu, 2026-11-29): z17 loosens its merge at most 2x, so forest canopy stays trees; lower zooms as before
+export DORAYAKI_MAX_TILE_BYTES=17:2000000   # D31 (E040): a z17 tile at most 2.0 MB; over it the smallest splats go
+export DORAYAKI_PYRAMID_ZOOMS=12,11,10,9,8,7,6   # D30 (E040): z12 to z6 from their children's splats, so a view from afar loads a few tiles
 # A watcher records the lowest free space on the external disk while the build runs (the work directory's peak).
 ( low=$free0; while sleep 15; do f=$(df -k "$ON_DIR" | tail -1 | awk '{print $4}'); [ "$f" -lt "$low" ] && low=$f && echo "$low" > "$ON_DIR/runs/$name.lowfree"; done ) & watcher=$!
 t0=$(date +%s)
