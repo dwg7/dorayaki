@@ -48,7 +48,12 @@ export interface TileStreamerOptions<T> {
   progressive?: number;
   /** Tiles kept after they leave the set (most recent first), so a camera coming back or a prefetch finds them (default 0); tiles protected with `protect` do not count. */
   cache?: number;
+  /** Waits (ms) before each new try of a load that failed (default 500, 1000, 2000, 4000: five tries in about 7.5 s). */
+  retryDelaysMs?: readonly number[];
 }
+
+/** What a load that failed every try resolves to inside the streamer. */
+const FAILED = Symbol("failed");
 
 const key = (t: TileAddress): string => `${t.z}/${t.x}/${t.y}`;
 /** Whether two tiles cover any common ground (the same tile, or one inside the other). */
@@ -70,6 +75,8 @@ export class TileStreamer<T> {
   private readonly inflight = new Map<string, Promise<StreamedTile<T> | null>>();
   /** When each load on its way started (performance.now()). */
   private readonly inflightSince = new Map<string, number>();
+  /** Tiles whose last load failed every try: handed over as missing, never known, so the next set that wants them loads them again. */
+  private readonly failed = new Set<string>();
   private generation = 0;
   private lastSignature = "";
   /** Whether any set has been handed over since the start or the last reset. */
@@ -91,6 +98,7 @@ export class TileStreamer<T> {
 
   /** A tile that has arrived (held or recent), or undefined. */
   private known(k: string): StreamedTile<T> | null | undefined {
+    if (this.failed.has(k)) return undefined;
     return this.held.has(k) ? this.held.get(k) : this.recent.get(k);
   }
 
@@ -156,9 +164,19 @@ export class TileStreamer<T> {
         this.inflightSince.delete(k);
         this.opts.onInflight?.(this.inflight.size);
       };
-      p = this.opts.load(t).then((data) => {
-        const r = data === null ? null : { tile: t, data };
+      // A load that fails (a reset connection, a server error) is tried again after each delay; after the last it counts as
+      // missing for this set but is not remembered, so a later set asks again. 2026-11-30: a failed load stayed in flight as a
+      // rejected promise, every set holding its tile was never handed over, and the frame renderer waited for it forever.
+      const delays = this.opts.retryDelaysMs ?? [500, 1000, 2000, 4000];
+      const attempt = (n: number): Promise<T | null | typeof FAILED> => this.opts.load(t).catch((e: unknown) => {
+        if (n >= delays.length) { console.warn(`tile ${k}: load failed ${n + 1} times, left out of this set:`, e); return FAILED; }
+        return new Promise<void>((r) => setTimeout(r, delays[n])).then(() => attempt(n + 1));
+      });
+      this.failed.delete(k);
+      p = attempt(0).then((data) => {
         settle();
+        if (data === FAILED) { this.failed.add(k); return null; }
+        const r = data === null ? null : { tile: t, data };
         this.remember(k, r);
         return r;
       });
