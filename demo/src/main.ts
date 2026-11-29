@@ -345,6 +345,21 @@ map.on("load", () => {
     map.setLayerZoomRange(l.id, l.minzoom ?? 0, 24);
     if (waterHex) map.setPaintProperty(l.id, "fill-color", waterHex);
   }
+  // hfu (2026-11-29): a quiet sky. `?sky=<zenith>,<horizon>[,<fog>[,<fog ground blend>]]` (hex colors) sets MapLibre's sky: the zenith
+  // color shading into the horizon color, and a fog of the fog color (default: the horizon's) over the terrain from the fog ground blend
+  // (0 the map center, 1 the horizon) outward. The fog tints the basemap only, not the splats, so it is kept near the horizon. `?sky=0`
+  // leaves the style's (none: black). On the dark basemap the default is #08101e to #2a4060 (hfu, chosen from three compared over the
+  // shipyards tour): dark at the zenith, a little lighter at the horizon so the ridges stand off the sky, in the water's blue.
+  const sky = (flag("sky", tileset) ?? (DARK_BASEMAP ? "08101e,2a4060" : "")).split(",");
+  if (sky.length >= 2 && sky.slice(0, 3).every((c) => /^[0-9a-f]{6}$/i.test(c))) {
+    const [zenith, horizon, fog = horizon] = sky;
+    const ground = Number(sky[3] ?? 0.9);
+    map.setSky({
+      "sky-color": `#${zenith}`, "horizon-color": `#${horizon}`, "fog-color": `#${fog}`,
+      "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.5, "fog-ground-blend": Number.isFinite(ground) ? Math.min(1, Math.max(0, ground)) : 0.9,
+      "atmosphere-blend": 0,
+    });
+  }
   // Debug (`?terrain=1`): MapLibre terrain from stars' Terrarium DEM, to see how the custom layer behaves with it.
   const terrain = Number(flag("terrain", tileset));
   if (terrain > 0) {
