@@ -7,5 +7,7 @@
     "sourceMap": true,
     "types": []
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts"],
+  // src/pmtiles-file.ts is Node only (node:fs) and not part of the package entry point; the scripts bundle it from src/
+  "exclude": ["src/pmtiles-file.ts"]
 }
