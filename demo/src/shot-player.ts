@@ -424,11 +424,17 @@ function trackCamera(shot: TrackShot, groundAt: GroundAt | undefined, e: (u: num
     // at `near` (smoothly) and falls again as the point goes behind the camera (from 100 to 155 degrees off ahead); the gaze goes to the
     // weighted centre of the points in reach, as far as the largest weight. It turns by direction and distance as seen from the
     // camera, not along the straight line between the two places (which passed under the camera and spun it round).
+    // The same release by the angle from the gaze along the path: in a tight turn that gaze points well off the direction of travel,
+    // and a point nearly opposite it would turn the gaze by nearly 180 degrees one way or the other, flipping as it passes (E036:
+    // 170 degrees in 0.1 s after the Huis Ten Bosch hotel); a point there has no weight (full to 145 degrees off that gaze, none from
+    // 165; a wider release took the hotel out of its own pan, where the path ahead already bends away).
     let pull = 0, wsum = 0, gx = 0, gy = 0, gv = 0;
     const smooth = (t: number): number => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c); };
+    const ln = Math.hypot(look.x - cx, look.y - cy), GAZE_FULL = Math.cos(145 * DEG), GAZE_NONE = Math.cos(165 * DEG);
     for (const q of pois) {
       const d = Math.hypot(q.x - cx, q.y - cy), ahead = d > 0 ? ((q.x - cx) * tx + (q.y - cy) * ty) / (d * tn) : 1;
-      const k = smooth((far - d) / (far - near)) * smooth((ahead + 0.9) / 0.7);
+      const gaze = d > 0 && ln > 0 ? ((q.x - cx) * (look.x - cx) + (q.y - cy) * (look.y - cy)) / (d * ln) : 1;
+      const k = smooth((far - d) / (far - near)) * smooth((ahead + 0.9) / 0.7) * smooth((gaze - GAZE_NONE) / (GAZE_FULL - GAZE_NONE));
       if (k <= 0) continue;
       pull = Math.max(pull, k); wsum += k; gx += k * q.x; gy += k * q.y; gv += k * q.v;
     }

@@ -2129,3 +2129,38 @@ without cuts, and what does it cost in turning and loading?
 Kept as proposed: `pois`, the generator and the two tours. The benchmark: `npm run measure:flight` on `demo/shots/sasebo-pois.json`
 (bearing at most 37.8 deg/s, 490 s, no cuts) and the E028 tile demand of the same tour, to compare later changes against.
 
+
+## E038: vertical lines under the splats; the shipyards tour at the hotel and the cranes (2026-11-29)
+
+### Question
+hfu, after the whole shipyards tour: (1) lines sometimes hang straight down from the basemap's lines below the splats; what are they?
+(2) Add a pan along the front of Hotel Okura JR Huis Ten Bosch, before the turn round the tower. (3) At Oshima the inland sheds are the
+centre now; the cranes on the sea side look better: dolly round those.
+
+### Method and observations
+- (1) Reproduced at a low pitch over Sasebo harbour with terrain on; gone with `?terrain=0`; no splat explains them (the longest vertical
+  needles in the z14 and z15 tiles are 2-sigma 8 m, dark green trunks). They are MapLibre's terrain skirts: walls hung from each terrain
+  tile's edges, textured with the edge's pixels; the basemap is faded (not opaque), and where a road or a coastline crosses a tile edge
+  the skirt shows as a vertical line. MapLibre 6.16's `terrainSkirtLength: "none"` removes them; no cracks were seen in the same view
+  nor over the hills at z14 (the splats cover the terrain). Off by default; `?skirts=1` restores them.
+- (2) The hotel from OpenStreetMap (129.7939, 33.0896) and the splats: a block 150 m east-west, towers to 74 m above sea level; its
+  front is the south face with the two towers, across a canal. A first pan west to east followed by a right turn over the strait made
+  the gaze flip by 170 degrees in 0.1 s: the gaze looks `lead_m` (600 m) along the path, the path turned back south within that, and
+  the point it looked at came opposite the hotel, where the blend by angle (E037) turns the gaze nearly 180 degrees one way or the
+  other. Player: a point of interest now also loses its weight when it is 145 to 165 degrees off that gaze (the same smooth release);
+  releasing it from 100 degrees instead took the hotel out of its own pan. Route: east to west instead (high round the back of the
+  hotel, down to 55 m over the strait, the pan at 12 to 14 m/s 155 m south of the front, on west), then a full anticlockwise turn round
+  the tower entering and leaving on its north side, toward the Hario towers.
+- (3) The cranes from the splats: gantry and jib cranes 85 to 115 m tall along the east quay (129.628 to 129.634); the old centre
+  (129.6285, 33.0511) was 400 m inland. The new centre is the middle of the crane line (129.6320, 33.0490); B comes in from the
+  south-east straight at it at 90 to 100 m (the last 1.1 km in line, so the corner rounding does not move the joint), and C circles the
+  sea side anticlockwise from south-east to north at 100 m, below the crane tops, closing in from 600 to 420 m. The joint matches to
+  0.4 m once B's last camera is 3 m lower (C stands on the ground under J and looks at the ground at O); C's pitch limit is 84 degrees
+  (100 m up, 600 m out is 80.5).
+- `measure:flight` on the new tour: 953 s (was 875), no cuts, bearing at most 14.1 degrees per second (was 16.9), and every second at
+  least 36 m above the highest splat within 40 m of the point under the camera (z17 tiles). The E037 benchmark is unchanged (37.8
+  deg/s, 490 s). In the demo the hotel's front fills the frame face on, and the cranes stand along the quay ahead and then round the
+  camera.
+
+### Decision
+Kept: skirts off by default, the release by the angle from the gaze, and the tour.

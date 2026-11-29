@@ -183,6 +183,10 @@ const map = new MapLibreMap({
   pitch: START_VIEWS[tileset]?.pitch ?? 60,
   bearing: START_VIEWS[tileset]?.bearing ?? -30,
   maxPitch: 85,
+  // Terrain skirts (walls hung from the terrain tiles' edges to hide cracks) carry the faded basemap's texture: where
+  // a road or a coastline crosses a tile edge they show as vertical lines below the splats (hfu, 2026-11-29).
+  // Off by default; `?skirts=1` brings them back.
+  terrainSkirtLength: flag("skirts", tileset) === "1" ? "auto" : "none",
   // Camera in the URL fragment as #map=zoom/lat/lng/bearing/pitch; it
   // overrides the initial view above and survives reloads.
   hash: "map",
