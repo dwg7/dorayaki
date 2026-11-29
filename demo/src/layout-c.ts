@@ -45,7 +45,8 @@ html, body { height: 100%; margin: 0; }
 #ui-left { grid-row: 1 / 3; grid-column: 1; display: flex; flex-direction: column; border-right: 1px solid var(--ui-border); background: var(--ui-pane); min-height: 0; }
 #ui-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 6px 12px; }
 #ui-head b { font-weight: 600; }
-#ui-shell.icons #ui-head b, #ui-shell.icons .ui-label, #ui-shell.icons .ui-group, #ui-shell.icons #ui-controls { display: none; }
+#ui-about { padding: 0 12px 6px; font-size: 11px; line-height: 1.35; color: var(--ui-muted); }
+#ui-shell.icons #ui-head b, #ui-shell.icons #ui-about, #ui-shell.icons .ui-label, #ui-shell.icons .ui-group, #ui-shell.icons #ui-controls { display: none; }
 #ui-shell.icons #ui-head { justify-content: center; padding: 8px 0 6px; }
 .ui-btn { font: inherit; border: 1px solid var(--ui-btn-border); background: var(--ui-btn); border-radius: 5px; padding: 1px 7px; cursor: pointer; color: inherit; }
 #ui-nav { display: flex; flex-direction: column; gap: 1px; padding: 0 6px; }
@@ -80,7 +81,7 @@ html, body { height: 100%; margin: 0; }
 @media ${NARROW} {
   #ui-shell, #ui-shell.icons { grid-template-columns: minmax(0, 1fr); grid-template-rows: 40px minmax(0, 1fr) var(--ui-bottom); --ui-left: 0px; }
   #ui-left { grid-row: 1; grid-column: 1; flex-direction: row; border-right: 0; border-bottom: 1px solid var(--ui-border); align-items: center; }
-  #ui-head { display: none; }
+  #ui-head, #ui-about { display: none; }
   #ui-nav { flex-direction: row; flex: 1; justify-content: space-around; padding: 0 4px; }
   .ui-group, .ui-label { display: none; }
   .ui-item { padding: 6px 10px; }
@@ -171,7 +172,9 @@ export function applyLayoutC(tileset: string): LayoutC {
   const nav = el("nav", { id: "ui-nav" });
   const controls = el("div", { id: "ui-controls" });
   const collapse = el("button", { className: "ui-btn", type: "button", title: "Icons only", textContent: "‹" });
-  const left = el("div", { id: "ui-left" }, el("div", { id: "ui-head" }, el("b", { textContent: "Dorayaki" }), collapse), nav, controls);
+  // One line on what this is, for a visitor who came by a shared link.
+  const about = el("div", { id: "ui-about" }, "Gaussian splats in ordinary map tiles, an experiment · ", el("a", { href: "https://github.com/dwg7/dorayaki", textContent: "source" }));
+  const left = el("div", { id: "ui-left" }, el("div", { id: "ui-head" }, el("b", { textContent: "Dorayaki" }), collapse), about, nav, controls);
   const main = el("div", { id: "ui-main" }, mapEl);
   const display = el("div", { id: "ui-display" });
   const handle = el("button", { id: "ui-handle", type: "button" });

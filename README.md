@@ -6,7 +6,10 @@ tiles — and draw them in MapLibre GL JS.**
 An experiment, not a standard. [日本語の要約は下](#日本語)
 
 **[Try it in your browser →](https://dwg7.unopengis.org/dorayaki/)** (needs
-WebGL2) · [Sasebo, 17 km2 of airborne laser points, with a camera tour](https://dwg7.unopengis.org/dorayaki/?fixture=sasebo)
+WebGL2): Sasebo and its surroundings in Nagasaki prefecture, 994 sheets of
+Open Nagasaki's airborne laser points, color-matched across surveys, with a
+camera tour past the Sasebo shipyard, Huis Ten Bosch, the Hario radio towers
+and the Oshima shipyard (Tour, then Play) · [the first Sasebo tileset, 17 km2](https://dwg7.unopengis.org/dorayaki/?fixture=sasebo)
 · [the Kawazu loop bridge](https://dwg7.unopengis.org/dorayaki/?fixture=kawazu)
 · [a real point cloud at Numazu, Japan](https://dwg7.unopengis.org/dorayaki/?fixture=numazu#map=20/35.13419/138.81596/0/60)
 · [a bridge with its underside](https://dwg7.unopengis.org/dorayaki/?fixture=bridge)
@@ -173,7 +176,10 @@ Source layout: `src/surfel-block.ts` (codec), `src/mlt-frame.ts` (frame),
 同じ点を 3D Tiles の点タイルで持つより、佐世保の密度で 1.5〜3 倍、河津で 45〜85 倍
 小さくなります(点そのものは保持しません)。表示範囲のタイルだけを読み込みます。
 サイズの県全体への換算は、これらからの外挿です。
-[ブラウザで試す](https://dwg7.unopengis.org/dorayaki/)。
+いまの既定は、長崎県を段階的に育てていくタイルセットの第一段階で、佐世保とその周辺
+(オープンナガサキの 994 図郭、事業ごとの色の違いを佐世保・佐々の色に合わせたもの)です。
+佐世保の造船所、ハウステンボス、針尾送信所の電波塔、大島の造船所を巡るカメラツアーが
+あります(Tour から Play)。[ブラウザで試す](https://dwg7.unopengis.org/dorayaki/)。
 
 ## License
 

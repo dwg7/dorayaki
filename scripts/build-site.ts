@@ -9,6 +9,7 @@
  *   docs/maplibre-gl-worker.mjs   MapLibre's Web Worker (cannot be inlined)
  *   docs/tiles/<tileset>/z/x/y.mlt  synthetic demo tiles
  *   docs/shots/<name>.json        shot scripts, copied from demo/shots/ (?shots=<name>; shot-player.ts)
+ *   docs/og.jpg                   the link preview's image (og:image)
  *   docs/.nojekyll                serve files as-is
  * docs/ is wiped and rewritten; it holds only the site.
  *
@@ -108,6 +109,8 @@ if (/(src|href)="\//.test(html)) throw new Error("site index.html still has a ro
 mkdirSync(join(OUT, "shots"), { recursive: true });
 const shotFiles = readdirSync("demo/shots").filter((f) => f.endsWith(".json"));
 for (const f of shotFiles) copyFileSync(join("demo/shots", f), join(OUT, "shots", f));
+// The link preview's image (og:image in demo/index.html): Sasebo harbour from the demo, 1200 x 630.
+copyFileSync("demo/og.jpg", join(OUT, "og.jpg"));
 
 writeFileSync(join(OUT, "index.html"), html);
 writeFileSync(join(OUT, ".nojekyll"), "");

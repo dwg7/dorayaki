@@ -78,7 +78,13 @@ const TILESET_DEFAULTS: Readonly<Record<string, Readonly<Record<string, string>>
 };
 /** Camera tours offered (shot scripts in demo/shots/, copied to the site's shots/): the control shows a Play button for these tilesets. */
 // The growing prefecture tileset (D26) covers Sasebo, so the Sasebo tour plays on it too.
-const TOURS: Readonly<Record<string, string>> = { sasebo: "sasebo", "sasebo-168": "sasebo", "sasebo-stars": "sasebo", nagasaki: "sasebo" };
+// The prefecture tileset plays the shipyards tour (E036, E037; hfu, 2026-11-29): Sasebo shipyard, Huis Ten Bosch, the Hario towers and strait,
+// Oshima. `?shots=sasebo` still plays the short Sasebo tour on it.
+const TOURS: Readonly<Record<string, string>> = { sasebo: "sasebo", "sasebo-168": "sasebo", "sasebo-stars": "sasebo", nagasaki: "shipyards" };
+/** Where a tileset opens when the address has no camera (`#map=`): else the tileset's centre, close in, as before. */
+const START_VIEWS: Readonly<Record<string, { center: [number, number]; zoom: number; bearing: number; pitch: number }>> = {
+  nagasaki: { center: [129.722, 33.152], zoom: 14.25, bearing: 20, pitch: 60 }, // Sasebo harbour from the south, the town and its names behind
+};
 /** A query flag: the URL's value, else the tileset's default. */
 const flag = (name: string, tileset: string): string | null =>
   new URLSearchParams(location.search).get(name) ?? TILESET_DEFAULTS[tileset]?.[name] ?? null;
@@ -172,10 +178,10 @@ const DARK_BASEMAP = BASEMAP_STYLE === BASEMAPS.nightsky || /night|dark/i.test(B
 
 const map = new MapLibreMap({
   container: "map",
-  center: external ? external.center : tileToLngLat(fixtureTiles[0] as TileAddress, 0.5, 0.5),
-  zoom: external ? external.maxzoom + 1.5 : 18.3, // numazu: 19 + 1.5 = 20.5
-  pitch: 60,
-  bearing: -30,
+  center: START_VIEWS[tileset]?.center ?? (external ? external.center : tileToLngLat(fixtureTiles[0] as TileAddress, 0.5, 0.5)),
+  zoom: START_VIEWS[tileset]?.zoom ?? (external ? external.maxzoom + 1.5 : 18.3), // numazu: 19 + 1.5 = 20.5
+  pitch: START_VIEWS[tileset]?.pitch ?? 60,
+  bearing: START_VIEWS[tileset]?.bearing ?? -30,
   maxPitch: 85,
   // Camera in the URL fragment as #map=zoom/lat/lng/bearing/pitch; it
   // overrides the initial view above and survives reloads.

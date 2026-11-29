@@ -370,6 +370,9 @@ test("describePlayback: the status line, the button and the progress for each st
   assert.equal(playing.lamp, "green");
   const waiting = describePlayback({ kind: "buffering", elapsed: 5.2, wait: 4.1 });
   assert.equal(waiting.lamp, "amber");
+  // From a minute on, m:ss (a 14-minute tour read "874 s").
+  assert.equal(describePlayback({ kind: "ready", count: 4, duration: 874.7 }).text, "Camera tour: 4 shots, 14:34");
+  assert.equal(describePlayback({ kind: "playing", index: 0, count: 4, type: "track", time: 65.2, duration: 874.7 }).text, "▶ Playing 1/4 · track · 1:05 / 14:34");
   assert.equal(waiting.text, "Loading tiles before the tour · 5 s, about 5 s more");
   assert.equal(waiting.button, "Stop");
   assert.ok(near(waiting.progress, 5.2 / 9.3));
