@@ -2093,3 +2093,39 @@ between the Hario radio towers on the way, with straits (and bridges) as possibl
 Kept as a worked example of waypoints joined (`?shots=shipyards`); the length (11 minutes) is hfu's call (the rate menu plays it 2x to
 8x). The tour-loading change is kept for every tour.
 
+## E037: points of interest from the basemap's names: a tour that visits them, and a benchmark (2026-11-29)
+
+### Question
+hfu: use the places the basemap names (now drawn in front of the splats) to make the camerawork richer: come in a little on a place
+on the way, then go on to the next; where there is nothing to see, climb and speed up. Then make it a benchmark. Can one track do this
+without cuts, and what does it cost in turning and loading?
+
+### Method
+- The names of things: GSI's optimized vector tiles (Anno, z16) for central Sasebo by `scripts/shots/pois.mjs` (243 names; at z16 the
+  codes differ from z14: 800 town names, 885 schools, 887 post offices ...). Ten landmarks chosen and ordered by hand
+  (`scripts/shots/sasebo-pois.route.json`: the station, up the town to the city hall, Yumihari-dake, the shipyard, round the
+  harbour, Tenjin-yama, Eboshi-dake).
+- Player: a track's `pois` (E037, proposed). Without `look_at`, the gaze turns from the path ahead to the points in reach (weight 0 at
+  `pois_far_m`, 1 at `pois_near_m`, falling again as a point goes behind the camera, from 100 to 155 degrees off ahead), by direction
+  and distance as seen from the camera; `[lng, lat, alt]` aims at a height (a tower's middle).
+- Generator `npm run shots:poi-tour` (`scripts/poi-tour.ts`): one planned track passing 250 m to the right of each point, low there
+  (80 m above the highest splat within 150 m, 25 m/s), a high and fast waypoint (250 m above, 90 m/s) in the middle of legs over
+  1.2 km, climbing no faster than 0.18 (a steeper climb put the gaze above the camera), every segment at least 45 m above the splats
+  (raised where not); heights from the hosted tileset's z17 tiles over HTTP. Then a crane up.
+- The shipyards tour (E036) got a turn round the Huis Ten Bosch tower (hfu): the Domtoren found as a splat column (top 109.6 m, ground
+  0.5 m) at 129.786030, 33.084524; eight waypoints clockwise at 250 m, the gaze on its middle (55 m), over a 158 m hill of east Hario
+  first; the same track, so no new joint.
+
+### Observations
+- `demo/shots/sasebo-pois.json`: 490 s, 17 waypoints (6 high), no cuts; bearing at most 37.8 degrees per second (at each pass, when
+  the gaze comes back to the path; above the 15 of the director memo), pitch rate at most 28 degrees per second. The first version
+  spun the camera (184 degrees per second): blending the two places along a straight line put the gaze under the camera, and two
+  places closer than about twice the reach shared the gaze with its centre between them; blending by direction, letting the gaze go
+  behind, and a reach of 300 to 480 m fixed it.
+- Shipyards with the tower turn: 875 s (was 649), no cuts, bearing at most 16.9 degrees per second; in the demo the tower stays in the
+  middle of the frame all the way round.
+
+### Decision
+Kept as proposed: `pois`, the generator and the two tours. The benchmark: `npm run measure:flight` on `demo/shots/sasebo-pois.json`
+(bearing at most 37.8 deg/s, 490 s, no cuts) and the E028 tile demand of the same tour, to compare later changes against.
+

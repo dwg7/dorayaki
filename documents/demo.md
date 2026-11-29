@@ -439,4 +439,6 @@ A planned track may also carry `speeds_mps` (2026-11-29): one speed limit per pa
 through the corner rounding like the heights; the cruise speed still bounds it. One track can then fly fast and high in one part and slow
 and low in another. `?fixture=nagasaki&shots=shipyards` (E036) is the worked example: three planned tracks joined without cuts (at each
 joint the camera's place and the point it looks at are the same on both sides), from the Sasebo shipyard between the Hario radio towers
-and through the Hario Strait to the Oshima shipyard, about 11 minutes at 1x.
+and through the Hario Strait to the Oshima shipyard, about 15 minutes at 1x (with a turn round the Huis Ten Bosch tower, E037).
+
+A track may carry `pois` (E037): points of interest passed on the way, `[lng, lat]` or `[lng, lat, alt]`. Without `look_at`, the gaze turns from the path ahead to a point as the camera comes within `pois_far_m` (default 700) and rests on it within `pois_near_m` (default 300), and goes back to the path as the point falls behind. `npm run shots:poi-tour -- <route.json> <out.json>` builds a tour from an ordered list of such points (`scripts/poi-tour.ts`; `?shots=sasebo-pois`: ten places of central Sasebo from the basemap's names, low and slow at each, high and fast between).

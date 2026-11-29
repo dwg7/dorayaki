@@ -91,6 +91,15 @@ export interface TrackShot extends ShotBase {
   max_pitch_deg?: number;
   /** E032 (proposed): where a far point of interest is kept, as a fraction of the upper half of the frame (0: centre, 1: top edge). */
   frame_place?: number;
+  /**
+   * E037 (proposed): points of interest passed on the way. Without `look_at`, the camera turns from the path ahead toward the nearest
+   * one as it comes within `pois_far_m` (default 700) and looks straight at it within `pois_near_m` (default 300), smoothly in between,
+   * then turns back to the path as it leaves; one track can so visit several places without a cut. `[lng, lat, alt]`: the gaze goes to
+   * that height above sea level (a tower's middle, say) instead of the ground.
+   */
+  pois?: Array<LngLat & { alt?: number }>;
+  pois_near_m?: number;
+  pois_far_m?: number;
 }
 export type Shot = HoldShot | CraneShot | TraverseShot | OrbitShot | DollyShot | TrackShot;
 
@@ -183,6 +192,14 @@ export function parseShotScript(json: unknown): ShotScript {
         const shot: TrackShot = { ...base, type: "track", path: points, offset_m: num(raw, "offset_m") ?? 0, alt_m, lead_m };
         const poi = point("look_at", false);
         if (poi) shot.look_at = poi;
+        if (raw.pois !== undefined) {
+          if (!Array.isArray(raw.pois) || !raw.pois.every((q) => Array.isArray(q) && (q.length === 2 || q.length === 3) && q.every(finite))) throw new Error(`${where}: pois must be [lng, lat] or [lng, lat, alt] points`);
+          if (poi) warnings.push(`${where}: pois are not used with look_at`);
+          shot.pois = (raw.pois as number[][]).map(([lng, lat, alt]) => ({ lng: lng!, lat: lat!, ...(alt !== undefined ? { alt } : {}) }));
+          shot.pois_near_m = num(raw, "pois_near_m") ?? 300;
+          shot.pois_far_m = num(raw, "pois_far_m") ?? 700;
+          if (!(shot.pois_far_m > shot.pois_near_m && shot.pois_near_m >= 0)) throw new Error(`${where}: pois_far_m must be larger than pois_near_m`);
+        }
         const maxPitch = num(raw, "max_pitch_deg");
         if (maxPitch !== undefined) {
           if (!(maxPitch > 0 && maxPitch < 90)) throw new Error(`${where}: max_pitch_deg must be between 0 and 90`);
@@ -391,14 +408,36 @@ function trackCamera(shot: TrackShot, groundAt: GroundAt | undefined, e: (u: num
   const lead = Math.min(shot.lead_m, p.length), w = TRACK_TANGENT_HALF_WIDTH_M;
   // A point of interest (E031): fixed, at its ground height when known.
   const poi = shot.look_at ? { x: (shot.look_at.lng - p.lng0) * p.kx, y: (shot.look_at.lat - p.lat0) * p.ky, v: groundAt?.(shot.look_at.lng, shot.look_at.lat) ?? 0 } : undefined;
+  // E037: points of interest on the way, at their ground height when known.
+  const pois = (shot.pois ?? []).map((q) => ({ x: (q.lng - p.lng0) * p.kx, y: (q.lat - p.lat0) * p.ky, v: q.alt ?? groundAt?.(q.lng, q.lat) ?? 0 }));
+  const near = shot.pois_near_m ?? 300, far = shot.pois_far_m ?? 700;
   return (u) => {
     // With a planned motion, seconds map to arc length through the speed profile (the shot's easing is not used).
     const s = shot.timing ? arcAt(shot.timing, u * shot.duration_s * (shot.motion?.timeScale ?? 1)) : e(u) * (p.length - lead);
-    const base = alongPath(p, heights, s), look = poi ?? alongPath(p, heights, s + lead);
+    const base = alongPath(p, heights, s);
+    let look = poi ?? alongPath(p, heights, s + lead);
     const ahead = alongPath(p, heights, s + w), behind = alongPath(p, heights, s - w);
     const tx = ahead.x - behind.x, ty = ahead.y - behind.y, tn = Math.hypot(tx, ty) || 1;
     // Right of the direction of travel (x east, y north) is (ty, -tx).
     const cx = base.x + (shot.offset_m * ty) / tn, cy = base.y - (shot.offset_m * tx) / tn;
+    // E037: the gaze turns from the path ahead to the points of interest in reach: a point's weight rises from 0 at `far` metres to 1
+    // at `near` (smoothly) and falls again as the point goes behind the camera (from 100 to 155 degrees off ahead); the gaze goes to the
+    // weighted centre of the points in reach, as far as the largest weight. It turns by direction and distance as seen from the
+    // camera, not along the straight line between the two places (which passed under the camera and spun it round).
+    let pull = 0, wsum = 0, gx = 0, gy = 0, gv = 0;
+    const smooth = (t: number): number => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c); };
+    for (const q of pois) {
+      const d = Math.hypot(q.x - cx, q.y - cy), ahead = d > 0 ? ((q.x - cx) * tx + (q.y - cy) * ty) / (d * tn) : 1;
+      const k = smooth((far - d) / (far - near)) * smooth((ahead + 0.9) / 0.7);
+      if (k <= 0) continue;
+      pull = Math.max(pull, k); wsum += k; gx += k * q.x; gy += k * q.y; gv += k * q.v;
+    }
+    if (pull > 0) {
+      const lx = look.x - cx, ly = look.y - cy, qx = gx / wsum - cx, qy = gy / wsum - cy;
+      const a0 = Math.atan2(lx, ly), turn = ((Math.atan2(qx, qy) - a0 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+      const a = a0 + turn * pull, r = Math.hypot(lx, ly) + (Math.hypot(qx, qy) - Math.hypot(lx, ly)) * pull;
+      look = { x: cx + r * Math.sin(a), y: cy + r * Math.cos(a), v: look.v + (gv / wsum - look.v) * pull };
+    }
     let aim = look;
     let dx = look.x - cx, dy = look.y - cy, h = Math.hypot(dx, dy);
     let camera = base.v + shot.alt_m; // the camera's height (same datum as the ground heights)
