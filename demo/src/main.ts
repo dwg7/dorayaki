@@ -16,6 +16,7 @@ import { keepZoomAcrossPans } from "./pan-zoom-keeper.js";
 import { LIFT_PX, terrainLift } from "./terrain-lift.js";
 import { keepCameraClearance } from "./camera-clearance.js";
 import { groundOf } from "./ground.js";
+import { recolorRouteShield } from "./route-shield.js";
 import { renderFrames, type RenderPlan } from "./frame-render.js";
 import { cameraOfMapView, parseShotScript, playShots, scriptDuration, type GroundAt, type MapView, type TourHandle } from "./shot-player.js";
 import { keptTiles, nextRequests, planTour, waitBeforePlaying } from "./tour-plan.js";
@@ -356,6 +357,11 @@ map.on("load", () => {
     map.setLayerZoomRange(l.id, l.minzoom ?? 0, 24);
     if (waterHex) map.setPaintProperty(l.id, "fill-color", waterHex);
   }
+  // hfu (2026-11-30): the national route number in its sign's colors, so it reads as a route number even over the splats. The style's
+  // shield (sprite image `国道番号-20`, a grey inverted triangle) is filled with the road-sign blue, its alpha kept (route-shield.ts); the
+  // number on it is white already. `?shield=<hex>` sets another blue, `?shield=0` keeps the style's grey.
+  const shield = flag("shield", tileset) ?? "0054a6";
+  if (shield !== "0" && /^[0-9a-f]{6}$/i.test(shield)) recolorRouteShield(map, shield);
   // hfu (2026-11-29): a quiet sky. `?sky=<zenith>,<horizon>[,<fog>[,<fog ground blend>]]` (hex colors) sets MapLibre's sky: the zenith
   // color shading into the horizon color, and a fog of the fog color (default: the horizon's) over the terrain from the fog ground blend
   // (0 the map center, 1 the horizon) outward. The fog tints the basemap only, not the splats, so it is kept near the horizon. `?sky=0`
