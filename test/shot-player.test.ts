@@ -300,6 +300,23 @@ test("track speeds_mps: a speed limit at each path point slows the planned fligh
   assert.throws(() => parseShotScript({ shots: [{ type: "track", path, alt_m: 100, motion, speeds_mps: [40, 0, 40] }] }), /speeds_mps/);
 });
 
+test("track pois (E037): the gaze goes to a point of interest within pois_near_m, stays on the path beyond pois_far_m, and is let go once the point is behind", () => {
+  const o = { lng: 139.83, lat: 38.73 };
+  // A straight path east, 2 km; a point 200 m north of its middle.
+  const path = [offset(o, 0, 0), offset(o, 2000, 0)];
+  const [plng, plat] = offset(o, 1000, 200);
+  const tl = buildTimeline(shots([{ type: "track", duration_s: 20, easing: "linear", path, alt_m: 100, lead_m: 300, pois: [[plng, plat, 50]], pois_near_m: 300, pois_far_m: 500 }]), start, H);
+  // The base point runs over 0 .. 1700 m in 20 s: at 1000 m (t = 11.76 s) it is beside the point; at 0 m it is 1 km away.
+  const beside = sampleTimeline(tl, (1000 / 1700) * 20).camera;
+  assert.ok(near(beside.lng, plng, 1e-6) && near(beside.lat, plat, 1e-6), "beside it: looking at the point");
+  assert.ok(near(beside.elevation ?? 50, 50) || beside.elevation === undefined);
+  const far = sampleTimeline(tl, 0).camera;
+  assert.ok(near(far.lat, o.lat, 1e-6), "far from it: looking along the path");
+  const behind = sampleTimeline(tl, 20).camera; // 700 m past it, the point behind: the path again
+  assert.ok(near(behind.lat, o.lat, 1e-6));
+  assert.throws(() => parseShotScript({ shots: [{ type: "track", duration_s: 5, path, alt_m: 100, pois: [[1, 2, 3, 4]] }] }), /pois/);
+});
+
 test("the shipyards tour (demo/shots/shipyards.json) parses: three planned tracks and a crane, no warnings", () => {
   const script = parseShotScript(JSON.parse(readFileSync("demo/shots/shipyards.json", "utf8")));
   assert.deepEqual(script.shots.map((s) => s.type), ["track", "track", "track", "crane"]);
