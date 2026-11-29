@@ -67,6 +67,8 @@ All optional; the camera is in the fragment, the rest in the query.
 | `?render=<plan.json>` | with `?shots=`: render the plan's frames to a local receiver instead of playing (E039; `?size=WxH`, `?post=`; "A video of a tour" below) |
 | `?staged=0` | switch off the staged first display: the next coarser zoom is shown while the first set of tiles loads (E014) |
 | `?dz=<metres>` | raise every tile, to test high-elevation behaviour |
+| `?lift=<pixels>` | with terrain, raise the splats this many pixels of the current zoom above the terrain (default 1.2, E042; 0 shows where the smoothed terrain covers them) |
+| `?canopy=<metres>` | the height above the ground the tile selection allows for when it follows the screen's bottom rays down to the ground (default 85, E042) |
 | `?keepzoom=0` | with terrain on, leave the zoom as MapLibre sets it when a pan drag ends. By default the demo puts the zoom back to what it was when the drag started (`pan-zoom-keeper.ts`; with an ease of `?zoomease=` ms, default 1500, 0 jumps): MapLibre GL JS 6.16.0 keeps the camera's height above sea level across a pan drag, so panning toward higher ground brought the camera down onto the slope and the zoom up to 22 (NOTES.md, 2026-11-17) |
 | `?labels=` | the basemap's names and the splats (2026-11-29, hfu): `auto` (default) draws the names in front of the splats while the pitch is at most `?labelpitch=` degrees (default 60) and behind them when the view is flatter; `front` and `back` fix it. In front they are white on a dark halo at full opacity, and only the names of things are kept (stations, mountains, capes, facilities): town and district names (vt_code 210, 220), spot heights (7201), the symbols without a name (32xx, 63xx) and the contour and depth values are left out, since they crowded the far town in a pitched view (hfu: the splats are the subject, not the names). `?labelstyle=0` keeps the basemap as it is. A name stands at its ground point, so in a flat view it would float in front of what stands before it; in Sasebo they still sat over their places at 68 degrees |
 | `?water=<hex>` | the fill of the basemap's water areas (source layer WA: sea, lakes, rivers), e.g. `?water=1a2b38`; `?water=0` keeps the style's own. On the dark basemap the default is `#14304a` (hfu, 2026-11-29, chosen from `#1e282b` (the style's), `#1a2b38`, `#14304a` and `#103a5e` rendered over three scenes of the shipyards tour): the style's water is too close to its land (`#2f3a30`) to read as sea, and `#103a5e` outshone the splats. Whatever the color, the water layer is kept at every zoom: the style ends it at zoom 17, and with terrain the near ground is drawn from z18 tiles even at map zoom 16, so the near sea showed as land, a dark slab with a straight tile edge |
@@ -125,10 +127,18 @@ zoom 17.6 requested 12 (59 MB). At the showcase view (zoom 16.6) the page fetche
 
 ### Terrain at low zoom
 
-With terrain on (Kawazu's default) MapLibre's terrain follows the DEM tile of about the map's zoom, so at low
-zoom it is a smoothed ground that lies above the splats in places and hides them. The demo raises the layer by
-`terrainLift(zoom)` (`demo/src/terrain-lift.ts`): 0 at zoom 15 and above, 9 m per zoom level below, at most
-40 m. Measurements and what was tried: NOTES.md (2026-11-16, white holes at zoom 12.7).
+With terrain on (the default of Kawazu, Sasebo and Nagasaki) MapLibre builds the terrain at map zoom Z from DEM tiles of zoom
+floor(Z) - 1, so at low zoom it is a smoothed ground that lies above the splats in places and hides them. The demo raises the layer by
+`terrainLift(zoom, lat)` (`demo/src/terrain-lift.ts`): 1.2 pixels of the current zoom (`?lift=<pixels>`; 13.6 m at zoom 12.5, 0.8 m
+at 16.6), continuous in the zoom. E042 measured the need over Nagasaki and Kawazu: about 0.6 px of the zoom's pixels in both (the
+first rule, 9 m per zoom below 15 capped at 40 m, was tuned by eye at Kawazu: NOTES.md 2026-11-16).
+
+### The ground (D32, proposed)
+
+One function, `demo/src/ground.ts`: the terrain where the map has it (`queryTerrainElevation`), 0 m where it has none, unknown where
+its tile has not arrived. The tile selection, the tour's fetch plan, the shot player, the frame renderer and the camera clearance all
+read it. The tile selection follows the screen's bottom rays down to it plus `CANOPY_M` (85 m, `?canopy=<metres>`): the highest data
+above the terrain E042 measured is 83 m.
 
 ### A video of a tour (E039)
 

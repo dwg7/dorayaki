@@ -26,6 +26,7 @@
     "measure:quality": "esbuild scripts/measure-quality.ts --bundle --platform=node --format=esm --outfile=demo/build/measure-quality.mjs --log-level=warning && node --max-old-space-size=6144 demo/build/measure-quality.mjs",
     "build:tiled": "esbuild scripts/build-tiled.ts --bundle --platform=node --format=esm --outfile=demo/build/build-tiled.mjs --log-level=warning && node --max-old-space-size=4096 demo/build/build-tiled.mjs",
     "produce:opennagasaki": "bash scripts/produce-opennagasaki.sh",
+    "terrain:samples": "esbuild scripts/terrain-samples.ts --bundle --platform=node --format=esm --outfile=demo/build/terrain-samples.mjs --log-level=warning && node demo/build/terrain-samples.mjs",
     "color:stats": "esbuild scripts/color-stats.ts --bundle --platform=node --format=esm --outfile=demo/build/color-stats.mjs --log-level=warning && node demo/build/color-stats.mjs"
   },
   "devDependencies": {

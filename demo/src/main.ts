@@ -13,8 +13,9 @@ import { listIndex, type TileIndex } from "./tile-index.js";
 import { SurfelLayer } from "./surfel-layer.js";
 import { TileStreamer } from "./tile-streamer.js";
 import { keepZoomAcrossPans } from "./pan-zoom-keeper.js";
-import { terrainLift } from "./terrain-lift.js";
+import { LIFT_PX, terrainLift } from "./terrain-lift.js";
 import { keepCameraClearance } from "./camera-clearance.js";
+import { groundOf } from "./ground.js";
 import { renderFrames, type RenderPlan } from "./frame-render.js";
 import { cameraOfMapView, parseShotScript, playShots, scriptDuration, type GroundAt, type MapView, type TourHandle } from "./shot-player.js";
 import { keptTiles, nextRequests, planTour, waitBeforePlaying } from "./tour-plan.js";
@@ -372,6 +373,8 @@ map.on("load", () => {
   }
   // Debug (`?terrain=1`): MapLibre terrain from stars' Terrarium DEM, to see how the custom layer behaves with it.
   const terrain = Number(flag("terrain", tileset));
+  /** D32: the ground every consumer reads (ground.ts): the terrain where the map has it, 0 m where it has none, null where its tile is not here yet. */
+  const ground = groundOf(map);
   if (terrain > 0) {
     // The DEM is lowered by `?terrainshift=` metres (default 2): it differs from the point cloud's ground by
     // -0.9 to +0.7 m (5 to 95 %, up to +2.4 m) in the Kawazu area (E010), and where it lies above the ground it
@@ -391,7 +394,7 @@ map.on("load", () => {
     }
     // `?clearance=<metres>`: lower the pitch just enough to keep the camera that high above the ground under it
     // (camera-clearance.ts); 15 m by default with terrain on, `?clearance=0` leaves the map as MapLibre moves it.
-    keepCameraClearance(map, () => tune.clearance);
+    keepCameraClearance(map, () => tune.clearance, ground);
   }
   // Debug overlay on top of the basemap: the demo tile's boundary.
   map.addSource("tile-outline", {
@@ -413,8 +416,10 @@ map.on("load", () => {
   const budgetMB = Number(flag("budget", tileset)) > 0 ? Number(flag("budget", tileset)) : 40;
   const budgetSplats = Number(flag("splats", tileset)) > 0 ? Number(flag("splats", tileset)) : 4_000_000;
   // With terrain on, MapLibre's terrain at low zoom is coarser than the ground and lies above it in places, covering
-  // the splats; raise them by a zoom-dependent amount (terrain-lift.ts). `?dz=` raises everything by dz metres (debug).
-  const zoomLift = (): number => (terrain > 0 ? terrainLift(map.getZoom()) : 0);
+  // the splats; raise them by `?lift=` pixels of the current zoom (default 1.2, E042; terrain-lift.ts). `?dz=` raises
+  // everything by dz metres (debug).
+  const liftPx = flag("lift", tileset) !== null && Number.isFinite(Number(flag("lift", tileset))) ? Math.max(0, Number(flag("lift", tileset))) : LIFT_PX;
+  const zoomLift = (): number => (terrain > 0 ? terrainLift(map.getZoom(), map.getCenter().lat, liftPx) : 0);
   /** The tune state onto a layer (`extent` scales every splat's semi-axes, to cover gaps between neighbours; the soft look is E018). */
   const applyTune = (l: SurfelLayer): void => {
     l.vivid = tune.vivid;
@@ -541,7 +546,11 @@ map.on("load", () => {
   // as a whole when it is complete (documents/demo.md).
   // E034: with terrain, the tile selection measures each tile at the terrain's height there (`?ground=centre` keeps the view's centre height
   // for every tile, as before, to compare).
-  const groundOfView: Pick<View, "groundAt"> = terrain > 0 && flag("ground", tileset) !== "centre" ? { groundAt: (lng, lat) => map.queryTerrainElevation({ lng, lat }) } : {};
+  // D32: the one ground (ground.ts). With terrain on, the tile selection measures each tile at it (E034) and follows the bottom rays
+  // down to it (E039); `?ground=centre` measures at the view's centre height instead (E034's comparison). `?canopy=<metres>` sets the
+  // height above the ground the near-ground march allows for (default CANOPY_M, E042).
+  const canopy = Number(flag("canopy", tileset));
+  const groundOfView: Pick<View, "groundAt" | "canopy"> = terrain > 0 && flag("ground", tileset) !== "centre" ? { groundAt: ground, ...(canopy > 0 ? { canopy } : {}) } : {};
   // The view as the camera model of camera.ts takes it (for `?mixed=1`); the ground height under the view centre comes from the terrain.
   const currentView = (): View => {
     const c = map.getCenter();
@@ -708,7 +717,7 @@ map.on("load", () => {
         const status = (text: string): void => { document.title = text; (window as { renderStatus?: string }).renderStatus = text; };
         // For checking a frame afterwards: the tiles the layer holds and the view the selection saw.
         Object.assign(window, { renderDebug: () => ({ held: loaded.map((t) => `${t.tile.z}/${t.tile.x}/${t.tile.y}`), view: currentView(), bounds: map.getBounds().toArray(), vb: visibleBounds(currentView()), hasGround: !!groundOfView.groundAt, progress, settled, tilesLoaded: map.areTilesLoaded() }) });
-        const result = await renderFrames(map, parseShotScript(s), plan as RenderPlan, { settled: () => settled, post, onStatus: status, hide: (h: boolean) => { if (map.getLayer("surfels")) map.setLayoutProperty("surfels", "visibility", h ? "none" : "visible"); }, ...(mixed ? { ahead: (views: readonly MapView[]) => prefetchViews(views, 12) } : {}) });
+        const result = await renderFrames(map, parseShotScript(s), plan as RenderPlan, { ...(terrain > 0 ? { groundAt: ground } : {}), settled: () => settled, post, onStatus: status, hide: (h: boolean) => { if (map.getLayer("surfels")) map.setLayoutProperty("surfels", "visibility", h ? "none" : "visible"); }, ...(mixed ? { ahead: (views: readonly MapView[]) => prefetchViews(views, 12) } : {}) });
         status(`render: done, ${result.frames} frames, ${result.late} incomplete`);
       }).catch((e: unknown) => { (window as { renderStatus?: string }).renderStatus = `render: failed: ${e instanceof Error ? e.message : String(e)}`; console.error(e); });
     });
@@ -732,10 +741,9 @@ map.on("load", () => {
         const play = (): void => {
           if (!routeAware) { start(); return; }
           const c = map.getCenter(), canvas = map.getCanvas();
-          const ground: GroundAt | undefined = terrain > 0 ? (lng, lat) => map.queryTerrainElevation({ lng, lat }) : undefined;
-          const needs = planTour(script.shots, cameraOfMapView({ lng: c.lng, lat: c.lat, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(), ...(ground ? { elevation: map.getCenterElevation() } : {}) }, canvas.clientHeight), {
+          const needs = planTour(script.shots, cameraOfMapView({ lng: c.lng, lat: c.lat, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(), ...(terrain > 0 ? { elevation: map.getCenterElevation() } : {}) }, canvas.clientHeight), {
             candidates: tiles, width: canvas.clientWidth, height: canvas.clientHeight, maxBytes: budgetMB * 1e6, maxSplats: budgetSplats,
-            knownBytes: (t) => tileSizes.get(sizeKey(t)), priorBytes: guessTileBytes, ...(ground ? { groundAt: ground } : {}),
+            knownBytes: (t) => tileSizes.get(sizeKey(t)), priorBytes: guessTileBytes, ...(terrain > 0 ? { groundAt: ground } : {}), ...(groundOfView.canopy ? { canopy: groundOfView.canopy } : {}),
           });
           e028.plan = { tiles: needs.length, bytes: needs.reduce((n, x) => n + x.bytes, 0) };
           streamer.protect(keptTiles(needs, 0, 120e6));
@@ -768,6 +776,7 @@ map.on("load", () => {
         const start = (): void => {
           console.info(`shots: playing ${script.shots.length} shot(s) from ${url}`);
           stop = playShots(map, script, {
+            ...(terrain > 0 ? { groundAt: ground } : {}), // D32: the one ground
             // Load the tiles the camera will need 1.5 and 3 s from now (with `?mixed=1`, as the view would choose them there).
             ...(mixed ? { onAhead: (views) => prefetchViews(views, 6) } : {}),
             ignoreInput: isShotControlEvent,

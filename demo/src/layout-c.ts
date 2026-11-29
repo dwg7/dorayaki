@@ -144,7 +144,6 @@ export function applyLayoutC(tileset: string): LayoutC {
   // Tiles: the status grid and its bar.
   const tilesDisplay = el("div", {}, el("div", { className: "ui-title", textContent: "Tiles" }));
   for (const id of ["status", "status-bar", "queue", "queue-bar"]) { const e = byId(id); if (e) tilesDisplay.append(e); }
-  tilesDisplay.append(el("div", { className: "ui-hint", textContent: "Red dashed line on the map: tile boundary." }));
   const tilesControls = el("div", { className: "ui-hint", textContent: "What the layer holds and what the last frame drew, by zoom." });
 
   // Free: hints and a reset; the bottom shows the camera.
