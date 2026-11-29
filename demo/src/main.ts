@@ -16,7 +16,7 @@ import { keepZoomAcrossPans } from "./pan-zoom-keeper.js";
 import { terrainLift } from "./terrain-lift.js";
 import { keepCameraClearance } from "./camera-clearance.js";
 import { renderFrames, type RenderPlan } from "./frame-render.js";
-import { cameraOfMapView, parseShotScript, playShots, scriptDuration, type GroundAt, type TourHandle } from "./shot-player.js";
+import { cameraOfMapView, parseShotScript, playShots, scriptDuration, type GroundAt, type MapView, type TourHandle } from "./shot-player.js";
 import { keptTiles, nextRequests, planTour, waitBeforePlaying } from "./tour-plan.js";
 import { isShotControlEvent, ShotControl } from "./shot-control.js";
 import { buildSliders } from "./controls.js";
@@ -572,7 +572,7 @@ map.on("load", () => {
     staged: flag("staged", tileset) !== "0", // show the next coarser zoom while the first set loads (`?staged=0` switches it off)
     // With `?mixed=1`: show tiles as they arrive (a moving camera otherwise waits for complete sets that keep being replaced)
     // and keep the last 64 tiles, for a camera coming back and for the tour's prefetch.
-    ...(mixed ? { progressive: 250, cache: RENDER ? 256 : 64 } : {}),
+    ...(mixed ? { ...(RENDER ? {} : { progressive: 250 }), cache: RENDER ? 400 : 64 } : {}),
     load: loadTile,
     onProgress: ({ zoom, wanted, done }) => {
       progress = { wanted, done };
@@ -642,6 +642,14 @@ map.on("load", () => {
   // Without `?shots=`, a tileset that has a tour (TOURS) gets the control with a Play button and does not start by itself.
   const shotsParam = new URLSearchParams(location.search).get("shots") ?? TOURS[tileset];
   const autoplay = new URLSearchParams(location.search).has("shots");
+  // The tiles the view would choose at these camera views, fetched ahead (a tour's 1.5 and 3 s ahead; the renderer's next frames).
+  const prefetchViews = (views: readonly MapView[], max: number): void => {
+    const canvas = map.getCanvas();
+    for (const v of views) {
+      const view: View = { lng: v.center[0], lat: v.center[1], zoom: v.zoom, bearing: v.bearing, pitch: v.pitch, width: canvas.clientWidth, height: canvas.clientHeight, centreZ: v.elevation ?? map.getCenterElevation(), ...groundOfView };
+      streamer.prefetch(selectBudgetedTiles(tiles, visibleBounds(view), view, { maxBytes: budgetMB * 1e6, maxSplats: budgetSplats, knownBytes: (t) => tileSizes.get(sizeKey(t)), priorBytes: guessTileBytes }), max);
+    }
+  };
   if (RENDER && shotsParam) {
     // E039: render the plan's frames to the receiver (`?post=`, default http://127.0.0.1:8010/frame/) instead of playing.
     const url = /^[\w-]+$/.test(shotsParam) ? `shots/${shotsParam}.json` : shotsParam;
@@ -650,8 +658,8 @@ map.on("load", () => {
       void Promise.all([fetch(url).then((r) => r.json()), fetch(RENDER).then((r) => r.json())]).then(async ([s, plan]) => {
         const status = (text: string): void => { document.title = text; (window as { renderStatus?: string }).renderStatus = text; };
         // For checking a frame afterwards: the tiles the layer holds and the view the selection saw.
-        Object.assign(window, { renderDebug: () => ({ held: loaded.map((t) => `${t.tile.z}/${t.tile.x}/${t.tile.y}`), view: currentView(), bounds: map.getBounds().toArray(), progress }) });
-        const result = await renderFrames(map, parseShotScript(s), plan as RenderPlan, { settled: () => settled, post, onStatus: status });
+        Object.assign(window, { renderDebug: () => ({ held: loaded.map((t) => `${t.tile.z}/${t.tile.x}/${t.tile.y}`), view: currentView(), bounds: map.getBounds().toArray(), progress, settled, tilesLoaded: map.areTilesLoaded() }) });
+        const result = await renderFrames(map, parseShotScript(s), plan as RenderPlan, { settled: () => settled, post, onStatus: status, hide: (h: boolean) => { if (map.getLayer("surfels")) map.setLayoutProperty("surfels", "visibility", h ? "none" : "visible"); }, ...(mixed ? { ahead: (views: readonly MapView[]) => prefetchViews(views, 12) } : {}) });
         status(`render: done, ${result.frames} frames, ${result.late} incomplete`);
       }).catch((e: unknown) => { (window as { renderStatus?: string }).renderStatus = `render: failed: ${e instanceof Error ? e.message : String(e)}`; console.error(e); });
     });
@@ -712,13 +720,7 @@ map.on("load", () => {
           console.info(`shots: playing ${script.shots.length} shot(s) from ${url}`);
           stop = playShots(map, script, {
             // Load the tiles the camera will need 1.5 and 3 s from now (with `?mixed=1`, as the view would choose them there).
-            ...(mixed ? { onAhead: (views) => {
-              const canvas = map.getCanvas();
-              for (const v of views) {
-                const view: View = { lng: v.center[0], lat: v.center[1], zoom: v.zoom, bearing: v.bearing, pitch: v.pitch, width: canvas.clientWidth, height: canvas.clientHeight, centreZ: v.elevation ?? map.getCenterElevation(), ...groundOfView };
-                streamer.prefetch(selectBudgetedTiles(tiles, visibleBounds(view), view, { maxBytes: budgetMB * 1e6, maxSplats: budgetSplats, knownBytes: (t) => tileSizes.get(sizeKey(t)), priorBytes: guessTileBytes }), 6);
-              }
-            } } : {}),
+            ...(mixed ? { onAhead: (views) => prefetchViews(views, 6) } : {}),
             ignoreInput: isShotControlEvent,
             rate: control.rate,
             onShot: (i, shot) => { index = i; e028.tour.shot = i; console.info(`shots: ${i + 1}/${script.shots.length} ${shot.type} (${shot.duration_s} s)`); },

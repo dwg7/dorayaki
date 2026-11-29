@@ -2188,14 +2188,19 @@ one queasy; fix it and raise the tours' level, then make a sped-up video with no
   (`scripts/shots/shipyards-video.py`).
 - No missing tiles: the demo's `?render=` (`frame-render.ts`) renders frame by frame, each frame waiting until the splat streamer has
   handed over the whole set the view wants and the map's sources are loaded, at a fixed 1920 x 1080 whatever the window, and POSTs
-  the canvas to a local receiver (`npm run video:frames`). About 1.6 s per frame from stars.
+  the canvas to a local receiver (`npm run video:frames`).
 - The first full render (1,677 frames, none taken incomplete) still had frames whose near hills were missing: a scan of
   every frame's brightness found the jumps, and the frames showed the basemap where the hill should be (Hario, frames 98 and 141
   of the towers' clip; the same with terrain off). The tile selection takes the ground the screen shows from a plane at the centre's
   height; over a hill 60 to 90 m high near the camera the bottom of the screen shows ground much nearer, and that strip of tiles was
   outside the bounds. `visibleBounds` now also follows each ray down to the ground (the terrain, 25 m steps) plus 40 m, and the
   streamer takes the union with the map's bounds. Fixed in those frames; with the live budget (40 MB) the larger area left the near
-  ground coarse in some frames and fine in the next, so the render uses a budget of 400 MB and 40 million splats (282 tiles there).
+  ground coarse in some frames and fine in the next, so the render uses a budget of 250 MB and 25 million splats (consistent in
+  those frames; 120 MB was not).
+- Render speed: with that budget a frame first took 4 to 5.5 s. Following every ray to 20 km on the terrain (thousands of queries
+  a view) is now limited to the bottom edge's rays; while a frame waits the splat layer is hidden (the page had been busy 80 % of the
+  time drawing 25 million splats on each tile's arrival, 0.2 s a draw), it is drawn once for the capture, the streamer hands over
+  only whole sets, and the tiles 10 frames on are fetched meanwhile: about 0.7 s a frame once the tiles are warm.
   The live demo keeps 40 MB: coarser near ground over hills, but no hole.
 - The render needs the page in view: the Browser pane hidden, the page drew only while a script ran in it (about 0.5 frames per
   second instead of 1.6).

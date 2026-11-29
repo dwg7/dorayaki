@@ -4,7 +4,7 @@
 The recipe (documents/demo.md, "A video of a tour"):
   npm run video:plan -- demo/shots/shipyards.json demo/build/plan-ship.json --segments "$(python3 scripts/shots/shipyards-video.py --segments)"
   npm run video:frames -- <frames dir>            # the receiver, in another terminal
-  open http://127.0.0.1:8000/demo/?fixture=nagasaki&shots=shipyards&budget=400&splats=40000000&render=/demo/build/plan-ship.json
+  open http://127.0.0.1:8000/demo/?fixture=nagasaki&shots=shipyards&budget=250&splats=25000000&render=/demo/build/plan-ship.json
   python3 scripts/shots/shipyards-video.py demo/build/plan-ship.json <frames dir> <out.mp4>
 
 Each clip of the plan becomes a part; the parts are joined by short cross-fades; a title over the first part, a place name over each,

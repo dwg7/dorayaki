@@ -102,7 +102,7 @@ export function effectiveZoom(camera: CameraModel, point: V3): number {
  * The ground the view can see, as [west, south, east, north] in degrees: the screen's corners and the middle of its
  * top and bottom edges, cast onto the horizontal plane at the view's ground height. A ray that rises or meets the plane
  * beyond `maxDistance` metres is cut at that distance (a tilted view shows to the horizon, which has no bound).
- * When the view knows the ground (`groundAt`), each ray also adds the first point where it comes down to the ground plus
+ * When the view knows the ground (`groundAt`), each ray of the bottom edge also adds the first point where it comes down to the ground plus
  * `CANOPY_M` (E039): over high ground the bottom of the screen shows land much nearer the camera than the plane at the
  * centre's height says, and the tiles there were left out (the near hills vanished from some frames of the shipyards video).
  */
@@ -125,8 +125,9 @@ export function visibleBounds(view: View, maxDistance = 20000): [number, number,
     const horizontal = Math.hypot(dir[0], dir[1]);
     if (!(t * horizontal <= maxDistance)) t = maxDistance / Math.max(horizontal, 1e-9);
     push(c.position[0] + t * dir[0], c.position[1] + t * dir[1]);
-    if (view.groundAt && dir[2] < 0) {
-      // March along the ray (GROUND_STEP_M of horizontal distance a step) up to the plane's point.
+    if (view.groundAt && dir[2] < 0 && sy === H) {
+      // March along the ray (GROUND_STEP_M of horizontal distance a step) up to the plane's point. Only the bottom edge's rays: the
+      // near ground is there, and the top's rays reach kilometres (thousands of terrain queries a view; the renderer crawled).
       const step = GROUND_STEP_M / Math.max(horizontal, 1e-9);
       for (let s = step; s < t; s += step) {
         const e = c.position[0] + s * dir[0], n = c.position[1] + s * dir[1], z = c.position[2] + s * dir[2];
