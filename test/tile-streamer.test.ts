@@ -220,3 +220,20 @@ test("cache: a tile that left the set is found again without loading it; prefetc
   assert.equal(L.calls.filter((c) => c === key(B)).length, 1);
   assert.equal(s.prefetch([A, B]), 0, "nothing new to load");
 });
+
+test("onInflight counts the loads on their way, and the oldest wait is reported (hfu, 2026-11-29)", async () => {
+  const L = manualLoader();
+  const counts: number[] = [];
+  const s = new TileStreamer<string>({ candidates: [A, B], load: L.load, onReady: () => {}, onInflight: (n) => counts.push(n) });
+  assert.equal(s.oldestInflightMs(), 0);
+  s.update(17.2, bothOf(A, B));
+  assert.deepEqual(counts, [1, 2]);
+  assert.ok(s.oldestInflightMs(performance.now() + 5000) >= 5000);
+  L.finish(A);
+  await tick();
+  L.finish(B, null);
+  await tick();
+  assert.deepEqual(counts, [1, 2, 1, 0]);
+  assert.equal(s.inflightCount, 0);
+  assert.equal(s.oldestInflightMs(), 0);
+});
