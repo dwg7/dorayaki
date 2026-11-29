@@ -1,0 +1,88 @@
+/**
+ * E044: compile a director plan (demo/src/director-plan.ts) into a shot script, over the demo's ground (D32) on MapLibre's terrain as E042
+ * found it (scripts/dem-terrain.ts). With `--lint <tileset dir>`, the compiled script goes through the tour linter (scripts/measure-tour-
+ * demand.ts) and is written only when the linter passes: a plan that fails the linter is not shipped (D33, proposed).
+ *
+ *   npm run plan:compile -- <plan.json> <out shots.json> [--size 1280x800] [--dem-cache data/dem] [--lint <tileset dir>] [--json report.json]
+ */
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { compilePlan, shotScriptOf, zoomOfRange, type DirectorPlan } from "../demo/src/director-plan.js";
+import { groundOf } from "../demo/src/ground.js";
+import { DemTerrain } from "./dem-terrain.js";
+
+const args = process.argv.slice(2);
+const opt = (name: string, fallback: string): string => {
+  const i = args.indexOf(name);
+  if (i < 0) return fallback;
+  const [, v] = args.splice(i, 2);
+  return v!;
+};
+const [W, H] = opt("--size", "1280x800").split("x").map(Number) as [number, number];
+const demCache = opt("--dem-cache", "data/dem");
+const lintDir = opt("--lint", "");
+const jsonOut = opt("--json", "");
+const [planPath, outPath] = args;
+if (!planPath || !outPath) {
+  console.error("usage: compile-plan <plan.json> <out shots.json> [--size WxH] [--dem-cache dir] [--lint <tileset dir>] [--json report.json]");
+  process.exit(1);
+}
+
+const plan = JSON.parse(readFileSync(planPath, "utf8")) as DirectorPlan;
+// The finest terrain (map zoom 17, DEM zoom 16): the plan is solved once, not per frame; the linter then reads each frame at its zoom.
+const dem = new DemTerrain(demCache);
+dem.zoom = 17;
+const ground = groundOf(dem);
+const isSea = (lng: number, lat: number): boolean => { const g = ground(lng, lat); return g !== null && g + dem.shiftM <= 0.5; };
+const result = compilePlan(plan, { width: W, height: H, ground, isSea });
+
+console.log(`${planPath}: "${plan.title}", ${plan.beats.length} beats -> ${result.shots.length} shots, ${result.shots.reduce((n, s) => n + s.duration_s, 0).toFixed(1)} s`);
+for (const r of result.reports) {
+  console.log(`  beat ${r.beat + 1} ${r.motion.padEnd(5)} fill ${r.fill}: bearing ${r.bearing}, pitch ${r.pitch}, range ${r.range_m} m, height ${r.height_m} m, camera at ${r.camera_at.join(", ")} (${r.camera_over_sea ? "sea" : "land"}; line of sight ${(r.sea_share * 100).toFixed(0)} % sea), ${r.duration_s} s`);
+}
+for (const d of result.diagnostics) console.log(`  ${d.severity.padEnd(7)} ${d.layer}${d.beat === null ? "" : `, beat ${d.beat + 1}`}: ${d.message}`);
+const errors = result.diagnostics.filter((d) => d.severity === "error").length;
+
+const first = result.reports[0];
+const start = first ? [first.look_at[0], first.look_at[1], +zoomOfRange(first.range_m, H, first.look_at[1]).toFixed(3), first.bearing, first.pitch].join(",") : "";
+if (jsonOut) writeFileSync(jsonOut, JSON.stringify({ reports: result.reports, diagnostics: result.diagnostics, start }, null, 1) + "\n");
+if (errors) {
+  console.log(`not written: ${errors} compile error(s)`);
+  process.exit(1);
+}
+
+const script = JSON.stringify(shotScriptOf(plan, result, planPath)).replace('"shots":[{', '"shots":[\n{').replaceAll('},{"type"', '},\n{"type"') + "\n";
+if (!lintDir) {
+  writeFileSync(outPath, script);
+  console.log(`written ${outPath} (not linted); lint with: npm run lint:tour -- <tileset dir> ${outPath} --start ${start}`);
+  process.exit(0);
+}
+// Lint a candidate beside the output; keep it only if the linter passes.
+const candidate = `${outPath}.candidate.json`;
+writeFileSync(candidate, script);
+const here = dirname(fileURLToPath(import.meta.url));
+const linter = [join(here, "measure-tour-demand.mjs"), join(process.cwd(), "demo", "build", "measure-tour-demand.mjs")].find(existsSync);
+if (!linter) {
+  console.error("the linter bundle demo/build/measure-tour-demand.mjs is missing (npm run plan:compile builds it)");
+  process.exit(1);
+}
+let passed = true;
+try {
+  const out = execFileSync("node", [linter, lintDir, candidate, "--start", start, "--size", `${W}x${H}`, "--dem-cache", demCache, "--mbps", "2.4"], { encoding: "utf8", maxBuffer: 1 << 26 });
+  process.stdout.write(out);
+} catch (e) {
+  const err = e as { stdout?: string; status?: number };
+  process.stdout.write(err.stdout ?? "");
+  passed = false;
+}
+if (passed) {
+  renameSync(candidate, outPath);
+  console.log(`linted and written: ${outPath}`);
+} else {
+  unlinkSync(candidate);
+  console.log(`not written: the linter failed (a plan that fails the linter is not shipped)`);
+  process.exit(1);
+}
