@@ -2302,7 +2302,7 @@ stored gzip in its PMTiles) goes out with `Content-Encoding: gzip` as stored; a 
 uncompressed even when the browser accepts gzip and brotli (the catalog lists no `content_encoding` for it).
 - Martin (main branch; the version that added MLT not confirmed): a PMTiles source whose tile type is not MVT and whose tile compression
   is not none is refused when it is loaded (`crates/martin-core/src/tiles/pmtiles/source.rs`, `from_backend`: "Format ... and compression
-  ... are not yet supported"). That is why gzip MLT tiles could not be served (NOTES, D21 era). MLT is an "internal" encoding for Martin, like
+  ... are not yet supported"). That is why gzip MLT tiles could not be served (AGENTS.md: `DORAYAKI_TILE_COMPRESSION`, "Martin 1.14 cannot read gzip MLT tiles"). MLT is an "internal" encoding for Martin, like
   PNG: never compressed on the fly, no `Content-Encoding`. On-the-fly compression (gzip, brotli, zstd by Accept-Encoding;
   `preferred_encoding` only breaks ties) is for uncompressed MVT and JSON only; stored gzip or brotli MVT goes out as stored, or decoded for a
   client that does not take it. The MLT docs advise against heavy compression on MLT.
