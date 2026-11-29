@@ -282,6 +282,7 @@ documents/datasets.md        Numazu, Kawazu, Sasebo, Open Nagasaki: recipes, hos
 documents/decisions.md       decisions with reasons, open items (2026-11-21 onward, the compaction)
 documents/director.md        from human intent to camerawork: the merged design memo (2026-11-28) and its plan
 documents/lineage.md         where surfels and splats come from (1985 to 2024) and what Dorayaki can take from it
+documents/world.md           open point clouds beyond Japan (2026-11-30): sources, what was checked, approaches and a ranked shortlist
 EXPERIMENTS.md               experiments E001, E002, ...: question, measurements, decision
 NOTES.md                     observed experimental findings (chronological)
 ```
