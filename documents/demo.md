@@ -134,7 +134,7 @@ floor(Z) - 1, so at low zoom it is a smoothed ground that lies above the splats 
 at 16.6), continuous in the zoom. E042 measured the need over Nagasaki and Kawazu: about 0.6 px of the zoom's pixels in both (the
 first rule, 9 m per zoom below 15 capped at 40 m, was tuned by eye at Kawazu: NOTES.md 2026-11-16).
 
-### The ground (D32, proposed)
+### The ground (D32)
 
 One function, `demo/src/ground.ts`: the terrain where the map has it (`queryTerrainElevation`), 0 m where it has none, unknown where
 its tile has not arrived. The tile selection, the tour's fetch plan, the shot player, the frame renderer and the camera clearance all
