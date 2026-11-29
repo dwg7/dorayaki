@@ -259,3 +259,41 @@ test("onInflight counts the loads on their way, and the oldest wait is reported 
   assert.equal(s.inflightCount, 0);
   assert.equal(s.oldestInflightMs(), 0);
 });
+
+test("2026-11-30: a failed load is tried again, and the set is handed over once it arrives", async () => {
+  let tries = 0;
+  const ready: string[][] = [];
+  const s = new TileStreamer<string>({
+    candidates: [A, B, C], retryDelaysMs: [1, 1],
+    load: async (t) => { if (key(t) === key(A) && ++tries < 3) throw new Error("connection reset"); return key(t); },
+    onReady: (set) => ready.push(set.map((x) => x.data)),
+  });
+  s.update(17, around(A));
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(tries, 3);
+  assert.deepEqual(ready, [[key(A)]]);
+  assert.equal(s.inflightCount, 0);
+});
+
+test("2026-11-30: a load that fails every try is left out of the set, not stuck in flight, and asked for again later", async () => {
+  let fail = true, calls = 0;
+  const ready: string[][] = [];
+  const warn = console.warn; console.warn = () => {};
+  try {
+    const s = new TileStreamer<string>({
+      candidates: [A, B, C], retryDelaysMs: [1],
+      load: async (t) => { if (key(t) === key(A)) { calls++; if (fail) throw new Error("connection reset"); } return key(t); },
+      onReady: (set) => ready.push(set.map((x) => x.data)),
+    });
+    s.update(17, bothOf(A, B));
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(calls, 2, "one try and one retry");
+    assert.deepEqual(ready, [[key(B)]], "the set is handed over without A");
+    assert.equal(s.inflightCount, 0);
+    fail = false;
+    s.update(17, around(A)); // a new set that wants A loads it again
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(calls, 3);
+    assert.deepEqual(ready.at(-1), [key(A)]);
+  } finally { console.warn = warn; }
+});

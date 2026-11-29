@@ -925,3 +925,12 @@ checked. The render mode (`?render=`) stalls before its first frame on this bran
 2026-11-30 (E045): adding Nagayo to a clone of the 01JE work area rebuilt only Nagayo's 346 z17 tiles; every other tile came out
 byte-identical. Nagayo's files are named `01ke5811_org.las`, and the builder looked up the color project by the file name, so such sheets
 were silently left unmatched (also 01JE's two Hirado-Matsuura sheets). Matched, Nagayo's mean color is within dE 1.3 of 01JE's (20 unmatched).
+
+## 2026-11-30: the render mode's stall was a failed tile load left in flight
+
+Reproduced with the Sasebo harbour plan (21 frames) over the local server: one tile request ended in `ERR_CONNECTION_RESET`, the
+streamer kept its rejected promise as "in flight", so every set holding that tile was never handed over, `settled` stayed false and
+the renderer waited at frame 11 with 38 of 39 tiles. The normal demo hides it (progressive delivery) but kept that tile missing. Now a
+failed load is tried again (0.5, 1, 2, 4 s), then left out of that set and asked for again by a later one. With the fix the same plan
+rendered all 21 frames, none incomplete; no load failed in that run, so the retry is checked by the tests only. Whether the stall
+before the first frame on main's site (Nagasaki over stars) had the same cause is not checked.
