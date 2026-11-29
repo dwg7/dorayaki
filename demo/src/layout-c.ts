@@ -1,7 +1,8 @@
 /**
  * Layout C (`?ui=c`, proposed 2026-11-28 with hfu, after Open MCT, built by hand first): the map fills what is left of the window;
  * the left column holds the controls, the bottom holds one display, and the item chosen on the left decides which display the
- * bottom shows. Nothing floats over the map but MapLibre's own controls. On a narrow screen the left column becomes a row of
+ * bottom shows. By default the map is the whole window's background and the two panes float over it, translucent (`?float=0`: the
+ * grid, the map only in what is left). On a narrow screen the left column becomes a row of
  * icons at the top and the chosen item's controls move into the bottom sheet, above its display.
  *
  * This module only moves the page's existing elements (they keep their ids, so main.ts is unchanged apart from where the tour
@@ -48,6 +49,16 @@ html, body { height: 100%; margin: 0; }
 .ui-num { font-variant-numeric: tabular-nums; }
 .ui-gap { margin-top: 8px; }
 #legend:empty::before { content: "Colors as stored in the tiles."; color: #8a887f; }
+/* Floating (hfu, 2026-11-29; the default with layout C, \`?float=0\` for the grid): the map is the whole window's background, the left
+   and bottom panes lie over it, translucent, and MapLibre's corner controls stay clear of them. */
+@media not ${NARROW} {
+  #ui-shell.float #ui-main { grid-row: 1 / 3; grid-column: 1 / 3; z-index: 0; }
+  #ui-shell.float #ui-left, #ui-shell.float #ui-bottom { z-index: 1; -webkit-backdrop-filter: blur(12px) saturate(1.2); backdrop-filter: blur(12px) saturate(1.2); }
+  #ui-shell.float #ui-left { background: rgba(244, 243, 239, 0.62); border-right-color: rgba(0, 0, 0, 0.12); }
+  #ui-shell.float #ui-bottom { background: rgba(255, 255, 255, 0.62); border-top-color: rgba(0, 0, 0, 0.12); }
+  #ui-shell.float .maplibregl-ctrl-top-left, #ui-shell.float .maplibregl-ctrl-bottom-left { left: var(--ui-left); }
+  #ui-shell.float .maplibregl-ctrl-bottom-left, #ui-shell.float .maplibregl-ctrl-bottom-right { bottom: var(--ui-bottom); }
+}
 @media ${NARROW} {
   #ui-shell, #ui-shell.icons { grid-template-columns: minmax(0, 1fr); grid-template-rows: 40px minmax(0, 1fr) var(--ui-bottom); --ui-left: 0px; }
   #ui-left { grid-row: 1; grid-column: 1; flex-direction: row; border-right: 0; border-bottom: 1px solid #dcdad3; align-items: center; }
@@ -134,6 +145,7 @@ export function applyLayoutC(tileset: string): LayoutC {
 
   // The shell.
   const shell = el("div", { id: "ui-shell" });
+  if (new URLSearchParams(location.search).get("float") !== "0") shell.classList.add("float");
   const nav = el("nav", { id: "ui-nav" });
   const controls = el("div", { id: "ui-controls" });
   const collapse = el("button", { className: "ui-btn", type: "button", title: "Icons only", textContent: "‹" });
