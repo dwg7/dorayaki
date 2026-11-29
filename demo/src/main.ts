@@ -1,7 +1,7 @@
 /**
  * Demo entry point: wires loading -> decoding -> custom layer.
  */
-import { Map as MapLibreMap, NavigationControl, setWorkerUrl, type ExpressionSpecification } from "maplibre-gl";
+import { Map as MapLibreMap, NavigationControl, setWorkerUrl, type ExpressionSpecification, type FilterSpecification, type SymbolLayerSpecification } from "maplibre-gl";
 
 import { packSurfelTile } from "./decode-tile.js";
 import type { PackedBlock } from "../../src/surfel-block.js";
@@ -93,7 +93,7 @@ const requested = new URLSearchParams(location.search).get("fixture") ?? fallbac
 const tileset: Tileset = isDemoTileset(requested) || isExternal(requested) ? requested : fallback;
 
 const fixtureEl = document.getElementById("fixture") as HTMLElement;
-/** Layout C (`?ui=c`, layout-c.ts): controls on the left, one display in the bottom; built after the tileset links, before the map. */
+/** Layout C (the default, layout-c.ts; `?ui=panel` for the old panel): controls on the left, one display in the bottom; built after the tileset links, before the map. */
 let layoutC: LayoutC | undefined;
 fixtureEl.replaceChildren(
   ...[...DEMO_TILESETS, ...Object.keys(EXTERNAL_TILESETS)].flatMap((name, i) => {
@@ -103,7 +103,8 @@ fixtureEl.replaceChildren(
   }),
 );
 
-if (new URLSearchParams(location.search).get("ui") === "c") layoutC = applyLayoutC(tileset);
+// Layout C, floating, is the default (hfu, 2026-11-29); `?ui=panel` keeps the old floating panel until it is removed.
+if (new URLSearchParams(location.search).get("ui") !== "panel") layoutC = applyLayoutC(tileset);
 
 // Minimize / restore the info panel (the title stays).
 const panelEl = document.getElementById("panel") as HTMLElement;
@@ -386,21 +387,29 @@ map.on("load", () => {
   const labelMode = flag("labels", tileset) ?? "auto";
   const labelPitch = Number(flag("labelpitch", tileset) ?? 60);
   let labelsFront = false;
-  // In front, the dark basemap's dim grey names are lost on the bright aerial colours: white text on a dark halo, not faded with zoom
-  // (`?labelstyle=0` keeps the basemap's own); the basemap's values come back when the names go behind again.
+  // In front (`?labelstyle=0` keeps the basemap as it is): the dark basemap's dim grey names are lost on the bright aerial colours, so
+  // white text on a dark halo, not faded with zoom; and only the names of things (stations, mountains, capes, facilities): the town
+  // and district names (vt_code 210, 220), spot heights (7201), the symbols without a name (32xx, 63xx) and the contour and depth
+  // values crowded the far town in a pitched view (hfu: the splats are the subject, not the names). The style's own values come
+  // back when the names go behind again.
   const LABEL_FRONT_PAINT = { "text-color": "#ffffff", "text-halo-color": "rgba(16, 16, 16, 0.85)", "text-halo-width": 1.6, "text-halo-blur": 0.4, "text-opacity": 1 } as const;
-  const labelOwnPaint = new Map<string, Record<string, unknown>>();
+  const code = ["get", "vt_code"];
+  const NAMES_OF_THINGS = ["!", ["any", ["in", code, ["literal", [210, 220, 7201]]], ["all", [">=", code, 3200], ["<", code, 3300]], ["all", [">=", code, 6300], ["<", code, 6400]]]];
+  // A filter that is a zoom `step` keeps `["zoom"]` at its top (the style spec requires it): the condition joins each of its outputs.
+  const withNamesOfThings = (f: unknown): FilterSpecification => (Array.isArray(f) && f[0] === "step" ? f.map((x, i) => (i >= 2 && i % 2 === 0 ? ["all", x, NAMES_OF_THINGS] : x)) : ["all", f ?? true, NAMES_OF_THINGS]) as FilterSpecification;
+  const styleLabels = map.getStyle().layers.filter((l): l is SymbolLayerSpecification => l.type === "symbol");
   const placeLabels = (force = false): void => {
     const front = labelMode === "front" || (labelMode === "auto" && map.getPitch() <= labelPitch);
     if (front === labelsFront && !force) return;
     labelsFront = front;
-    for (const l of map.getStyle().layers) {
-      if (l.type !== "symbol") continue;
+    const restyle = flag("labelstyle", tileset) !== "0";
+    for (const l of styleLabels) {
       map.moveLayer(l.id, front ? "tile-outline" : "surfels");
-      if (flag("labelstyle", tileset) === "0" || !map.getLayoutProperty(l.id, "text-field")) continue;
-      if (!labelOwnPaint.has(l.id)) labelOwnPaint.set(l.id, Object.fromEntries(Object.keys(LABEL_FRONT_PAINT).map((k) => [k, map.getPaintProperty(l.id, k as "text-color")])));
-      const paint = front ? LABEL_FRONT_PAINT : labelOwnPaint.get(l.id)!;
-      for (const [k, v] of Object.entries(paint)) map.setPaintProperty(l.id, k as "text-color", v as never);
+      if (!restyle) continue;
+      if (l["source-layer"] === "Cntr" || l["source-layer"] === "Isbt") map.setLayoutProperty(l.id, "visibility", front ? "none" : l.layout?.visibility ?? "visible");
+      if (l["source-layer"] === "Anno") map.setFilter(l.id, front ? withNamesOfThings(l.filter) : l.filter ?? null);
+      if (l.layout?.["text-field"] === undefined) continue;
+      for (const k of Object.keys(LABEL_FRONT_PAINT) as Array<keyof typeof LABEL_FRONT_PAINT>) map.setPaintProperty(l.id, k, front ? LABEL_FRONT_PAINT[k] : l.paint?.[k]);
     }
   };
   placeLabels(true);
