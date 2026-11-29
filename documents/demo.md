@@ -134,12 +134,15 @@ Frame by frame, so no tile is missing however fast the video runs: `?render=<pla
 to each frame's tour second, waits until the splat streamer has handed over the whole set the view wants and the basemap's and the
 terrain's tiles are loaded, draws twice, and POSTs the canvas (JPEG) to a local receiver. In this mode the map is alone (no panel, no
 controls), `?size=WxH` (default 1920x1080) whatever the window, one canvas pixel per CSS pixel, labels without fading, and the splat
-cache holds 256 tiles. `?post=` names the receiver (default `http://127.0.0.1:8010/frame/`).
+cache holds 256 tiles. `?post=` names the receiver (default `http://127.0.0.1:8010/frame/`). Give it a large budget
+(`?budget=400&splats=40000000`): time does not matter here, and with the live budget (40 MB) the detail of the near ground changed
+from one frame to the next.
 
 ```sh
 npm run video:plan -- demo/shots/shipyards.json demo/build/plan-ship.json --segments "$(python3 scripts/shots/shipyards-video.py --segments)"
 npm run video:frames -- /Volumes/dorayaki/video/shipyards      # the receiver; keep it running
-# open http://127.0.0.1:8000/demo/?fixture=nagasaki&shots=shipyards&render=/demo/build/plan-ship.json and wait for document.title "render: done"
+# open http://127.0.0.1:8000/demo/?fixture=nagasaki&shots=shipyards&budget=400&splats=40000000&render=/demo/build/plan-ship.json
+# and keep that page in view (a hidden page does not draw) until document.title says "render: done"
 python3 scripts/shots/shipyards-video.py demo/build/plan-ship.json /Volumes/dorayaki/video/shipyards shipyards.mp4
 ```
 

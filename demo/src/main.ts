@@ -598,7 +598,13 @@ map.on("load", () => {
   const refresh = (): void => {
     const b = map.getBounds();
     const c = map.getCenter(); // nearness is measured from where the map looks, not from the middle of the bounds (tilted views)
-    streamer.update(lod > 0 ? lod : map.getZoom(), [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], [c.lng, c.lat]);
+    let bounds: LngLatBoundsArray = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+    // E039: with the ground known, also the near ground the screen's bottom shows over high ground (visibleBounds).
+    if (groundOfView.groundAt) {
+      const v = visibleBounds(currentView());
+      bounds = [Math.min(bounds[0], v[0]), Math.min(bounds[1], v[1]), Math.max(bounds[2], v[2]), Math.max(bounds[3], v[3])];
+    }
+    streamer.update(lod > 0 ? lod : map.getZoom(), bounds, [c.lng, c.lat]);
   };
   map.on("moveend", refresh);
   if (terrain > 0) map.on("zoom", () => layer.setZOffset(dz + zoomLift()));
@@ -643,6 +649,8 @@ map.on("load", () => {
     map.once("idle", () => {
       void Promise.all([fetch(url).then((r) => r.json()), fetch(RENDER).then((r) => r.json())]).then(async ([s, plan]) => {
         const status = (text: string): void => { document.title = text; (window as { renderStatus?: string }).renderStatus = text; };
+        // For checking a frame afterwards: the tiles the layer holds and the view the selection saw.
+        Object.assign(window, { renderDebug: () => ({ held: loaded.map((t) => `${t.tile.z}/${t.tile.x}/${t.tile.y}`), view: currentView(), bounds: map.getBounds().toArray(), progress }) });
         const result = await renderFrames(map, parseShotScript(s), plan as RenderPlan, { settled: () => settled, post, onStatus: status });
         status(`render: done, ${result.frames} frames, ${result.late} incomplete`);
       }).catch((e: unknown) => { (window as { renderStatus?: string }).renderStatus = `render: failed: ${e instanceof Error ? e.message : String(e)}`; console.error(e); });

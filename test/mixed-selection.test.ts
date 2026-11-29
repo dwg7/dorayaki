@@ -82,6 +82,18 @@ test("visibleBounds: a top-down view sees about the screen's ground area; a tilt
   assert.ok(tilted[3] > top[3]);
 });
 
+test("visibleBounds (E039): over high ground near the camera, the bounds reach the nearer ground the screen's bottom shows", () => {
+  // Looking north at pitch 73 with the centre's ground at 0 m, over a hill 80 m high south of the centre (under the near part).
+  const v = view({ zoom: 17.4, pitch: 73, bearing: 0, centreZ: 0 });
+  const plain = visibleBounds(v);
+  const hill = visibleBounds({ ...v, groundAt: (_lng, la) => (la < lat ? 80 : 0) });
+  assert.ok(hill[1] < plain[1], `the south (near) edge moves toward the camera: ${hill[1]} < ${plain[1]}`);
+  assert.equal(hill[3], plain[3], "the far edge stays");
+  // Flat ground at the centre's height adds nothing beyond the canopy margin's nearer point.
+  const flat = visibleBounds({ ...v, groundAt: () => 0 });
+  assert.ok(flat[1] <= plain[1] && flat[3] === plain[3]);
+});
+
 // ---- selectBudgetedTiles (E024)
 const MB = 1e6;
 const prior = (z: number): number => (z >= 17 ? 1.5 * MB : 0.7 * MB);

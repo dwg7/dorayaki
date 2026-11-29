@@ -4,7 +4,7 @@
 The recipe (documents/demo.md, "A video of a tour"):
   npm run video:plan -- demo/shots/shipyards.json demo/build/plan-ship.json --segments "$(python3 scripts/shots/shipyards-video.py --segments)"
   npm run video:frames -- <frames dir>            # the receiver, in another terminal
-  open http://127.0.0.1:8000/demo/?fixture=nagasaki&shots=shipyards&render=/demo/build/plan-ship.json
+  open http://127.0.0.1:8000/demo/?fixture=nagasaki&shots=shipyards&budget=400&splats=40000000&render=/demo/build/plan-ship.json
   python3 scripts/shots/shipyards-video.py demo/build/plan-ship.json <frames dir> <out.mp4>
 
 Each clip of the plan becomes a part; the parts are joined by short cross-fades; a title over the first part, a place name over each,
@@ -47,6 +47,10 @@ def card(name, lines, anchor):
     gap = 14
     total = sum(heights) + gap * (len(lines) - 1)
     y = {"title": H - 150 - total, "place": 70, "credit": H - 22 - total}[anchor]
+    if anchor == "credit":
+        # A dark band under the credit, so it reads over bright ground too.
+        wmax = max(f.getbbox(t)[2] for (t, *_), f in zip(lines, fonts))
+        ImageDraw.Draw(img).rounded_rectangle((W - 30 - wmax - 14, y - 9, W - 16, y + total + 9), radius=6, fill=(0, 0, 0, 120))
     for (text, _, _, colour), f, h in zip(lines, fonts, heights):
         wdt = f.getbbox(text)[2]
         x = {"title": 90, "place": 90, "credit": W - 30 - wdt}[anchor]
@@ -100,7 +104,7 @@ f.append(f"[{idx[end]}:v]format=rgba,trim=duration=3.5,fade=in:st=0:d=0.6:alpha=
 f.append(f"[{idx[credit]}:v]format=rgba,trim=duration={total:.3f}[cr]")
 f.append(f"[{prev}][ti]overlay=0:0:eof_action=pass[v1];[v1][en]overlay=0:0:eof_action=pass[v2];[v2][cr]overlay=0:0:shortest=1,"
          f"fade=in:st=0:d=0.5,fade=out:st={total - 0.8:.3f}:d=0.8,format=yuv420p[v]")
-args += ["-filter_complex", ";".join(f), "-map", "[v]", "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p",
+args += ["-filter_complex", ";".join(f), "-map", "[v]", "-c:v", "libx264", "-preset", "slow", "-crf", "22", "-pix_fmt", "yuv420p",
          "-movflags", "+faststart", "-r", str(fps), out]
 subprocess.run(args, check=True)
 print(f"{out}: {total:.1f} s, {n} parts")
