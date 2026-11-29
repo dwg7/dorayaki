@@ -334,6 +334,17 @@ map.on("load", () => {
     const v = map.getPaintProperty(l.id, p) ?? 1;
     if (typeof v === "number") map.setPaintProperty(l.id, p, fade(v));
   }
+  // hfu (2026-11-29): water that reads as water. The basemap's water areas (source layer WA: sea, lakes, rivers) are filled #14304a on
+  // the dark basemap (chosen from four compared over the shipyards tour); `?water=<hex>` sets another, `?water=0` keeps the style's own.
+  // The style's water layer ends at maxzoom 17; with terrain the near ground is drawn from z18 tiles even when the map's zoom is 16, so
+  // the near sea fell back to the land background (a dark slab with a straight tile edge). The water is kept at every zoom.
+  const water = flag("water", tileset) ?? (DARK_BASEMAP ? "14304a" : null);
+  const waterHex = water && /^[0-9a-f]{6}$/i.test(water) ? `#${water}` : null;
+  for (const l of map.getStyle().layers) {
+    if (l.type !== "fill" || (l as { "source-layer"?: string })["source-layer"] !== "WA") continue;
+    map.setLayerZoomRange(l.id, l.minzoom ?? 0, 24);
+    if (waterHex) map.setPaintProperty(l.id, "fill-color", waterHex);
+  }
   // Debug (`?terrain=1`): MapLibre terrain from stars' Terrarium DEM, to see how the custom layer behaves with it.
   const terrain = Number(flag("terrain", tileset));
   if (terrain > 0) {
