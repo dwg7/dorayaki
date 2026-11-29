@@ -2604,3 +2604,80 @@ the land's centroid of a harbour, whose quays surround the water, lies on the wa
 
 ### Decision (proposed: D33)
 The plan's shape above, and: a plan that fails the linter is not shipped (`plan:compile --lint` writes nothing then).
+## E045: adding a stage, tried on Nagayo alone (2026-11-30)
+
+### Question
+D26 grows the prefecture tileset `dorayaki-nagasaki` stage by stage in one work area; D28 brings every survey project to the
+Sasebo-Saza colors. Before the large Nagasaki-city stage (695 sheets), does the whole procedure of adding a stage work end to end on
+the small Nagayo stage (29 sheets, the project `nagayo-chou`): the color statistics of a new project, a build with the production
+recipe and color matching, and the addition to the 01JE work area? What does it cost at Nagasaki city's size?
+
+### Color statistics of a new project
+- `npm run color:stats` over the whole index would sample every project whose zips are on disk (Nagasaki city, Isahaya-Omura,
+  Togitsu and Tsushima by now) and could resample the 01JE projects. New `--extend <table.json>`: the projects of that table are kept
+  as they are (byte for byte; checked: all four 01JE projects and all 994 sheet entries equal) and only the missing ones are sampled;
+  `--projects nagayo-chou` limits it to the new project.
+- The sampler takes sheets of 20 to 300 MB of LAS. Nagayo (2022 survey, about 20 points/m2, twice 01JE's density) has 6 of its 29
+  sheets in that range, all on the project's edge: ground L 77.3, raised 49.2. With `--max-mb 500` (27 sheets eligible, 12 sampled
+  across the project): ground L a b 66.1 -5.1 -1.6, raised 50.3 -6.3 -5.7, all 51.5 -6.2 -5.3; 74 s. The edge sample would have
+  darkened the ground 11 L too much; the run with 500 MB is the table used (`color-match-01je-nagayo.json`). Nagasaki city has the
+  same density (165 of 695 sheets under 300 MB, 582 under 500 MB): use `--max-mb 500` there too.
+- **Bug found**: the builder looked up a sheet's project by the LAS file name without `.las`. Nagayo, Nagasaki city and Togitsu name
+  their files `01ke5811_org.las`, Hirado-Matsuura `01JE0011_org.las`, so those sheets were never matched; nothing warned. This is why
+  the two Hirado-Matsuura sheets of 01JE were "left as they are" (their scatter records `colorProject: null`), not missing statistics.
+  `sheetCode` now takes the leading map sheet code in capitals (test added). The two 01JE sheets stay unmatched in the work area until
+  rebuilt; a rescatter writes the same shard names, so their tiles must be marked stale by hand (remove their `done` markers).
+
+### Builds (aalto, Apple M1, 8 GB; 3 workers; work area and output on the external SSD)
+Production recipe of `produce:opennagasaki` (D21, D24, D29, D30, D31). Nagayo: 29 sheets, 464 M points, LAS 11 GB unzipped.
+
+| build | scatter | tile jobs | gather (with z12 to z6) | total | archive |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Nagayo alone, matched | 219 s | 427 s | 22 s | 675 s | 446,911,432 B |
+| Nagayo alone, not matched | 72 s | 417 s | 21 s | 517 s | 446,685,706 B |
+| 01JE work area + Nagayo (INCREMENTAL=1, matched) | 266 s (unzip from the HDD included) | 361 s | 624 s | 1,490 s | 18,601,670,254 B |
+
+- Nagayo tiles: z17 346 (368 MB, mean 1.06, max 2.00 MB), z16 102 (49 MB), z15 31 (22 MB), z14 12, z13 5, z12 to z6 11 tiles.
+  Scatter records: all 29 sheets `colorProject: nagayo-chou, colorMatched: true`.
+- The addition: a copy-on-write clone of the 01JE work area (`cp -cR`, 22 s, no space; the production area `nagasaki` and
+  `out/nagasaki` were only read) and of its z17 tiles, the codes file appended with Nagayo's 29 codes. No 01JE tile was found stale
+  (no D26 line); only Nagayo's 346 tile jobs ran. Every Nagayo tile z13 to z17 is byte-identical to the alone build, every 01JE tile z13
+  to z16 to the hosted build: 14,145 tiles (z6 to z17), z17 10,245 tiles 16.30 GB.
+- The gather is not incremental: it re-encodes every lower-zoom tile from all pieces and builds the pyramid on every run (624 s here),
+  and the archive is written whole (about 4 min for 18.6 GB).
+
+### Colors
+Mean Lab of splat colors (area weighted) over z16 tiles:
+
+| | L | a | b | dE to 01JE |
+| --- | ---: | ---: | ---: | ---: |
+| 01JE, all 232 z14 tiles | 30.0 | -5.3 | 2.0 | |
+| 01JE, central Sasebo (58 z16 tiles) | 30.1 | -5.0 | 2.4 | 0.5 |
+| Nagayo, matched (102 z16 tiles) | 30.8 | -5.7 | 2.9 | 1.3 |
+| Nagayo, not matched | 48.6 | -6.7 | -5.7 | 20.2 |
+
+In the demo (same camera, zoom 15.6, pitch 55) unmatched Nagayo is white and blue, like an overexposed, hazy photograph. Matched, it
+has the dark greens and grey roofs of Sasebo; from afar (zoom 9.4, z9 tiles) it sits beside Saikai and Sasebo in the same tone.
+Screenshots: `/Volumes/dorayaki/data/e045/view-*.jpg` (not in Git). Nagayo does not touch 01JE, so **no seam between stages could be
+checked**; the next stage (Nagasaki city) borders Nagayo and is from the same 2022 survey (`data/20220330/`).
+
+### What adding a stage needs, and costs at Nagasaki city's size
+Works as designed: append the stage's codes to the codes file, `color:stats --extend` for the new project, run
+`produce:opennagasaki` with `INCREMENTAL=1` in the same work area. Missing or open:
+1. **Recipe drift**: the ledger records each tile's shard files, not the recipe. The 01JE z17 tiles in the work area predate D31 (no
+   2.0 MB cap: max 5.95 MB), Nagayo's have it; after a recipe change the old tiles stay as they were unless their `done` markers are
+   removed (01JE's tile phase: about 5.5 h).
+2. The lower zooms and the pyramid are rebuilt whole on every run (624 s at 01JE plus Nagayo, growing with the area); the archive is
+   rewritten and uploaded whole.
+3. In `INCREMENTAL=1` the inputs listed in the manifest are `<code>.las`, not the real `_org` names (cosmetic; the scatter records hold
+   the real path).
+
+Arithmetic for Nagasaki city (220 GB of LAS, 01JE 215 GB; at Nagayo's points per GB about 11.9 G points, 01JE 12.0 G): scatter about
+1.5 to 2 h (01JE matched 5,233 s), tile jobs about 4.5 to 5.5 h (01JE 15,814 to 20,231 s), gather and archive about 30 to 40 min,
+work area +190 GB of shards (01JE 192 GB), archive about 35 GB. Uploading the whole archive is then 1.7 to 4 h at the rates seen
+(9.1 GB in 26 min, 9.3 GB in 73 min): the largest cost of each addition after the tile jobs.
+
+### Decision
+None by this experiment; the procedure is proven up to the archive (nothing uploaded). Kept in the code: `color:stats --extend
+--projects --min-mb --max-mb`, the `sheetCode` fix, and the report of `produce:opennagasaki` now lists z6 to z12. Open for hfu: rebuild
+01JE's z17 under D31 (and the two Hirado-Matsuura sheets) before or with the Nagasaki-city stage.

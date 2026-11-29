@@ -211,7 +211,7 @@ npm run demo        # demo:tile + bundle + serve http://127.0.0.1:8000/demo/
 npm run site        # rebuild the GitHub Pages site in docs/ (commit the output)
 npm run measure:codec     # encode/decode timing in Node (bridge, Numazu tiles)
 npm run measure:quality -- <tileset dir> <ref zoom> <cand zoom|mixed> [<cand dir>] [--views lng,lat,zoom,bearing,pitch;...] [--out dir]  # E012: software-render both from fixed cameras, print holes/color/depth differences, optional PNGs
-npm run color:stats -- <index.json> <zips dir> <out.json> [--reference sasebo-si_saza-chou] [--per-project 12]   # E033: per-project Lab statistics by height class from sampled sheets, and the sheet-to-project map: the table DORAYAKI_COLOR_MATCH takes
+npm run color:stats -- <index.json> <zips dir> <out.json> [--reference sasebo-si_saza-chou] [--per-project 12] [--extend <table.json>] [--projects a,b] [--min-mb 20] [--max-mb 300]   # E033: per-project Lab statistics by height class from sampled sheets, and the sheet-to-project map: the table DORAYAKI_COLOR_MATCH takes; E045: --extend keeps a table's projects as they are and adds the missing ones (a new stage), --max-mb 500 for the dense 2022 projects (Nagayo, Nagasaki city)
 npm run measure:flight -- <shots.json> [--height px] [--dt s]   # E031: the tour's flight log before it plays: speed, acceleration, jerk, bearing and pitch rates, lowest height, cuts
 npm run measure:entropy -- <tiles dir of one zoom> [sample]   # E041: bits a splat if entropy coded (deflate, brotli, columns), lossless against version 6
 npm run video:plan -- <shots.json> <out plan.json> [--seconds 60] [--fps 30] [--segments from-to:seconds,...]   # E039: the tour second of each video frame (faster where little happens, slower in turns), whole or in clips

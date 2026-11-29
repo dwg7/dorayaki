@@ -922,3 +922,6 @@ Five z17 tiles over land have no splats in the 01JE tileset: three on the Hario 
 hills to 48 m) and two on the Saikai side east of the Saikai bridges (112780/52773 and 52774, to 39 m). The shipyards tour looked at
 the Saikai one for about 8 s; nobody had noticed it in the video. Whether these sheets are missing from Open Nagasaki itself is not
 checked. The render mode (`?render=`) stalls before its first frame on this branch and on main's site; the normal demo works.
+2026-11-30 (E045): adding Nagayo to a clone of the 01JE work area rebuilt only Nagayo's 346 z17 tiles; every other tile came out
+byte-identical. Nagayo's files are named `01ke5811_org.las`, and the builder looked up the color project by the file name, so such sheets
+were silently left unmatched (also 01JE's two Hirado-Matsuura sheets). Matched, Nagayo's mean color is within dE 1.3 of 01JE's (20 unmatched).

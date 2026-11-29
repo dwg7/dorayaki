@@ -43,3 +43,12 @@ test("E033 GroundGrid: the lowest point within the window is the ground; a roof 
   assert.equal(g.above(45, 45, 16), 6);
   assert.equal(heightClass(g.above(45, 45, 16)), "raised");
 });
+
+test("E045 sheetCode: the map sheet code whatever the project's file naming", () => {
+  assert.equal(sheetCode("/x/01JE7723.las"), "01JE7723");
+  assert.equal(sheetCode("/x/01ke5811_org.las"), "01KE5811");
+  assert.equal(sheetCode("01JE5014_org.LAS"), "01JE5014");
+  assert.equal(sheetCode("/x/01JE7723_nocolor.las"), "01JE7723");
+  assert.equal(sheetCode("/x/sample.las"), "sample");
+  assert.equal(sheetCode("/x/01JE77231.las"), "01JE77231");
+});

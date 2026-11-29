@@ -103,7 +103,7 @@ low=$(cat "$ON_DIR/runs/$name.lowfree" 2>/dev/null || echo "$free0")
 say "build: $((t1 - t0)) s; max RSS of the orchestrator $(awk '/maximum resident set size/ {printf "%.2f GB", $1/1e9}' "$ON_DIR/runs/$name.build.log"); work directory peak about $(( (free0 - low) / 1048576 )) GB on the external disk"
 
 # 4. What came out.
-for z in 13 14 15 16 17; do
+for z in $(seq 6 17); do   # the pyramid zooms (D30) too
   d="demo/tiles/$name/$z"; [ -d "$d" ] || continue
   find "$d" -name '*.mlt' -exec stat -f %z {} + | awk -v z="$z" '{n++; s+=$1; if ($1>m) m=$1} END {printf "z%s: %d tiles, mean %.2f MB, max %.2f MB, total %.1f MB\n", z, n, s/n/1e6, m/1e6, s/1e6}' | tee -a "$report"
 done

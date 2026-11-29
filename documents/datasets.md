@@ -839,3 +839,19 @@ stars at 16:4x by the same procedure (temporary name, SHA-256 compared on both s
 tile of each zoom checked. Local copies: this archive `/Volumes/dorayaki/archive/pmtiles/dorayaki-nagasaki-01je-172.pmtiles`, the one before
 `/Volumes/dorayaki/archive/pmtiles/dorayaki-nagasaki-01je-color.pmtiles`.
 
+
+### Adding a stage, tried on Nagayo (E045, 2026-11-30; nothing uploaded)
+
+Nagayo (29 sheets, project `nagayo-chou`, 2022 survey, about 20 points/m2) as a rehearsal of adding a stage, on the external SSD:
+
+- Color table: `npm run color:stats -- index.json zips color-match-01je-nagayo.json --extend color-match-01je.json --projects nagayo-chou --max-mb 500`
+  (74 s; the 01JE projects kept byte for byte). Kept at `/Volumes/dorayaki/data/e045/color-match-01je-nagayo.json`.
+- Alone, matched (`produce:opennagasaki`, 3 workers): 675 s; z17 346 tiles 368 MB, z16 to z13 150 tiles 78 MB, z12 to z6 11 tiles;
+  archive 446,911,432 B. Not matched: 517 s (the matching triples the scatter, 219 s against 72 s).
+- Added to a copy-on-write clone of the 01JE work area with `INCREMENTAL=1`: 1,490 s (scatter 266, tile jobs 361, gather with the pyramid
+  624, archive about 240); 14,145 tiles, archive 18,601,670,254 B (SHA-256 `0e71aee4...`); Nagayo and 01JE tiles byte-identical to their
+  own builds. Disk: the clone costs nothing; the run added about 29 GB with the three archives (`/Volumes/dorayaki/data/e045/`).
+- The LAS names of Nagayo, Nagasaki city and Togitsu are `01ke5811_org.las`: the builder now reads the sheet code from them (before,
+  such sheets were silently not matched, which is what happened to 01JE's two Hirado-Matsuura sheets).
+- For Nagasaki city (220 GB of LAS, about 01JE's size): about 6 to 8 h of building, +190 GB of shards, an archive of about 35 GB uploaded whole.
+  Its seam with Nagayo is the first seam between stages (Nagayo does not touch 01JE). Details: E045.

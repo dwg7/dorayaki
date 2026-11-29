@@ -97,8 +97,16 @@ export function colorMatcher(table: ColorMatchTable, project: string | undefined
   };
 }
 
-/** The sheet code of a LAS path (`.../01JE7723.las` -> `01JE7723`). */
-export const sheetCode = (path: string): string => path.replace(/^.*\//, "").replace(/\.las$/i, "");
+/**
+ * The sheet code of a LAS path (`.../01JE7723.las` -> `01JE7723`). Open Nagasaki names some projects' files differently
+ * (`01ke5811_org.las` in Nagayo, Nagasaki city and Togitsu; `01JE5014_org.las` in Hirado-Matsuura; E045): a name that begins with a
+ * map sheet code (two digits, two letters, four digits) gives that code in capitals; any other name, the name without `.las`.
+ */
+export const sheetCode = (path: string): string => {
+  const name = path.replace(/^.*\//, "").replace(/\.las$/i, "");
+  const m = /^(\d{2}[a-z]{2}\d{4})(?![0-9a-z])/i.exec(name);
+  return m ? m[1]!.toUpperCase() : name;
+};
 
 /**
  * The local ground of one sheet: the lowest point per 1 m cell, then the lowest within `window` cells (a square, by two passes of a
