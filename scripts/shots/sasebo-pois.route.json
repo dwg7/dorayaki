@@ -1,0 +1,16 @@
+{
+ "_note": "E037: the route of the points-of-interest tour (npm run shots:poi-tour -- scripts/shots/sasebo-pois.route.json demo/shots/sasebo-pois.json). Names and points from GSI's optimized vector tiles (layer Anno, z16) by scripts/shots/pois.mjs 129.69 33.14 129.76 33.19; the order chosen by hand: the station, up the town to the city hall, Yumihari-dake, the shipyard, round the harbour, Tenjin-yama, Eboshi-dake.",
+ "tilejson": "https://stars.optgeo.org/dorayaki-nagasaki?v=20261129b",
+ "pois": [
+  { "name": "佐世保駅", "lng": 129.725932, "lat": 33.163812 },
+  { "name": "佐世保中央駅", "lng": 129.720764, "lat": 33.171103 },
+  { "name": "中央公園", "lng": 129.720837, "lat": 33.177039 },
+  { "name": "佐世保市役所", "lng": 129.715088, "lat": 33.179921 },
+  { "name": "弓張岳", "lng": 129.701606, "lat": 33.180731 },
+  { "name": "佐世保重工", "lng": 129.698772, "lat": 33.163923 },
+  { "name": "米軍施設", "lng": 129.704409, "lat": 33.145051 },
+  { "name": "海上自衛隊訓練指導隊", "lng": 129.725212, "lat": 33.158149 },
+  { "name": "天神山", "lng": 129.740914, "lat": 33.152071 },
+  { "name": "烏帽子岳", "lng": 129.751927, "lat": 33.180372 }
+ ]
+}

@@ -47,13 +47,19 @@ SK1, SK2 = between(TP, B1, 0.35), between(TP, B1, 0.75)
 Q0 = [129.6360, 33.0449]
 Q1 = [129.6352, 33.0480]
 TT = add(O, 90, 800)
-wB = [("W", W), ("S", S), ("S2", add(S, toward, 300)), ("mid_bay", mid_bay), ("approach", approach), ("M23", M23), ("M12", M12), ("W1", W1), ("N1", N1), ("E1", E1),
+# Huis Ten Bosch (hfu, 2026-11-29): a turn round its tower (the Domtoren: a splat column at T_HTB, top about 110 m above sea level) on
+# the way down the bay, clockwise at 250 m from the north-west to the south, the gaze on the tower's middle (the track's `pois`).
+T_HTB = [129.786030, 33.084524]
+HTB = [("htb_hill", [129.7775, 33.0896])] + [(f"htb{b}", add(T_HTB, b, 250)) for b in (305, 340, 15, 50, 85, 120, 155, 190)]  # over the 158 m hill of east Hario first
+wB = [("W", W), ("S", S), ("S2", add(S, toward, 300)), ("mid_bay", mid_bay)] + HTB + [("approach", approach), ("M23", M23), ("M12", M12), ("W1", W1), ("N1", N1), ("E1", E1),
       ("TP", TP), ("SK1", SK1), ("SK2", SK2), ("B1", B1), ("Q0", Q0), ("Q1", Q1), ("TT", TT), ("O", O)]
 # Camera heights above sea level at each waypoint (path height = camera - ALT), and speed limits (m/s).
 cam = {"W": GS + ALT, "S": GS + ALT, "S2": GS + ALT, "mid_bay": 420, "approach": 160, "M23": 125, "M12": 125, "W1": 100, "N1": 100, "E1": 105,
        "TP": 220, "SK1": 400, "SK2": 380, "B1": 140, "Q0": 125, "Q1": 125, "TT": GO + ALT, "O": GO + ALT}
+for n, _ in HTB: cam[n] = 210 if n == "htb_hill" else 120
 speed = {"W": 40, "S": 60, "S2": 70, "mid_bay": 150, "approach": 60, "M23": 45, "M12": 45, "W1": 45, "N1": 40, "E1": 45, "TP": 80,
          "SK1": 150, "SK2": 150, "B1": 60, "Q0": 30, "Q1": 28, "TT": 28, "O": 28}
+for n, _ in HTB: speed[n] = 60 if n == "htb_hill" else 22
 names = [n for n, _ in wB]
 Bpath = [[p[0], p[1], round(cam[n] - ALT, 1)] for n, p in wB]
 Bspeed = [speed[n] for n in names]
@@ -74,7 +80,7 @@ note = ("Hand-written tour of two shipyards on dorayaki-nagasaki (hfu, 2026-11-2
   "waypoints designed and joined; through the Hario radio towers; the Hario Strait as a waypoint). Three planned tracks (E031) joined "
   "without cuts: at each joint the camera's place and the point it looks at are the same on both sides (a planned track starts and "
   "ends at rest). A circles the Sasebo yard at Tategami (look-at 129.7215, 33.1505) at 600 m; B is the transit, looking 600 m ahead "
-  "along its path: from the yard down Sasebo Bay, between the three Hario towers (splat columns at 129.751283 33.065287, 129.753119 "
+  "along its path: from the yard down Sasebo Bay, round the Huis Ten Bosch tower (the Domtoren, the gaze on its middle: the track's pois, E037), between the three Hario towers (splat columns at 129.751283 33.065287, 129.753119 "
   "33.067551, 129.749867 33.067737, tops about 194 m above sea level; the line passes about 130 m from each), south to the wide Hario "
   "Strait, east through the narrows over the two Saikai bridges, a right turn over Saikai, west to the bay east of Oshima and along the "
   "quay; C circles the Oshima yard (look-at 129.6285, 33.0511) from 600 m widening to 750 m. Path heights of B are camera heights "
@@ -86,7 +92,7 @@ shots = [
    "path": r["A"], "offset_m": 0, "alt_m": ALT, "lead_m": 0, "look_at": S, "max_pitch_deg": 80,
    "motion": {"cruise_mps": 30, "lateral_accel_mps2": 2, "accel_mps2": 1, "heading_dps": 10, "round_m": 150, "time_scale": 1}},
   {"type": "track", "subject": "sasebo-to-oshima", "intent": "Leave over the yard, down Sasebo Bay, between the Hario towers, through the Hario Strait over the Saikai bridges, over Saikai to Oshima.",
-   "path": r["B"], "speeds_mps": r["Bspeed"], "offset_m": 0, "alt_m": ALT, "lead_m": L,
+   "path": r["B"], "speeds_mps": r["Bspeed"], "offset_m": 0, "alt_m": ALT, "lead_m": L, "pois": [T_HTB + [55]], "pois_near_m": 300, "pois_far_m": 600,
    "motion": {"cruise_mps": 150, "lateral_accel_mps2": 3, "accel_mps2": 2.5, "heading_dps": 10, "round_m": 150, "time_scale": 1}},
   {"type": "track", "subject": "oshima-shipyard", "intent": "Circle the Oshima yard from the sea to the island's hills, the sheds and the ships at the quay.",
    "path": r["C"], "offset_m": 0, "alt_m": ALT, "lead_m": 0, "look_at": O, "max_pitch_deg": 80,
