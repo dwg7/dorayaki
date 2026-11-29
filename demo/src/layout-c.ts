@@ -21,47 +21,65 @@ const NARROW = "(max-width: 700px)";
 
 const CSS = `
 html, body { height: 100%; margin: 0; }
+/* Colours as tokens: light by default, dark (\`.dark\`) with the dark basemap (hfu, 2026-11-29: bvmap-nightsky wants white on black). */
+#ui-shell { --ui-fg: #2a2a28; --ui-strong: #1f1f1d; --ui-soft: #5d5c56; --ui-muted: #8a887f; --ui-pane: #f4f3ef; --ui-sheet: #fff;
+  --ui-pane-float: rgba(244, 243, 239, 0.62); --ui-sheet-float: rgba(255, 255, 255, 0.62); --ui-border: #dcdad3; --ui-rule: #e4e2db;
+  --ui-border-float: rgba(0, 0, 0, 0.12); --ui-hover: rgba(0, 0, 0, 0.05); --ui-current: rgba(0, 0, 0, 0.09); --ui-btn: #fff;
+  --ui-btn-border: #c9c7bf; --ui-track: rgba(0, 0, 0, 0.08); --ui-link: #1a5fb4; color-scheme: light; }
+#ui-shell.dark { --ui-fg: #dfe3dc; --ui-strong: #fff; --ui-soft: #c2c8c0; --ui-muted: #8e978f; --ui-pane: #1c211e; --ui-sheet: #181c1a;
+  --ui-pane-float: rgba(20, 24, 22, 0.66); --ui-sheet-float: rgba(16, 19, 17, 0.66); --ui-border: #2f3632; --ui-rule: #2a302c;
+  --ui-border-float: rgba(255, 255, 255, 0.10); --ui-hover: rgba(255, 255, 255, 0.07); --ui-current: rgba(255, 255, 255, 0.14);
+  --ui-btn: rgba(255, 255, 255, 0.08); --ui-btn-border: rgba(255, 255, 255, 0.22); --ui-track: rgba(255, 255, 255, 0.14); --ui-link: #9cc4ff; color-scheme: dark; }
 #ui-shell { position: fixed; inset: 0; display: grid; grid-template-columns: var(--ui-left) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) var(--ui-bottom);
-  font: 13px/1.45 system-ui, sans-serif; color: #2a2a28; background: #f4f3ef; --ui-left: 196px; --ui-bottom: ${HEIGHTS.standard}px; }
+  font: 13px/1.45 system-ui, sans-serif; color: var(--ui-fg); background: var(--ui-pane); --ui-left: 196px; --ui-bottom: ${HEIGHTS.standard}px; }
+#ui-shell a { color: var(--ui-link); }
+#ui-shell #status-bar { background: var(--ui-track); }
+/* MapLibre's own controls in the same colours. */
+#ui-shell.dark .maplibregl-ctrl-group { background: var(--ui-pane-float); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+#ui-shell.dark .maplibregl-ctrl-group button + button { border-top-color: var(--ui-border-float); }
+#ui-shell.dark .maplibregl-ctrl-icon { filter: invert(1); }
+#ui-shell.dark .maplibregl-ctrl-attrib { background: var(--ui-sheet-float); color: var(--ui-soft); }
+#ui-shell.dark .maplibregl-ctrl-attrib a { color: var(--ui-soft); }
+#ui-shell.dark .maplibregl-ctrl-attrib-button { filter: invert(1); }
 #ui-shell.icons { --ui-left: 44px; }
-#ui-left { grid-row: 1 / 3; grid-column: 1; display: flex; flex-direction: column; border-right: 1px solid #dcdad3; background: #f4f3ef; min-height: 0; }
+#ui-left { grid-row: 1 / 3; grid-column: 1; display: flex; flex-direction: column; border-right: 1px solid var(--ui-border); background: var(--ui-pane); min-height: 0; }
 #ui-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 6px 12px; }
 #ui-head b { font-weight: 600; }
 #ui-shell.icons #ui-head b, #ui-shell.icons .ui-label, #ui-shell.icons .ui-group, #ui-shell.icons #ui-controls { display: none; }
 #ui-shell.icons #ui-head { justify-content: center; padding: 8px 0 6px; }
-.ui-btn { font: inherit; border: 1px solid #c9c7bf; background: #fff; border-radius: 5px; padding: 1px 7px; cursor: pointer; color: inherit; }
+.ui-btn { font: inherit; border: 1px solid var(--ui-btn-border); background: var(--ui-btn); border-radius: 5px; padding: 1px 7px; cursor: pointer; color: inherit; }
 #ui-nav { display: flex; flex-direction: column; gap: 1px; padding: 0 6px; }
-.ui-group { font-size: 11px; color: #8a887f; margin: 8px 8px 2px; }
-.ui-item { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; cursor: pointer; border: 0; background: none; font: inherit; color: #5d5c56; text-align: left; }
-.ui-item:hover { background: rgba(0,0,0,0.05); }
-.ui-item[aria-current="true"] { background: rgba(0,0,0,0.09); color: #1f1f1d; }
+.ui-group { font-size: 11px; color: var(--ui-muted); margin: 8px 8px 2px; }
+.ui-item { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; cursor: pointer; border: 0; background: none; font: inherit; color: var(--ui-soft); text-align: left; }
+.ui-item:hover { background: var(--ui-hover); }
+.ui-item[aria-current="true"] { background: var(--ui-current); color: var(--ui-strong); }
 .ui-icon { width: 18px; text-align: center; font-size: 14px; }
-#ui-controls { flex: 1; overflow: auto; padding: 8px 12px 12px; border-top: 1px solid #e4e2db; margin-top: 8px; }
+#ui-controls { flex: 1; overflow: auto; padding: 8px 12px 12px; border-top: 1px solid var(--ui-rule); margin-top: 8px; }
 #ui-controls label { display: block; margin: 3px 0; }
 #ui-controls select { font: inherit; }
 #ui-main { grid-row: 1; grid-column: 2; position: relative; min-width: 0; min-height: 0; }
 #ui-main #map { position: absolute; inset: 0; height: auto; }
-#ui-bottom { grid-row: 2; grid-column: 2; position: relative; background: #fff; border-top: 1px solid #dcdad3; overflow: hidden; display: flex; flex-direction: column; }
-#ui-handle { position: absolute; right: 8px; top: 2px; z-index: 1; border: 0; background: none; cursor: pointer; color: #8a887f; font: 12px/1 system-ui, sans-serif; padding: 2px 4px; }
+#ui-bottom { grid-row: 2; grid-column: 2; position: relative; background: var(--ui-sheet); border-top: 1px solid var(--ui-border); overflow: hidden; display: flex; flex-direction: column; }
+#ui-handle { position: absolute; right: 8px; top: 2px; z-index: 1; border: 0; background: none; cursor: pointer; color: var(--ui-muted); font: 12px/1 system-ui, sans-serif; padding: 2px 4px; }
 #ui-display { flex: 1; overflow: auto; padding: 6px 36px 8px 12px; min-height: 0; }
 .ui-title { font-weight: 600; margin-bottom: 3px; }
-.ui-hint { color: #8a887f; font-size: 12px; }
+.ui-hint { color: var(--ui-muted); font-size: 12px; }
 .ui-num { font-variant-numeric: tabular-nums; }
 .ui-gap { margin-top: 8px; }
-#legend:empty::before { content: "Colors as stored in the tiles."; color: #8a887f; }
+#legend:empty::before { content: "Colors as stored in the tiles."; color: var(--ui-muted); }
 /* Floating (hfu, 2026-11-29; the default with layout C, \`?float=0\` for the grid): the map is the whole window's background, the left
    and bottom panes lie over it, translucent, and MapLibre's corner controls stay clear of them. */
 @media not ${NARROW} {
   #ui-shell.float #ui-main { grid-row: 1 / 3; grid-column: 1 / 3; z-index: 0; }
   #ui-shell.float #ui-left, #ui-shell.float #ui-bottom { z-index: 1; -webkit-backdrop-filter: blur(12px) saturate(1.2); backdrop-filter: blur(12px) saturate(1.2); }
-  #ui-shell.float #ui-left { background: rgba(244, 243, 239, 0.62); border-right-color: rgba(0, 0, 0, 0.12); }
-  #ui-shell.float #ui-bottom { background: rgba(255, 255, 255, 0.62); border-top-color: rgba(0, 0, 0, 0.12); }
+  #ui-shell.float #ui-left { background: var(--ui-pane-float); border-right-color: var(--ui-border-float); }
+  #ui-shell.float #ui-bottom { background: var(--ui-sheet-float); border-top-color: var(--ui-border-float); }
   #ui-shell.float .maplibregl-ctrl-top-left, #ui-shell.float .maplibregl-ctrl-bottom-left { left: var(--ui-left); }
   #ui-shell.float .maplibregl-ctrl-bottom-left, #ui-shell.float .maplibregl-ctrl-bottom-right { bottom: var(--ui-bottom); }
 }
 @media ${NARROW} {
   #ui-shell, #ui-shell.icons { grid-template-columns: minmax(0, 1fr); grid-template-rows: 40px minmax(0, 1fr) var(--ui-bottom); --ui-left: 0px; }
-  #ui-left { grid-row: 1; grid-column: 1; flex-direction: row; border-right: 0; border-bottom: 1px solid #dcdad3; align-items: center; }
+  #ui-left { grid-row: 1; grid-column: 1; flex-direction: row; border-right: 0; border-bottom: 1px solid var(--ui-border); align-items: center; }
   #ui-head { display: none; }
   #ui-nav { flex-direction: row; flex: 1; justify-content: space-around; padding: 0 4px; }
   .ui-group, .ui-label { display: none; }
@@ -145,7 +163,11 @@ export function applyLayoutC(tileset: string): LayoutC {
 
   // The shell.
   const shell = el("div", { id: "ui-shell" });
-  if (new URLSearchParams(location.search).get("float") !== "0") shell.classList.add("float");
+  const params = new URLSearchParams(location.search);
+  if (params.get("float") !== "0") shell.classList.add("float");
+  // Dark with the dark basemap (the default, bvmap-nightsky), light with bvmap-starlight; `?theme=light|dark` overrides.
+  const theme = params.get("theme") ?? (params.get("basemap") === "starlight" ? "light" : "dark");
+  if (theme === "dark") shell.classList.add("dark");
   const nav = el("nav", { id: "ui-nav" });
   const controls = el("div", { id: "ui-controls" });
   const collapse = el("button", { className: "ui-btn", type: "button", title: "Icons only", textContent: "‹" });

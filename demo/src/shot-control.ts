@@ -40,7 +40,7 @@ export class ShotControl implements IControl {
     this.root.dataset.shotControl = "1";
     Object.assign(this.root.style, { padding: "6px 8px", font: "12px/1.4 system-ui, sans-serif", width: "230px", background: "rgba(255,255,255,0.92)" });
     const track = this.track;
-    Object.assign(track.style, { height: "10px", background: "#ddd", margin: "4px 0", borderRadius: "3px", overflow: "hidden", touchAction: "none" });
+    Object.assign(track.style, { height: "10px", background: "var(--ui-track, #ddd)", margin: "4px 0", borderRadius: "3px", overflow: "hidden", touchAction: "none" });
     Object.assign(this.bar.style, { height: "100%", width: "0%", background: "#2a6fdb", pointerEvents: "none" });
     track.append(this.bar);
     // Seeking: a click or a drag on the bar while playing.
