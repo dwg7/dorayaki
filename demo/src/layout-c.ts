@@ -61,7 +61,10 @@ html, body { height: 100%; margin: 0; }
 #ui-main { grid-row: 1; grid-column: 2; position: relative; min-width: 0; min-height: 0; }
 #ui-main #map { position: absolute; inset: 0; height: auto; }
 #ui-bottom { grid-row: 2; grid-column: 2; position: relative; background: var(--ui-sheet); border-top: 1px solid var(--ui-border); overflow: hidden; display: flex; flex-direction: column; }
-#ui-handle { position: absolute; right: 8px; top: 2px; z-index: 1; border: 0; background: none; cursor: pointer; color: var(--ui-muted); font: 12px/1 system-ui, sans-serif; padding: 2px 4px; }
+/* hfu (2026-11-29): the bottom pane's button as large as the left pane's (the same .ui-btn, the same chevron turned down or up). */
+#ui-handle { position: absolute; right: 8px; top: 6px; z-index: 1; }
+#ui-handle span { display: inline-block; transform: rotate(90deg); }
+#ui-handle.up span { transform: rotate(-90deg); }
 #ui-display { flex: 1; overflow: auto; padding: 6px 36px 8px 12px; min-height: 0; }
 .ui-title { font-weight: 600; margin-bottom: 3px; }
 .ui-hint { color: var(--ui-muted); font-size: 12px; }
@@ -177,7 +180,7 @@ export function applyLayoutC(tileset: string): LayoutC {
   const left = el("div", { id: "ui-left" }, el("div", { id: "ui-head" }, el("b", { textContent: "Dorayaki" }), collapse), about, nav, controls);
   const main = el("div", { id: "ui-main" }, mapEl);
   const display = el("div", { id: "ui-display" });
-  const handle = el("button", { id: "ui-handle", type: "button" });
+  const handle = el("button", { id: "ui-handle", className: "ui-btn", type: "button" }, el("span", { textContent: "›" }));
   const bottom = el("div", { id: "ui-bottom" }, handle, display);
   shell.append(left, main, bottom);
   panel.remove();
@@ -217,8 +220,10 @@ export function applyLayoutC(tileset: string): LayoutC {
   const setHeight = (h: Height): void => {
     height = h;
     shell.style.setProperty("--ui-bottom", `${HEIGHTS[h]}px`);
-    handle.textContent = h === "closed" ? "▴" : "▾";
+    // The same chevron as the left pane's button, turned to point the way the pane will go.
+    handle.classList.toggle("up", h === "closed");
     handle.title = h === "standard" ? "Thinner" : h === "thin" ? "Close" : "Open";
+    handle.setAttribute("aria-label", handle.title);
     resize();
   };
   handle.addEventListener("click", () => setHeight(height === "standard" ? "thin" : height === "thin" ? "closed" : "standard"));
