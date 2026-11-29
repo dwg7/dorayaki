@@ -379,6 +379,32 @@ map.on("load", () => {
     return l;
   };
   let layer = makeLayer();
+  // Labels (hfu, 2026-11-29): the basemap's place names in front of the splats when the view looks down steeply enough (`?labels=auto`,
+  // the default: pitch at most `?labelpitch=` degrees, default 60; in Sasebo the names still sat over their places at 68), where a name placed at its ground point still sits over its place;
+  // behind them when the view is flatter (a name at the ground would float in front of what stands before it). `?labels=front` and
+  // `?labels=back` fix it either way.
+  const labelMode = flag("labels", tileset) ?? "auto";
+  const labelPitch = Number(flag("labelpitch", tileset) ?? 60);
+  let labelsFront = false;
+  // In front, the dark basemap's dim grey names are lost on the bright aerial colours: white text on a dark halo, not faded with zoom
+  // (`?labelstyle=0` keeps the basemap's own); the basemap's values come back when the names go behind again.
+  const LABEL_FRONT_PAINT = { "text-color": "#ffffff", "text-halo-color": "rgba(16, 16, 16, 0.85)", "text-halo-width": 1.6, "text-halo-blur": 0.4, "text-opacity": 1 } as const;
+  const labelOwnPaint = new Map<string, Record<string, unknown>>();
+  const placeLabels = (force = false): void => {
+    const front = labelMode === "front" || (labelMode === "auto" && map.getPitch() <= labelPitch);
+    if (front === labelsFront && !force) return;
+    labelsFront = front;
+    for (const l of map.getStyle().layers) {
+      if (l.type !== "symbol") continue;
+      map.moveLayer(l.id, front ? "tile-outline" : "surfels");
+      if (flag("labelstyle", tileset) === "0" || !map.getLayoutProperty(l.id, "text-field")) continue;
+      if (!labelOwnPaint.has(l.id)) labelOwnPaint.set(l.id, Object.fromEntries(Object.keys(LABEL_FRONT_PAINT).map((k) => [k, map.getPaintProperty(l.id, k as "text-color")])));
+      const paint = front ? LABEL_FRONT_PAINT : labelOwnPaint.get(l.id)!;
+      for (const [k, v] of Object.entries(paint)) map.setPaintProperty(l.id, k as "text-color", v as never);
+    }
+  };
+  placeLabels(true);
+  map.on("pitch", () => placeLabels());
   depthEl.addEventListener("change", () => layer.setDepthTest(depthEl.checked));
   // The look panel: sliders edit `tune`, the layer follows, and the address bar carries the changed values (`link`).
   type TuneKey = keyof typeof tuneDefaults;
@@ -676,6 +702,7 @@ map.on("load", () => {
       if (!map.isStyleLoaded() && tries > 0) { setTimeout(() => rebuild(tries - 1), 250); return; }
       if (map.getLayer("surfels")) map.removeLayer("surfels");
       layer = makeLayer();
+      placeLabels(true); // the new layer went on top of the labels
       streamer.reset();
       refresh();
     };
