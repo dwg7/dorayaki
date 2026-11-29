@@ -94,6 +94,15 @@ test("visibleBounds (E039): over high ground near the camera, the bounds reach t
   assert.ok(flat[1] <= plain[1] && flat[3] === plain[3]);
 });
 
+test("visibleBounds (E042): a higher canopy margin reaches nearer ground, a lower one less near", () => {
+  const v = view({ zoom: 17.4, pitch: 73, bearing: 0, centreZ: 0 });
+  const groundAt = (_lng: number, la: number): number => (la < lat ? 80 : 0);
+  const low = visibleBounds({ ...v, groundAt, canopy: 20 });
+  const def = visibleBounds({ ...v, groundAt });
+  const high = visibleBounds({ ...v, groundAt, canopy: 200 });
+  assert.ok(high[1] <= def[1] && def[1] <= low[1], `${high[1]} <= ${def[1]} <= ${low[1]}`);
+});
+
 // ---- selectBudgetedTiles (E024)
 const MB = 1e6;
 const prior = (z: number): number => (z >= 17 ? 1.5 * MB : 0.7 * MB);

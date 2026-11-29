@@ -4,7 +4,7 @@
  * tiles loaded), lets two frames draw, and sends the canvas as a JPEG to a local receiver (`scripts/video-frames.ts`). The plan comes
  * from `npm run video:plan`. The demo opens it with `?render=<plan.json>&shots=<script>`; documents/demo.md has the recipe.
  */
-import { mapViewOf, sampleTimeline, timelineOnMap, type MapView, type PlayerMap, type ShotScript } from "./shot-player.js";
+import { mapViewOf, sampleTimeline, timelineOnMap, type GroundAt, type MapView, type PlayerMap, type ShotScript } from "./shot-player.js";
 
 export interface RenderPlan { fps: number; clips: Array<{ from: number; to: number; times: number[] }> }
 
@@ -26,6 +26,8 @@ export interface RenderOptions {
   ahead?: (views: readonly MapView[]) => void;
   /** Hide (true) or show the splat layer: hidden while a frame waits, so the map does not draw millions of splats on every tile's arrival. */
   hide?: (hidden: boolean) => void;
+  /** D32: the ground the player sets look-at heights from (the demo's one ground); without it, the map's terrain. */
+  groundAt?: GroundAt;
 }
 
 /** Which frames on are fetched ahead while a frame waits. */
@@ -34,7 +36,7 @@ const AHEAD_FRAMES = [10];
 const nextFrame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => r()));
 
 export async function renderFrames(map: RenderMap, script: ShotScript, plan: RenderPlan, options: RenderOptions): Promise<{ frames: number; late: number }> {
-  const { timeline, restore } = timelineOnMap(map, script);
+  const { timeline, restore } = timelineOnMap(map, script, options.groundAt);
   const canvas = map.getCanvas() as HTMLCanvasElement;
   const timeout = options.timeoutMs ?? 60_000;
   let frames = 0, late = 0;
