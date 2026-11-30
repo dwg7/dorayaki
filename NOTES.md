@@ -938,3 +938,10 @@ Checked later the same day with main's site build from before the fix (`docs/`, 
 of the shipyards tour (nagasaki) and the harbour plan (sasebo), 21 frames each, both rendered to the end, none incomplete, no failed
 load seen. The stall before the first frame did not come back, so its cause stays open: a failed load (fixed above) or a hidden pane
 (the renderer waits for frames a hidden page does not draw). The site was rebuilt with the fix.
+
+## 2026-11-30: a Dutch city through the builder (E047)
+
+One AHN5 sub-tile of Rotterdam (GeoTiles 37HN1_09, 22.2 M points, 1.34 km²) went through PDAL (RD New to UTM 31N) and `build:tiled ... utm31n`
+in 33 s and 27 s, into 32.6 MB of tiles. The Erasmus Bridge (deck, pylon, cables) and the Kop van Zuid towers stand in place. GeoTiles stores
+RGB as 0 to 255 in 16-bit fields, which the builder would have turned black; scaled by 256 in PDAL. The colors look pale and cyan, and facades
+are rows of discs with gaps between scan lines. z17 averaged 0.57 MB a tile where the tile is fully covered, under a third of the D31 cap.
