@@ -3,6 +3,8 @@
  *
  *   npm run build:tiled -- <name> <zone> <file.las[@filters][,file2.las...]> [--workers N] [--centre lng,lat] [--keep]
  *
+ * <zone> is a Japan plane rectangular zone (1 to 19) or a UTM zone (`utm31n`, `utm32s`; E047).
+ *
  * Stages (every stage that is a set of jobs runs N child processes of this same script):
  *   plan     read the LAS headers;
  *   scatter  one job per input file: each point goes through TileFramer into the frame of its z17 tile and is appended to that tile's shard file
@@ -24,7 +26,7 @@ import { gunzipSync, gzipSync } from "node:zlib";
 
 import { encodeDemoTile } from "../demo/src/demo-tile.js";
 import { encodeClassPlane } from "../src/class-plane.js";
-import { jprcsToLatLng } from "../src/geodesy/jprcs.js";
+import { parseZone, zoneToLatLng } from "../src/geodesy/transverse-mercator.js";
 import { TileFramer } from "../src/geodesy/tile-frame.js";
 import { PmtilesCompression, PmtilesTileType } from "../src/pmtiles.js";
 import { writePmtilesFile } from "../src/pmtiles-file.js";
@@ -139,7 +141,7 @@ else await orchestrate([mode ?? "", ...rest]);
 
 function scatterJob([work, fiArg, zoneArg, specArg]: string[]): void {
   const fi = Number(fiArg), spec = parseLasSpec(specArg!);
-  const framer = new TileFramer(Number(zoneArg), ZOOM);
+  const framer = new TileFramer(parseZone(zoneArg!), ZOOM);
   const shards = `${work}/shards`;
   mkdirSync(shards, { recursive: true });
   // A crashed earlier run of this file leaves partial shards: start from none.
@@ -307,7 +309,7 @@ async function orchestrate(argv: string[]): Promise<void> {
   const firstHead = (): ReturnType<typeof parseLasHeader> => { const fd = openSync(parseLasSpec(specs[0]!).path, "r"); const h = new Uint8Array(375); readSync(fd, h, 0, 375, 0); closeSync(fd); return parseLasHeader(h); };
   const centreArg = flags.get("centre");
   const origin = centreArg ? { lng: Number(centreArg.split(",")[0]), lat: Number(centreArg.split(",")[1]) }
-    : ((h) => jprcsToLatLng(Number(zoneArg), (h.min[1] + h.max[1]) / 2, (h.min[0] + h.max[0]) / 2))(firstHead());
+    : ((h) => zoneToLatLng(parseZone(zoneArg), (h.min[1] + h.max[1]) / 2, (h.min[0] + h.max[0]) / 2))(firstHead());
 
   // scatter
   await clock("scatter", () => runJobs(

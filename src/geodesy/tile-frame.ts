@@ -1,9 +1,10 @@
 /**
- * The frame of a map tile for points given in a Japan plane rectangular zone (E022, documents/build.md).
+ * The frame of a map tile for points given in a Transverse Mercator zone: a Japan plane rectangular zone or a UTM zone (E022, E047,
+ * documents/build.md).
  *
- * A point of a survey is (easting, northing) in a plane rectangular zone. To build the splats of one tile on a voxel grid that lines up
+ * A point of a survey is (easting, northing) in a zone. To build the splats of one tile on a voxel grid that lines up
  * with the tile's edges, the point is expressed in the frame of the tile it falls in: metres east and south of the tile's north-west
- * corner. The conversion from plane coordinates to Web Mercator tile units is exact in `src/geodesy/jprcs.ts` (the inverse Gauss-Kruger
+ * corner. The conversion from plane coordinates to Web Mercator tile units is exact in `src/geodesy/transverse-mercator.ts` (the inverse Gauss-Kruger
  * series) and in `src/tile-geometry.ts`, but too slow for every point of hundreds of millions, so each tile gets an affine map fitted to
  * the exact conversion near its centre (central differences 50 m apart): over a tile of a few hundred metres its error is millimetres, and
  * the frame follows the grid convergence, which a flat east/north frame around a mesh centre does not (that frame put neighbouring meshes
@@ -13,7 +14,7 @@
  * conversion maps to the tile's centre, found by a fixed number of Newton steps from a fixed start), so independent processes agree on the
  * frame of every tile whatever points they saw first. No DOM, Node or MapLibre dependency.
  */
-import { jprcsToLatLng, JPRCS_ORIGINS } from "./jprcs.js";
+import { zoneProjection, zoneToLatLng, type Zone } from "./transverse-mercator.js";
 import { tileWidthMetres } from "../tile-geometry.js";
 
 const DEG = Math.PI / 180;
@@ -27,8 +28,8 @@ export function tileUnits(lat: number, lng: number, zoom: number): [number, numb
 }
 
 /** Tile units of a plane rectangular point (easting e, northing n, metres), by the exact conversion. */
-export function exactTileUnits(zone: number, zoom: number, e: number, n: number): [number, number] {
-  const g = jprcsToLatLng(zone, n, e); // the conversion takes the survey convention: x northing, y easting
+export function exactTileUnits(zone: Zone, zoom: number, e: number, n: number): [number, number] {
+  const g = zoneToLatLng(zone, n, e); // the conversion takes the survey convention: x northing, y easting
   return tileUnits(g.lat, g.lng, zoom);
 }
 
@@ -45,7 +46,7 @@ export interface AffineFrame {
 }
 
 /** Fit the affine map at a plane point: the exact conversion at the point and central differences `h` metres either side. */
-export function fitAffine(zone: number, zoom: number, e0: number, n0: number, h = 50): AffineFrame {
+export function fitAffine(zone: Zone, zoom: number, e0: number, n0: number, h = 50): AffineFrame {
   const [u0, v0] = exactTileUnits(zone, zoom, e0, n0);
   const [ua, va] = exactTileUnits(zone, zoom, e0 + h, n0), [ub, vb] = exactTileUnits(zone, zoom, e0 - h, n0);
   const [uc, vc] = exactTileUnits(zone, zoom, e0, n0 + h), [ud, vd] = exactTileUnits(zone, zoom, e0, n0 - h);
@@ -59,16 +60,15 @@ export function applyAffine(f: AffineFrame, e: number, n: number): [number, numb
 
 /**
  * The plane point whose exact conversion is the tile unit position (u, v): six Newton steps (the Jacobian is the fitted affine map) from
- * a start taken on a sphere around the zone's origin. Deterministic, and converged to far better than a millimetre.
+ * a start taken on a sphere around the zone's origin (plus its false origin). Deterministic, and converged to far better than a millimetre.
  */
-export function planePointOfTileUnits(zone: number, zoom: number, u: number, v: number): [number, number] {
-  const origin = JPRCS_ORIGINS[zone];
-  if (!origin) throw new RangeError(`unknown plane rectangular zone ${zone}`);
+export function planePointOfTileUnits(zone: Zone, zoom: number, u: number, v: number): [number, number] {
+  const p = zoneProjection(zone);
   const n = 2 ** zoom;
   const lng = (u / n) * 360 - 180;
   const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * v) / n))) * 180) / Math.PI;
-  let e = (lng - origin[1]) * DEG * R_MEAN * Math.cos(lat * DEG);
-  let nn = (lat - origin[0]) * DEG * R_MEAN;
+  let e = p.falseEasting + (lng - p.lng0) * DEG * R_MEAN * Math.cos(lat * DEG);
+  let nn = p.falseNorthing + (lat - p.lat0) * DEG * R_MEAN;
   for (let i = 0; i < 6; i++) {
     const f = fitAffine(zone, zoom, e, nn);
     const du = u - f.u0, dv = v - f.v0;
@@ -110,12 +110,12 @@ export class TileFramer {
   private readonly tiles = new Map<string, TileFrame>();
 
   /**
-   * @param zone plane rectangular zone (1 to 19)
+   * @param zone plane rectangular zone (1 to 19) or UTM zone (`utm31n`)
    * @param zoom the zoom of the tiles
    * @param coarseMetres side of the plane-coordinate cells that carry the coarse frames used to choose a tile (default 1000)
    */
-  constructor(readonly zone: number, readonly zoom: number, private readonly coarseMetres = 1000) {
-    if (!JPRCS_ORIGINS[zone]) throw new RangeError(`unknown plane rectangular zone ${zone}`);
+  constructor(readonly zone: Zone, readonly zoom: number, private readonly coarseMetres = 1000) {
+    zoneProjection(zone); // a RangeError for an unknown zone
     if (!Number.isInteger(zoom) || zoom < 0 || zoom > 24) throw new RangeError(`zoom ${zoom} outside 0..24`);
   }
 
