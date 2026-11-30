@@ -2925,3 +2925,94 @@ step. Class colors are a stopgap that shows geometry; real color needs an orthop
 checked). Open: the demo's terrain outside Japan (D32's ground) hides data in Central; the tilesets outside Japan were viewed with
 `?terrain=0`. Nothing is hosted; the portal's terms (attribution to the Government, its intellectual property, an indemnity) are recorded in
 world.md for when ghk decides on hosting.
+
+## E050: tile loads that pile up: a cap, a queue by need, and cancelling loads nobody wants (2026-12-01)
+
+### Question
+hfu saw the demo with several hundred tile loads on their way that had not arrived; then the page is slow and the origin (Martin behind
+a Cloudflare Tunnel on stars) is crowded. The stars agent's report of the same day: slow responses cluster in the minutes when about 200
+connections open at once (403 at the morning peak, mean response 2.58 s), from queueing, not from the line's limit. hfu's idea: when
+loads pile up, cancel them oldest first, wait a random time, then ask again only for what the present view needs. Does it hold, and what
+is the smallest version?
+
+### Where the loads come from
+- `TileStreamer.update` (every `moveend`, and on the DEM's `sourcedata` with terrain) started every tile of the new set at once and never
+  stopped the loads of the sets before it. A camera moving for ten seconds left every set it passed loading to the end: the pile-up.
+- A tour's route scheduler (E029) starts at most `6 - inflightCount` loads a tick, and its look-ahead (`prefetchViews`, every 0.5 s) at most
+  6 a view: a tour keeps itself to a few dozen (27 at most below).
+- The frame renderer's look-ahead (`ahead`, 12 a frame) and the retry of 2026-11-30 (a failed load again after 0.5, 1, 2, 4 s) add a few.
+
+### Change
+In `demo/src/tile-streamer.ts`, two options, on by default with `?mixed=1` (`?inflight=<n>`, `?cancel=0`), off for `?render=`:
+- `maxInflight` (6): at most 6 loads started at once. The others wait in a queue: the view's own set first, then a tour's route, then the
+  look-ahead, each in the order asked (the selection's order, nearest first). A queued tile nobody wants any more (not in the present set,
+  not protected by a tour, not named by a look-ahead in the last second) leaves the queue unfetched; that is the "ask again only for what
+  the present view needs": the queue is the present view's, by construction.
+- `cancelStale`: while the view's tiles wait for a slot, started loads nobody wants are aborted (`AbortController` through `loadTile` to
+  `fetch`), the oldest first, as many as slots are short. A cancelled load is not tried again and not remembered (a later set asks anew).
+- The retry waits are drawn between half and one and a half times their value, so clients that lost their loads at the same moment do not
+  all ask again together. Not measured (no load failed in these runs); kept because it costs nothing.
+- Not done: cancelling a load the present view still wants. hfu's idea cancels the oldest loads whatever they are for and asks again; a
+  wanted tile cancelled and asked again starts from its first byte, so it only adds bytes and time. With the queue, the oldest wait of a
+  load the view wants stayed under 6.1 s in every run, so no threshold on the wait was needed. The random wait before asking again is
+  likewise not needed for one client: nothing piles up to be released at once.
+
+### Setup
+`npm run serve:throttled -- data/d27/tiles/dorayaki-nagasaki-d27.pmtiles --mbps 4 --latency 0.1`: the prefecture archive (`nagasaki-d27`,
+the tileset stars serves as `dorayaki-nagasaki?v=20261130a`) served locally over one 4 MB/s link shared evenly by the responses being sent,
+0.1 s before each, `cache-control: no-store`. The demo as `?fixture=nagasaki-local&measure=1` with `demo/tiles/nagasaki-local/tilejson.json`
+pointing at it, in the app's browser pane, 800 x 600 px; the basemap and the DEM from stars as usual. Nothing was asked of stars beyond
+ordinary viewing.
+
+The moves (`scripts/e050-pan.js`): settle on Sasebo harbour at z15, pitch 60; reset the server's counts; jump 12 times 1 s apart north-east
+over the town at z15.5 (about 700 m a step); then wait until the last view's set is complete and nothing is on its way. "Never shown":
+bytes of tiles fetched after the reset that were never in a set handed to the layer (progressive parts count as shown). "Complete": from
+the last move until the last view's set has every tile.
+
+The server speaks HTTP/1.1, so the browser opens at most 6 connections to it and queues the rest itself: the server never had more than 6
+open in any run. Through Cloudflare the page reaches stars over HTTP/2, where every started load is a request at the origin at once. The
+app's browser pane refuses a self-signed certificate, so HTTP/2 was not measured; "most started" below is the count the origin would see.
+
+### Measurement: the moves
+
+| | runs | fetched (tiles, MB) | never shown (tiles, MB) | most on their way | most started | oldest wait | complete after the moves | queued, dropped unfetched | started, aborted (MB the server sent for them) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| no limit (main, `?inflight=0`) | 2 | 178, 159.2 | 156, 139.8 | 132, 129 | 132, 129 | 35.2 s, 32.0 s | **34.3 s, 31.1 s** | 0 | 0 |
+| 6 at once, `?cancel=0` | 2 | 70, 61.8; 65, 57.9 | 47, 41.8; 42, 37.8 | 36, 36 | 6 | 5.6 s, 6.1 s | 4.8 s, 5.2 s | 108, 113 | 0 |
+| 6 at once, cancel (the default) | 2 | 45, 35.4; 45, 36.2 | 15, 9.3; 10, 5.3 | 30, 30 | 6 | 4.8 s, 4.7 s | **4.0 s, 3.8 s** | 92, 90 | 41 (21.0), 43 (19.8) |
+
+The server sent 159.2 MB in both runs without a limit, 61.8 and 57.9 MB with 6 at once, 57.0 and 56.7 MB with cancelling (of which 21.0
+and 19.8 MB went to loads aborted halfway). The cap does most: the queue drops about 110 tiles of passed views unfetched, the view is complete
+in 4 to 5 s instead of 31 to 34. Cancelling saves little on the link (each aborted load was about half sent) but frees the slot for the view
+sooner: complete about 1 s earlier, and a third as many bytes arrive that are never shown.
+
+### Measurement: a tour, and the frame renderer
+The Sasebo tour (`?shots=sasebo`, 146 s, E029 route on) over the same link, one run each:
+
+| | fetches | tiles | MB | wait before playing | most on their way, started | `C_target` mean while playing | seconds under 0.95 | aborted |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| no limit | 274 | 270 | 239.9 | 21.0 s | 27, 27 | 0.955 | 9.25 | 0 |
+| default | 256 | 256 | 216.7 | 21.3 s | 22, 6 | 0.978 | 5.0 | 9 (12 dropped from the queue) |
+
+`C_target` fell to 0 for a moment in both (a cut to another place). A tour was not where the pile-up came from (27 on their way at most), and
+the cap did not starve it. The frame renderer (`?render=`, a 7-frame plan of the same tour, its own receiver) keeps no limit and rendered
+7 frames, none incomplete; it had 49 loads started at once.
+
+### Not measured
+- HTTP/2 (above), and so the origin's side: how many requests stars sees at once from one page. From the counts: 129 to 132 started without a
+  limit, 6 with it.
+- The basemap and the DEM: they come from stars, another host than the local server here, so they did not compete with the splat tiles in
+  these runs. On stars they share the host (and over HTTP/2 the connection) with the splat tiles; with 6 splat loads at most they cannot be
+  crowded out by a pile-up of splat loads.
+- A camera coming back to tiles whose loads were aborted (they are fetched again). These moves went one way only.
+
+### Decision
+Keep both, on by default with `?mixed=1`: 6 loads at once, the view's set first, loads nobody wants dropped from the queue or aborted. hfu's
+idea holds in its first and last parts (cancel what piled up, oldest first; ask only for what the present view needs); the cancelling of
+loads still wanted and the random wait before asking again are not taken, as above. The renderer stays without a limit: it waits for every
+tile anyway, and the camera-trajectory session renders videos with it. Whether 6 is right over HTTP/2 to stars (more may finish a set
+sooner when the link is not the limit) is open: one ordinary viewing session there, with `?inflight=6` and `?inflight=12`, would tell.
+
+Added after the measurement (2026-12-01, the stars agent's proposal 1): with `?measure=1`, `dorayaki.e050.timing` holds each splat
+tile's Resource Timing (start, end, time to first byte, bytes on the wire) and the splat loads started when it was asked for, beside the
+cancel counts, so a before/after over stars can be stated as simultaneous requests per client against response time. Not yet run.

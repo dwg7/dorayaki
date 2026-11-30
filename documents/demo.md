@@ -58,6 +58,7 @@ All optional; the camera is in the fragment, the rest in the query.
 | `?color=class`, the "color" select | draw by class in a vivid palette, with a legend (E021); needs a class plane to be meaningful |
 | `?measure=1` (with `?mixed=1`) | E028: every 250 ms, the share of the wanted tiles' ground the layer holds (`cTarget`) or covers with an ancestor or descendants (`cAny`), and every fetch's start, end and bytes, in `dorayaki.e028` |
 | `?route=0` | E029 off: a tour only prefetches the tiles 1.5 and 3 s ahead. By default (with `?mixed=1`) a tour plans its tiles before playing (`demo/src/tour-plan.ts`), fetches them in deadline order, waits until the measured rate can deliver them in time (at most 30 s; the control shows an amber lamp and amber moving stripes in its bar, "Loading tiles before the tour", the seconds waited and an estimate of the rest, and Stop; a green lamp while the tour plays), and keeps the ones around the camera from being evicted while it plays (those still wanted, up to 120 MB ahead; E036: keeping a long tour's whole plan, 3 GB for the shipyards tour, filled the streamer and left the view on an earlier place's tiles) |
+| `?inflight=<n>`, `?cancel=0` | E050: with `?mixed=1`, at most 6 tile loads at once (`?inflight=0`: no limit, as before), the rest queued with the view's own set first, then a tour's route, then the look-ahead; a queued tile the view no longer wants is never fetched, and while the view's tiles wait a started load nobody wants any more is aborted, the oldest first (`?cancel=0` lets them finish). The frame renderer (`?render=`) keeps no limit. With `?measure=1`, every 100 ms the loads on their way and started, and every tile handed to the layer, in `dorayaki.e050` |
 | `?cold=1` | E028: a query on every tile URL that no cache has seen, so the tiles come from the server as on a first visit |
 | `?color=slope`, `?color=aspect` | draw by the tilt of each splat's normal (hfu's idea, 2026-11-28), keeping the stored brightness: `slope` blue flat, green 45°, red vertical; `aspect` hue by the facing direction (axial: a direction and its opposite share a hue, because the normal's sign means nothing), saturation by slope from white (flat) to full at 45°. Round splats (no normal) are grey. In Sasebo, walls take one hue per face while vegetation scatters into confetti |
 | `?shade=<0..1>` | strength of the shading: 1 (default) is the fixed two-sided Lambert light, 0 draws the colors as stored (no shading, as 3D Gaussian splats do) |
@@ -111,7 +112,7 @@ Kept separate as AGENTS.md requires.
 | `gpu-surfels.ts` | shader decoding the 12-byte version 6 records, buffer upload, instanced draw |
 | `surfel-layer.ts` | MapLibre `CustomLayerInterface` lifecycle; `setTiles` swaps the tile set |
 | `tile-view.ts` | which tiles of a zoom intersect the view (nearest first, at most 9) |
-| `tile-streamer.ts` | loads the in-view tiles of the selected zoom and hands the whole set over when complete |
+| `tile-streamer.ts` | loads the in-view tiles of the selected zoom and hands the whole set over when complete; E050: a cap on loads at once, a queue by need, cancellation of loads nobody wants |
 | `main.ts` | map setup and wiring |
 | `demo-tile.ts` | demo tile address and deterministic tile bytes |
 

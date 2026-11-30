@@ -978,3 +978,12 @@ Rotterdam it reaches z14 and matches the ground to 0.1 m. Hong Kong needs its ow
 now shows Central with terrain on (`?dem=`).
 2026-12-01: CEDD's 2020 DTM of the same sheet (0.5 m GeoTIFF, 7.5 MB against 283 MB of LAS) agrees with that ground model to
 0.00 m at the median (p5 to p95 -0.07 to +0.06 m where both measured); it is now hk-central's terrain.
+Rotterdam it reaches z14 and matches the ground to 0.1 m. Hong Kong needs its own ground model; terrain is off by default for hk-central.
+
+## 2026-12-01: tile loads piling up, reproduced on a slow local link (E050)
+
+Over a local 4 MB/s link (`serve:throttled`, the d27 archive), 12 camera jumps 1 s apart over Sasebo left up to 132 tile loads on their
+way: every set the camera passed kept loading to the end, 159 MB of which 140 MB were tiles never shown, and the last view was complete
+31 to 34 s after the camera stopped. A tour never had more than 27 on its way. With at most 6 loads at once, the view's set first and
+loads nobody wants dropped or aborted, the same moves fetched 35 MB, 5 to 9 MB never shown, and the view was complete after 4 s. A
+self-signed certificate is refused by the app's browser pane, so HTTP/2 (as through Cloudflare) was not reproduced locally.
