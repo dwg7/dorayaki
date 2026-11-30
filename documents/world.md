@@ -21,8 +21,72 @@ Dorayaki is an experiment, not a standard. Every tileset so far comes from Japan
 3. **The CRS is the one real code change**, now made for UTM (E047). `build:tiled` took only a JPRCS zone number. Most other national systems are Transverse Mercator (UTM, TM35FIN,
    NZTM, MGA, PL-1992), so they share the Gauss–Krüger series that `jprcs.ts` already uses, with other parameters. The others (RD, LV95, Lambert-93, BNG with its
    datum shift) can be reprojected to UTM by PDAL first. EPT is already in Web Mercator.
-4. **Shortlist** (reasons below): (1) one AHN tile from GeoTiles, colored, end to end; (2) a parametric Transverse Mercator framer and a `--crs` for
-   `build:tiled`; (3) orthophoto colorization on a Swiss land tile, with a check of how walls and undersides get colored; (4) 3DEP EPT with NAIP color.
+4. **Shortlist** (reasons below): (1) and (2) are done (E047: one AHN tile, UTM zones); Hong Kong was added and done (E048). Next: orthophoto
+   colorization (Swiss land tile, then Hong Kong), and a terrain per region outside Japan.
+
+## What the experiments found (E047, E048, 2026-11-30 to 12-01)
+
+Two foreign sources went through the unchanged builder, the only code change being the zone: Rotterdam (AHN5 via GeoTiles, colored) and
+Central, Hong Kong (CEDD 2020 LiDAR, no color). Details and every number are in EXPERIMENTS.md; this section is the summary and the procedure.
+
+| | Rotterdam (E047) | Central, Hong Kong (E048) |
+| --- | --- | --- |
+| source | GeoTiles AHN5 `37HN1_09`, LAZ 1.4 point format 8 (RGB + NIR), RD New + NAP | CEDD 2020 `11-SW-8B`, LAS 1.4 point format 6 (no RGB), no CRS record, HK 1980 Grid + HKPD |
+| how it was fetched | HTTP, 176 MB, by script | ordered on the CEDD portal by hfu (CAPTCHA), 126 MB zip, in Brave |
+| points, area | 22.2 M over 1.34 km² (16.6 /m²) | 9.9 M over 0.44 km² of land (about 22 /m²) |
+| PDAL step | to UTM 31N; RGB x 256 | to UTM 50N; heights -1.23 m; a color per class |
+| PDAL, build | 33 s, 27 s | 13 s, 11 s |
+| z17 splats (points a splat) | 1.88 M (11.8) | 0.33 M (30: uniform class colors merge more) |
+| archive | 32.6 MB | 5.6 MB |
+| z17 tile, fully covered | 0.57 MB mean, 1.17 MB max (cap 2.0) | 0.99 MB max |
+| look | bridge deck, pylon, cables, towers in place; colors pale and cyan; facades are rows of discs with gaps | Two IFC with its floors, podiums, walkways, trees in place |
+| terrain | stars' DEM fine (flat land) | stars' DEM hid the ground; fixed with the sheet's own ground model |
+
+### The procedure for a new foreign source (as done twice)
+
+1. **One sample first**, one file, its size stated, under `data/world/<source>/` (the external volume). No bulk downloads without hfu.
+2. **Read it with `pdal info --metadata` and `--stats`**: point format, whether RGB exists and its range (min, max, mean), the classes and
+   their counts, the scale, and whether a CRS record exists. Do not trust the schema or a product page: GeoTiles' RGB is 0 to 255 in 16-bit
+   fields, 3DEP declared RGB that was one constant color, swisstopo's page says COPC for files that are LAS 1.2, CEDD's LAS has no CRS record.
+3. **One PDAL pipeline to LAS 1.2 point format 3 in UTM** (`readers.las` with `override_srs` when the file has no CRS, `filters.reprojection`
+   to the UTM zone, `filters.assign` for a height datum offset and for color: scale 8-bit RGB by 256, or a color per class when there is none,
+   `writers.las` with `minor_version` 2, `dataformat_id` 3, 1 mm scale). Check one corner with `cs2cs` (mind the axis order of EPSG:2326 and
+   EPSG:4326: northing first).
+4. **`npm run build:tiled -- <name> utm<N><n|s> <file.las> --workers 4`** with the production recipe of `produce:opennagasaki` and a
+   `DORAYAKI_ATTRIBUTION` naming the source as its terms require.
+5. **The terrain.** Stars' DEM (`mapterhorn-japan-bridge`) has **nothing deeper than z7 outside Japan**, so MapLibre stretches a 600 m pixel
+   over the view. On flat land that is harmless; in hilly or dense places it hides the ground. Measure the DEM against the data's ground
+   (class 2) before trusting it. Upstream Mapterhorn (the standard, `tiles.mapterhorn.com`) reaches z14 in the Netherlands (matches AHN's
+   ground to 0.1 m) but only z12 in Hong Kong (30 m, a surface model with buildings, 6.7 m above the ground at the median). Where it falls
+   short, make the area's own ground model: a DTM of the same survey (CEDD's 0.5 m GeoTIFF agrees with the LiDAR's ground class to 0.00 m at
+   the median) or the ground class rasterized and filled, then `scripts/ground-dem.py` into Terrarium tiles and the demo's `?dem=`.
+6. **View locally**: an entry in `EXTERNAL_TILESETS` and `TILESET_DEFAULTS` of `demo/src/main.ts` (as `ahn-rotterdam`, `hk-central`), the
+   demo served on another port than other sessions use (`.claude/launch.json`, port 8047 here).
+7. **Record** the experiment (EXPERIMENTS.md, NOTES.md) and the source's facts here.
+
+### Practical findings
+
+- **Downloads through a portal**: the Claude app's browser pane did not save downloaded files (two CEDD orders produced nothing). hfu
+  downloads in Brave into `~/Downloads`; the session moves the file. CEDD's download link is single-use (410 Gone afterwards), so it cannot
+  be fetched again by a script.
+- **CAPTCHA and terms are hfu's**: the session opens the page, explains the screens and the terms, selects the sheet and the products; hfu
+  solves the CAPTCHA and accepts the terms.
+- **CEDD sheets** follow the 1:1000 series (`11-SW-8B`); per sheet the portal offers LAS (all, or by class), ASCII, dBase and rasters
+  (vegetation, DTM, DSM, intensity) as ERS, GeoTIFF or PIX. For Central: LAS 282.79 MB, DTM GeoTIFF 7.50 MB.
+- **CEDD's terms** allow redistribution with attribution to the HKSAR Government and acknowledgement of its intellectual property, with an
+  indemnity clause; the 2020 survey has voids (Western Kowloon and The Peak not resurveyed).
+- **Height datums**: NAP is within about 0.1 m of mean sea level; HKPD is about 1.23 m below it (claimed, from the Lands Department's
+  explanatory notes; applied as a constant).
+
+### Open
+
+- **Color**: AHN's photo colors look pale and cyan (like unmatched Nagayo, E045); Hong Kong has none. Orthophoto colorization (shortlist 3)
+  and its terms (the Lands Department's imagery) are next; matching to a reference (E033) or a look per tileset is undecided.
+- **Facades** are sampled thinly by a nadir scan: rows of discs with gaps. Not addressed.
+- **Terrain per region**: which DEM a tileset outside Japan uses is now per tileset (`?dem=`), local only. A rule (Mapterhorn where it has a
+  ground model, the survey's own DTM elsewhere) and hosting for such DEM tiles are not decided; a Hong Kong-wide DTM from CEDD sheets would be
+  a few GB (arithmetic) but ordered sheet by sheet behind a CAPTCHA, which is the case ghk exists for.
+- **Hosting**: nothing outside Japan is hosted. CEDD's terms and GeoTiles' CC BY are recorded; hosting waits for ghk's design and hfu.
 
 ## Sources
 
