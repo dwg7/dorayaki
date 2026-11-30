@@ -81,9 +81,8 @@ const TILESET_DEFAULTS: Readonly<Record<string, Readonly<Record<string, string>>
   kawazu: { terrain: "1", extent: "1.3" },
   // Sasebo as Kawazu (merged splats, hills above the sea), plus tiles of several zooms by distance under a budget (`?mixed=0` switches it off).
   ...Object.fromEntries(["sasebo", "sasebo-stars", "sasebo-168", "nagasaki", "nagasaki-local", "ahn-rotterdam"].map((n) => [n, { terrain: "1", extent: "1.3", mixed: "1" }])),
-  // E048: the DEM has nothing deeper than z7 in Hong Kong (upstream Mapterhorn: z12, a surface model), which stands 7 to 10 m above the
-  // data's ground in Central and hides it; terrain off until Hong Kong has a ground model (`?terrain=1` still turns it on).
-  "hk-central": { terrain: "0", extent: "1.3", mixed: "1" },
+  // E048: the DEM has nothing deeper than z7 in Hong Kong; its terrain is the LiDAR's own ground class (scripts/ground-dem.py), local tiles.
+  "hk-central": { terrain: "1", extent: "1.3", mixed: "1", dem: "tiles/hk-central-dem/{z}/{x}/{y}.png", demmaxzoom: "16" },
 };
 /** Camera tours offered (shot scripts in demo/shots/, copied to the site's shots/): the control shows a Play button for these tilesets. */
 // The growing prefecture tileset (D26) covers Sasebo, so the Sasebo tour plays on it too.
@@ -392,8 +391,12 @@ map.on("load", () => {
     // hides the splats. The Terrarium decode is spelled out so that `baseShift` can carry the shift
     // (MapLibre computes red*redFactor + green*greenFactor + blue*blueFactor - baseShift).
     const shift = Number(flag("terrainshift", tileset) ?? 2);
+    // `?dem=<tile URL template>` (E048): a Terrarium DEM of the tileset's own, relative to the page, up to `?demmaxzoom=`; else stars'.
+    const dem = flag("dem", tileset);
+    const demSource = dem ? { tiles: [new URL(dem, document.baseURI).href.replace(/%7B/g, "{").replace(/%7D/g, "}")], maxzoom: Number(flag("demmaxzoom", tileset) ?? 16) }
+      : { url: "https://stars.optgeo.org/mapterhorn-japan-bridge" };
     map.addSource("dem", {
-      type: "raster-dem", url: "https://stars.optgeo.org/mapterhorn-japan-bridge", tileSize: 512,
+      type: "raster-dem", ...demSource, tileSize: 512,
       encoding: "custom", redFactor: 256, greenFactor: 1, blueFactor: 1 / 256, baseShift: 32768 + shift,
     });
     map.setTerrain({ source: "dem", exaggeration: terrain });

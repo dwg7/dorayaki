@@ -2888,9 +2888,17 @@ not shifted):
 | Rotterdam | upstream Mapterhorn z14 | 0.0 m (-0.2, +0.1) | 0 % |
 
 So **switching to upstream Mapterhorn would fix nothing in Central** (it would sharpen Rotterdam, which already worked). Central needs a ground
-model of its own: CEDD's 2020 DTM (0.5 m, the same survey) or this LiDAR's ground class, made into Terrarium tiles. Done for now: terrain off
-by default for `hk-central` (`TILESET_DEFAULTS`; `?terrain=1` still turns it on); the plain URL shows the ground, the podiums and the towers
-(`view-default-terrain-off.jpg`). Measured with sips decoding the WebP tiles; the script is not in the repository.
+model of its own: CEDD's 2020 DTM (0.5 m, the same survey) or this LiDAR's ground class, made into Terrarium tiles. Measured with sips decoding the WebP
+tiles; the script is not in the repository.
+
+**The ground model (hfu: yes).** The sheet's ground class (2,480,867 points) rasterized by PDAL in EPSG:3857 at 1 m (`writers.gdal`, mean,
+radius 1 m: 50 % of the 811 x 451 cells had ground), gaps under buildings filled by `gdal_fillnodata -md 300 -si 2` (0 to 16 m after the fill,
+mean 3.6 m), then `scripts/ground-dem.py` (new): 512 px Terrarium PNG tiles of z8 to z16 that touch the raster, bilinear, 0 m outside it:
+12 tiles, 396 KB, under `demo/tiles/hk-central-dem/` (not in Git). The demo takes a tileset's own DEM with `?dem=<tile template>` and
+`?demmaxzoom=` (new; `TILESET_DEFAULTS` gives them to `hk-central`, with terrain on again). In the demo the ground, gardens, roads and towers
+show with terrain on (`view-own-ground-terrain.jpg`); MapLibre fetched the z13 to z16 DEM tiles. The DEM equals the data's ground by
+construction (minus the demo's 2 m lowering), so it was not measured again. Its limits: one sheet, the harbour at 0 m and the hills
+outside the sheet flat at 0 m; the filled footprints are interpolated, not surveyed.
 
 ### Decision
 Retain: Hong Kong needs no builder change beyond E047; the CRS (EPSG:2326, International 1924, HK 1980 datum) and the height datum are one PDAL
