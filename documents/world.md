@@ -51,7 +51,7 @@ Columns: what Dorayaki needs. "pts/m²" is the source's density, all returns unl
 | Japan, Hyogo (全県土) | whole prefecture | 1 m grids, 0.5 m in mountains | not stated | n/a | **gridded DSM/DEM as text**, not a point cloud | not stated | any secondary use (**page**) | G空間情報センター | **page**; not a point source for Dorayaki |
 | Japan, PLATEAU | 306 cities | n/a | n/a | n/a | CityGML; **no point clouds** | | | | **page** |
 | Japan, Noto earthquake (2024) | Noto | not stated | not stated | ground filtering only | not stated | | provided to authorities, not published (**page**, GSI 2024-07-03) | | **page** |
-| **Hong Kong, CEDD LiDAR 2020** (and 2010) | the whole territory: HK Island, Kowloon, New Territories, Lantau; flown by helicopter 19 Dec 2019 to 1 Feb 2020 (2010: fixed wing, Dec 2010 to Jan 2011) | not found for 2020 | not shown: the portal's point viewer lists class, elevation, flags, intensity and return, no color (**page**, portal script) | yes (the viewer colors by `CLASS_CODE`; ground, buildings, trees in a third-party labelled subset) | **LAS 1.4** (2020 metadata) | **EPSG:2326** HK 1980 Grid (TM on International 1924) + Hong Kong Principal Datum | GEO Data Portal terms: download, distribute, reproduce, commercial or not, free, with attribution to the Government and the portal (**page**); the ordering portal shows its own terms (not read in full) | **by order** on the CEDD Spatial Data Portal `https://sdportal.cedd.gov.hk`, by map sheet (`SHEETNO`), behind a CAPTCHA; no direct URLs | **page**: CSDI metadata API, CEDD's 2020 ISO 19139 XML, the portal's script |
+| **Hong Kong, CEDD LiDAR 2020** (and 2010) | the whole territory: HK Island, Kowloon, New Territories, Lantau; flown by helicopter 19 Dec 2019 to 1 Feb 2020 (2010: fixed wing, Dec 2010 to Jan 2011) | not found for 2020 | not shown: the portal's point viewer lists class, elevation, flags, intensity and return, no color (**page**, portal script) | **yes**: Building, Transmission Tower, Ground, Vegetation, Water (the portal offers the LAS split by these classes; **page**) | **LAS 1.4** (2020 metadata) | **EPSG:2326** HK 1980 Grid (TM on International 1924) + Hong Kong Principal Datum | GEO Data Portal terms: download, distribute, reproduce, commercial or not, free, with attribution to the Government and the portal (**page**); the ordering portal shows its own terms (not read in full) | **by order** on the CEDD Spatial Data Portal `https://sdportal.cedd.gov.hk`, by 1:1000 map sheet (`11-SW-8B`: 282.79 MB), behind a CAPTCHA; a single-use zip link per order | **page**: CSDI metadata API, CEDD's 2020 ISO 19139 XML, the portal's script |
 
 Not covered at all: Norway (Høydedata), Sweden (Lantmäteriet; laser data on its download service), Flanders (DHMV II), Belgium's Wallonia, Austria, the other German states,
 Canada, Mexico, South Korea and Taiwan. They are listed so that nobody reads this table as complete.
@@ -171,8 +171,8 @@ What was read (2026-11-30):
   format LAS 1.4, "conducted on Hong Kong 1980 Grid and Hong Kong Principal Datum", survey 19 Dec 2019 to 1 Feb 2020, extent 799,180 to 869,800 E,
   799,800 to 847,600 N (HK 1980 Grid), update "asNeeded". No density, point format or color is stated.
 - **The ordering portal** (`sdportal.cedd.gov.hk`, a JavaScript app): its own script shows that LiDAR is ordered by map sheet (`SHEETNO`) or by an area drawn
-  on a map, after choosing a user type (government consultant, government department, academic, "Other Non-Government/ Private Party") and solving a CAPTCHA; an
-  order is confirmed by email. Its point viewer's attributes are class, elevation, flags, intensity and return. **No direct file URLs exist**, so no sample was
+  on a map, after choosing a user type (government consultant, government department, academic, "Other Non-Government/ Private Party") and solving a CAPTCHA (the script also
+  has an approval-and-email path, which the walkthrough below did not meet for a private party). Its point viewer's attributes are class, elevation, flags, intensity and return. **No direct file URLs exist**, so no sample was
   read, and none can be fetched by a script: the CAPTCHA is for a person to solve. Sheet size, file size and point format are therefore not known. (A labelled
   research subset on Zenodo, record 13311916, CC BY 4.0, has 16 tiles over 7.2 km² of Sha Tin, which suggests sheets of 0.45 km², i.e. the 1:1000 sheet of
   750 x 600 m: **claimed**, inferred, not checked.)
@@ -182,6 +182,21 @@ What was read (2026-11-30):
   (`https://portal.csdi.gov.hk/csdi-webpage/doc/TNC`) say the same for CSDI data, with attribution to the CSDI Portal (hfu checked them on 2026-11-30). The
   ordering portal shows a further "Terms and Conditions" at order time, written mainly for digital maps and drone products; its wording for LiDAR ordered by a
   private party was not read. **Open item**: confirm which terms bind the LAS from the ordering portal, and their attribution text, before any re-publication.
+
+**The ordering portal, walked through by hand (2026-11-30, hfu solving the CAPTCHA).** The LiDAR page lists, per year (2020, 2010), LAS, ASCII,
+dBase IV and rasters (vegetation, DTM, DSM, intensity). The LAS of a sheet comes as "All Data" or split by class: **Building, Transmission Tower, Ground,
+Vegetation, Water**, so the 2020 LAS is classified (**page**). Sheets are named like the 1:1000 series (`11-SW-8B`, Central with the IFC towers):
+"All Data" for that sheet is **282.79 MB** (Building 136.49, Ground 70.98, Vegetation 20.19, Water 8.99 MB). Download asks to accept the portal's own
+Terms and Conditions of Use, then `POST /webapi/submit` returns an order id and the page fetches `/webapi/download/download-<order id>.zip`; no
+approval step and no email for this user type. That link answered **410 Gone** when fetched again a minute later, so it is single-use or short-lived;
+the app's built-in browser pane consumed it without saving a file. A normal browser is needed.
+
+The portal's terms (read in its dialog, 2026-11-30): clause 4 allows users to "browse, download, distribute, reproduce, hyperlink to and print the
+Data for both commercial and non-commercial purposes on a free-of-charge basis", on conditions: comply with the terms; identify the Government as the
+source and acknowledge its intellectual property in the data and all copies, including copies on other websites; and **indemnify the Government**
+against claims arising from the use, reproduction or distribution. The terms may change without notice; Hong Kong law. A note lists **data voids in
+the 2020 helicopter survey**: Tai O, Yi O, Discovery Bay, Lamma Island, **Western Kowloon**, Ma On Kong, **The Peak** and Sha Tin; all but Western
+Kowloon and The Peak were resurveyed by drone lidar between 28 Dec 2020 and 4 Feb 2021.
 
 ### Coordinate systems, against the UTM support added in E047
 
@@ -201,7 +216,7 @@ the part PROJ already does; not worth it at 1 m.
 ### Proposed experiment: one Hong Kong sheet, end to end (not run)
 
 1. **hfu orders one 2020 sheet by hand** on the ordering portal (user type "Other Non-Government/ Private Party"; the CAPTCHA and the order are hfu's) and reads
-   the terms shown at that point. Suggested sheet: **Tsim Sha Tsui and the Kowloon waterfront**, or **Central with the IFC tower**: the densest high-rise
+   the terms shown at that point. Suggested sheet: **Central with the IFC tower** (sheet `11-SW-8B`, chosen; Tsim Sha Tsui is next to the Western Kowloon void): the densest high-rise
    frontage in the territory, glass towers with vertical faces for D11's walls, the harbour as a no-data edge, and elevated roads (the Central–Wan Chai
    bypass, the Kowloon-side flyovers) with undersides, the case the `bridge` fixture exists for. A second choice with a long bridge: **Tsing Ma Bridge** (Ma
    Wan), whose deck and towers stand far above water.
