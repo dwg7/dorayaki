@@ -1,6 +1,7 @@
 # World: open point clouds beyond Japan, and what Dorayaki needs to take them
 
-Status: a research note (2026-11-30; hfu asked for a world-expansion survey). **Nothing here is implemented in the builder.** It separates three kinds of statement:
+Status: a research note (2026-11-30; hfu asked for a world-expansion survey). **Implemented since**: UTM zones in `build:tiled` (E047). **Demonstrated**: one AHN
+tile of Rotterdam built and viewed (E047). Everything else here is research. It separates three kinds of statement:
 
 - **checked**: read in the data itself (a file header, a sample file, a catalogue API) on 2026-11-30, with the command or URL;
 - **page**: stated on the publisher's own page, read on 2026-11-30, but not tested in data;
@@ -17,7 +18,7 @@ Dorayaki is an experiment, not a standard. Every tileset so far comes from Japan
    colorizing a 1 km² Swiss tile from its 10 cm SWISSIMAGE COG took 3 s (checked).
 2. **Reading is solved outside Dorayaki.** PDAL 2.10.2 (already on aalto) reads LAZ, COPC, EPT and E57. It also reprojects and writes LAS 1.2 point format 3,
    which Dorayaki's reader accepts (checked on a 3DEP EPT box). Reading LAZ inside Node can wait until the PDAL step is shown to be the bottleneck.
-3. **The CRS is the one real code change.** `build:tiled` takes a JPRCS zone number. Most other national systems are Transverse Mercator (UTM, TM35FIN,
+3. **The CRS is the one real code change**, now made for UTM (E047). `build:tiled` took only a JPRCS zone number. Most other national systems are Transverse Mercator (UTM, TM35FIN,
    NZTM, MGA, PL-1992), so they share the Gauss–Krüger series that `jprcs.ts` already uses, with other parameters. The others (RD, LV95, Lambert-93, BNG with its
    datum shift) can be reprojected to UTM by PDAL first. EPT is already in Web Mercator.
 4. **Shortlist** (reasons below): (1) one AHN tile from GeoTiles, colored, end to end; (2) a parametric Transverse Mercator framer and a `--crs` for
@@ -50,6 +51,7 @@ Columns: what Dorayaki needs. "pts/m²" is the source's density, all returns unl
 | Japan, Hyogo (全県土) | whole prefecture | 1 m grids, 0.5 m in mountains | not stated | n/a | **gridded DSM/DEM as text**, not a point cloud | not stated | any secondary use (**page**) | G空間情報センター | **page**; not a point source for Dorayaki |
 | Japan, PLATEAU | 306 cities | n/a | n/a | n/a | CityGML; **no point clouds** | | | | **page** |
 | Japan, Noto earthquake (2024) | Noto | not stated | not stated | ground filtering only | not stated | | provided to authorities, not published (**page**, GSI 2024-07-03) | | **page** |
+| **Hong Kong, CEDD LiDAR 2020** (and 2010) | the whole territory: HK Island, Kowloon, New Territories, Lantau; flown by helicopter 19 Dec 2019 to 1 Feb 2020 (2010: fixed wing, Dec 2010 to Jan 2011) | not found for 2020 | not shown: the portal's point viewer lists class, elevation, flags, intensity and return, no color (**page**, portal script) | yes (the viewer colors by `CLASS_CODE`; ground, buildings, trees in a third-party labelled subset) | **LAS 1.4** (2020 metadata) | **EPSG:2326** HK 1980 Grid (TM on International 1924) + Hong Kong Principal Datum | GEO Data Portal terms: download, distribute, reproduce, commercial or not, free, with attribution to the Government and the portal (**page**); the ordering portal shows its own terms (not read in full) | **by order** on the CEDD Spatial Data Portal `https://sdportal.cedd.gov.hk`, by map sheet (`SHEETNO`), behind a CAPTCHA; no direct URLs | **page**: CSDI metadata API, CEDD's 2020 ISO 19139 XML, the portal's script |
 
 Not covered at all: Norway (Høydedata), Sweden (Lantmäteriet; laser data on its download service), Flanders (DHMV II), Belgium's Wallonia, Austria, the other German states,
 Canada, Mexico, South Korea and Taiwan. They are listed so that nobody reads this table as complete.
@@ -133,7 +135,11 @@ Arithmetic, not measurement. The D31 cap (2.0 MB a z17 tile) bounds bytes per km
 | 52° (Netherlands) | 188 m | 0.035 km² | 57 MB/km² |
 | 60° (Finland) | 153 m | 0.023 km² | 86 MB/km² |
 
-Measured so far: Sasebo on the production recipe, 359 MB for 32 sheets (about 17 km², half sea), and 01JE with the forest at z17, where z17 averaged 1.6 MB a tile
+**Measured on a Dutch city (E047)**: Rotterdam's AHN5 sub-tile 37HN1_09 (16.6 points/m², towers, a bridge and a river) built to z17 tiles of
+0.57 MB on average where fully covered (largest 1.17 MB), 16.8 MB/km² at z17 and 24.3 MB/km² for all zooms: well under the 57 MB/km² ceiling at 52°.
+At that rate the Netherlands' land would be about 0.6 to 0.8 TB, but one central city sub-tile with a river says little about farmland, dunes and forest.
+
+Measured before: Sasebo on the production recipe, 359 MB for 32 sheets (about 17 km², half sea), and 01JE with the forest at z17, where z17 averaged 1.6 MB a tile
 (15.93 GB / 9,899 tiles; the whole archive 18.14 GB, 1.14 times z17). If a country's land averaged 1.6 MB a z17 tile and 1.14 times that for all zooms, that is
 about 1.8 TB for the Netherlands (about 34,000 km² of land at 52°: 52 MB/km²) and about 22 TB for metropolitan France (about 550,000 km² at 46°: 40 MB/km²). These figures assume Sasebo's terrain and recipe and are meant
 only as a scale. The stars host and its single-file upload (the 18 GB archive took 26 to 73 minutes) are built for prefecture-sized archives, so a country would need one
@@ -150,15 +156,73 @@ before hosting anything from them:
 - **Finland 5 p** and **GSI's 点群データ** are sold (a fee per km² or per mesh). Redistribution of tiles derived from them is not established.
 - **PNOA**: CC BY 3.0 ES on a 2019 slide; check the current licence.
 
+## Hong Kong: CEDD's airborne LiDAR (added 2026-11-30)
+
+hfu asked for Hong Kong to be measured against the same yardstick as AHN, as the point-cloud arm of ghk. ghk itself (a harvester, a catalogue and basemap PMTiles
+for Hong Kong's open data) is a separate track. **Nothing is re-published here.**
+
+What was read (2026-11-30):
+
+- **CSDI metadata** `GET https://portal.csdi.gov.hk/geoportal/rest/metadata/item/cedd_rcd_1629267205233_87895` (no authentication, 76,916 B): "LiDAR Data",
+  Civil Engineering and Development Department (CEDD), commissioned by its Geotechnical Engineering Office (GEO), covering all of Hong Kong; two sets, 2010–2011 by
+  fixed wing and 2019–2020 by helicopter; CRS `2326`; format `GeoTIFF` (the CSDI entry serves derived rasters and a FeatureServer); download link
+  `https://sdportal.cedd.gov.hk`; the only stated constraint: "The definition of the ground under trees may be less accurate."; revised 2026-09-28.
+- **CEDD's 2020 metadata** (`https://www.ginfo.cedd.gov.hk/GEOOpenData/Data/LiDAR/2020%20LiDAR.xml`, ISO 19139): "point cloud data in LAS format", distribution
+  format LAS 1.4, "conducted on Hong Kong 1980 Grid and Hong Kong Principal Datum", survey 19 Dec 2019 to 1 Feb 2020, extent 799,180 to 869,800 E,
+  799,800 to 847,600 N (HK 1980 Grid), update "asNeeded". No density, point format or color is stated.
+- **The ordering portal** (`sdportal.cedd.gov.hk`, a JavaScript app): its own script shows that LiDAR is ordered by map sheet (`SHEETNO`) or by an area drawn
+  on a map, after choosing a user type (government consultant, government department, academic, "Other Non-Government/ Private Party") and solving a CAPTCHA; an
+  order is confirmed by email. Its point viewer's attributes are class, elevation, flags, intensity and return. **No direct file URLs exist**, so no sample was
+  read, and none can be fetched by a script: the CAPTCHA is for a person to solve. Sheet size, file size and point format are therefore not known. (A labelled
+  research subset on Zenodo, record 13311916, CC BY 4.0, has 16 tiles over 7.2 km² of Sha Tin, which suggests sheets of 0.45 km², i.e. the 1:1000 sheet of
+  750 x 600 m: **claimed**, inferred, not checked.)
+- **Terms.** The GEO Data Portal terms (`https://www.ginfo.cedd.gov.hk/GEOOpenData/eng/TnC.aspx`, the site that lists the LiDAR) allow users to "browse, download,
+  distribute, reproduce, hyperlink to and print the Data for both commercial and non-commercial purposes on a free-of-charge basis", on condition that the
+  Government and the portal are identified as the source and the Government's intellectual property is acknowledged (**page**). CSDI's terms
+  (`https://portal.csdi.gov.hk/csdi-webpage/doc/TNC`) say the same for CSDI data, with attribution to the CSDI Portal (hfu checked them on 2026-11-30). The
+  ordering portal shows a further "Terms and Conditions" at order time, written mainly for digital maps and drone products; its wording for LiDAR ordered by a
+  private party was not read. **Open item**: confirm which terms bind the LAS from the ordering portal, and their attribution text, before any re-publication.
+
+### Coordinate systems, against the UTM support added in E047
+
+| | AHN (E047) | Hong Kong |
+| --- | --- | --- |
+| horizontal | RD New (oblique stereographic, Bessel) | HK 1980 Grid, EPSG:2326: Transverse Mercator, origin 22°18′43.68″N 114°10′42.80″E, scale 1, false origin 836,694.05 E, 819,069.80 N, on the **International 1924** ellipsoid and the HK 1980 datum |
+| to the builder | PDAL `filters.reprojection` to UTM 31N (EPSG:25831), then `build:tiled … utm31n` | PDAL `filters.reprojection` to WGS 84 / UTM 50N (EPSG:32650), then `build:tiled … utm50n`. PROJ's choice is EPSG's "Hong Kong 1980 to WGS 84 (1)", a 7-parameter Helmert stated at 1 m (checked with `projinfo`) |
+| height | NAP, within about 0.1 m of mean sea level | **Hong Kong Principal Datum, about 1.23 m below mean sea level** (Hong Kong Observatory, 1965–1983 North Point tide gauge; **claimed**, from a copy of the Lands Department's explanatory notes). Left as is, every splat stands 1.2 m higher against MapLibre's terrain; inside the D32 ground's 2 m lowering, but a constant `Z - 1.23` in the PDAL step is free |
+
+So **no Dorayaki code is needed beyond E047**: Hong Kong is a PDAL pipeline (reproject to UTM 50N, optionally shift heights, write LAS 1.2 point format 3).
+Writing HK 1980 Grid into the framer directly would need the International 1924 ellipsoid (the TM series is per ellipsoid) and the datum shift as well, which is
+the part PROJ already does; not worth it at 1 m.
+
+**Color** is the open question, as for Switzerland: if the 2020 LAS has no RGB (the viewer suggests it has none), Hong Kong needs orthophoto colorization
+(experiment 3 below) from the Lands Department's imagery, with its own terms to check.
+
+### Proposed experiment: one Hong Kong sheet, end to end (not run)
+
+1. **hfu orders one 2020 sheet by hand** on the ordering portal (user type "Other Non-Government/ Private Party"; the CAPTCHA and the order are hfu's) and reads
+   the terms shown at that point. Suggested sheet: **Tsim Sha Tsui and the Kowloon waterfront**, or **Central with the IFC tower**: the densest high-rise
+   frontage in the territory, glass towers with vertical faces for D11's walls, the harbour as a no-data edge, and elevated roads (the Central–Wan Chai
+   bypass, the Kowloon-side flyovers) with undersides, the case the `bridge` fixture exists for. A second choice with a long bridge: **Tsing Ma Bridge** (Ma
+   Wan), whose deck and towers stand far above water.
+2. `pdal info --metadata` on the file: point format, RGB, classes, scale, the CRS VLR; density from the point count and the sheet's area.
+3. PDAL: reproject to EPSG:32650, `Z - 1.23`, colorize from an orthophoto if there is no RGB, write LAS 1.2 point format 3.
+4. `build:tiled hk-<sheet> utm50n <file>` with the Sasebo recipe; view in the demo at the sheet's centre.
+5. Record density, splats and bytes per km², and how the towers and the underside of an elevated road look, as an experiment in EXPERIMENTS.md.
+
+Decisions for hfu: whether to order a sheet (and which), and whether the ordering portal's terms allow tiles derived from it to be hosted on stars later (only
+after ghk's design settles).
+
 ## Ranked shortlist of next experiments
 
 Each experiment is small enough for one PR. The builder stays the same until experiment 2.
 
-1. **One AHN tile from GeoTiles, end to end** (about 160 to 310 MB per sub-tile; hfu's go-ahead for the download). This takes the densest colored source
+1. **Done (E047): one AHN tile from GeoTiles, end to end.** Rotterdam 37HN1_09 (176 MB), PDAL to UTM 31N, built in 27 s, viewed in the demo.
+   Found: GeoTiles' RGB is 0 to 255 in 16-bit fields (scaled in PDAL); the colors look pale and cyan. Originally: (about 160 to 310 MB per sub-tile; hfu's go-ahead for the download). This takes the densest colored source
    (about 20 points/m², RGB and NIR, a city) through the whole path: PDAL turns LAZ 1.4 format 8 in RD New + NAP into LAS 1.2 format 3 in UTM 31N, then a one-off
    framer builds the tiles and the demo shows them. Why first: color is already in the data, so it tests reading, CRS and density without the colorization question.
    It also measures what D11 predicts for dense flat ground (splats per point, bytes per km²).
-2. **A parametric Transverse Mercator framer and `--crs` in `build:tiled`.** `jprcs.ts` becomes one preset of a TM function, tested against PROJ for JPRCS, UTM
+2. **Done for UTM (E047, as the `<zone>` argument rather than `--crs`).** Originally: **a parametric Transverse Mercator framer and `--crs` in `build:tiled`.** `jprcs.ts` becomes one preset of a TM function, tested against PROJ for JPRCS, UTM
    and TM35FIN. Why: it is the one code change every foreign source needs, it covers most national systems directly, and PDAL covers the rest. Nothing in the format
    changes.
 3. **Orthophoto colorization on a Swiss land tile** (about 20 MB LAS zip plus about 14 to 90 MB of COG per km²). Why: it is the only way to color most of the world's
@@ -172,11 +236,15 @@ Each experiment is small enough for one PR. The builder stays the same until exp
    the colors are unconfirmed.
 6. **Japan beyond Nagasaki**: Tokyo's 23-ward point cloud (needs a check by hand on G空間情報センター, which refused automated reads) and GSI's 点群データ (colored but
    sold; hfu's call on cost and terms). These need no CRS work, and Tokyo would put Dorayaki's bridge and overhang case into a dense city.
+7. **Hong Kong, one CEDD 2020 sheet** (the section above): no code beyond E047 (PDAL to UTM 50N, heights shifted by 1.23 m); the sheet is ordered
+   by hfu by hand on the CEDD portal (CAPTCHA). It tests a dense high-rise city with elevated roads, and probably orthophoto colorization.
 
 Deferred: LAZ inside Node (until PDAL is the bottleneck), E57 (terrestrial and indoor scans, not map-scale), and per-country hosting (until one country-sized build
 exists).
 
 ## Reproduce
+
+E047 (Rotterdam) is in EXPERIMENTS.md with its PDAL pipeline and build command.
 
 Samples are under `/Volumes/dorayaki/data/world/` (about 150 MB in all; not in the repository):
 
