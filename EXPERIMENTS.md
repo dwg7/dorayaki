@@ -3012,3 +3012,7 @@ idea holds in its first and last parts (cancel what piled up, oldest first; ask 
 loads still wanted and the random wait before asking again are not taken, as above. The renderer stays without a limit: it waits for every
 tile anyway, and the camera-trajectory session renders videos with it. Whether 6 is right over HTTP/2 to stars (more may finish a set
 sooner when the link is not the limit) is open: one ordinary viewing session there, with `?inflight=6` and `?inflight=12`, would tell.
+
+Added after the measurement (2026-12-01, the stars agent's proposal 1): with `?measure=1`, `dorayaki.e050.timing` holds each splat
+tile's Resource Timing (start, end, time to first byte, bytes on the wire) and the splat loads started when it was asked for, beside the
+cancel counts, so a before/after over stars can be stated as simultaneous requests per client against response time. Not yet run.

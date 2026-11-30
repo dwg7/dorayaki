@@ -296,10 +296,31 @@ const e050 = {
   samples: [] as Array<{ ms: number; inflight: number; active: number; oldestMs: number; wanted: number; done: number }>,
   shown: new Set<string>(),
   cancelled: { queued: 0, started: 0 },
+  /**
+   * Resource Timing of each splat tile response (the stars agent's proposal 1, 2026-12-01): start and end (ms since the page started),
+   * time to first byte from the request's start, bytes on the wire (0 when the browser does not tell), and the splat loads started at that moment.
+   */
+  timing: [] as Array<{ key: string; startMs: number; endMs: number; ttfbMs: number; bytes: number; startedAtOnce: number }>,
 };
+/** Splat loads started now (set by the streamer's sampling below); read when a response's timing arrives. */
+let startedNow = 0;
+if (flag("measure", tileset) === "1" && typeof PerformanceObserver !== "undefined") {
+  const pending = new Map<string, number>(); // url -> started loads when its fetch began
+  new PerformanceObserver((list) => {
+    for (const e of list.getEntries() as PerformanceResourceTiming[]) {
+      const m = /\/(\d+)\/(\d+)\/(\d+)(?:\?|$)/.exec(e.name);
+      if (!m || (e.initiatorType !== "fetch" && e.initiatorType !== "other")) continue;
+      e050.timing.push({ key: `${m[1]}/${m[2]}/${m[3]}`, startMs: Math.round(e.startTime), endMs: Math.round(e.responseEnd), ttfbMs: Math.round(e.responseStart - e.startTime),
+        bytes: e.transferSize, startedAtOnce: pending.get(e.name) ?? -1 });
+      pending.delete(e.name);
+    }
+  }).observe({ type: "resource", buffered: true });
+  (e050 as { noteStart?: (url: string) => void }).noteStart = (url) => pending.set(url, startedNow);
+}
 async function loadTile(tile: TileAddress, signal?: AbortSignal): Promise<LoadedTile | null> {
   const t0 = performance.now();
   // Tiles listed from TileJSON bounds may not exist (204/404); those come back as null.
+  (e050 as { noteStart?: (url: string) => void }).noteStart?.(urlOf(tile));
   const [bytes] = await fetchTilesBytes([urlOf(tile)], signal, { allowMissing: external !== undefined });
   timings.fetchMs += performance.now() - t0;
   e028.fetches.push({ key: sizeKey(tile), startMs: Math.round(t0), endMs: Math.round(performance.now()), bytes: bytes?.byteLength ?? 0 });
@@ -672,6 +693,7 @@ map.on("load", () => {
   if (flag("measure", tileset) === "1") setInterval(() => {
     e050.samples.push({ ms: Math.round(performance.now()), inflight: streamer.inflightCount, active: streamer.activeCount, oldestMs: Math.round(streamer.oldestInflightMs()), wanted: progress.wanted, done: progress.done });
     e050.cancelled = { ...streamer.cancelled };
+    startedNow = streamer.activeCount;
   }, 100);
   // The oldest load's wait grows between arrivals too: look again twice a second while any is on its way.
   if (!RENDER) setInterval(() => { if (streamer.inflightCount > 0) showQueue(streamer.inflightCount, streamer.oldestInflightMs()); }, 500);
