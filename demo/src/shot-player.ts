@@ -74,6 +74,8 @@ export interface DollyShot extends ShotBase { type: "dolly"; look_at: LngLat; to
 export type PathPoint = [number, number] | [number, number, number];
 export interface TrackShot extends ShotBase {
   type: "track"; path: PathPoint[]; offset_m: number; alt_m: number; lead_m: number;
+  /** E046: the lead at the end of the track (default `lead_m`): the look-ahead changes linearly along it, so a track can join two orbits of different radii. */
+  lead_end_m?: number;
   /**
    * E031 (proposed): `motion` rounds the path's corners and plans the speed along it (track-motion.ts); the shot's duration then comes
    * from the plan and `timing` maps seconds to the arc length the camera's base point has travelled.
@@ -81,7 +83,7 @@ export interface TrackShot extends ShotBase {
   motion?: TrackMotion;
   timing?: { t: number[]; s: number[] };
   /** E031 (proposed): a point of interest the camera keeps looking at while it flies along the path (else the path `lead_m` ahead). */
-  look_at?: LngLat;
+  look_at?: LngLat & { alt?: number };
   /**
    * E032 (proposed): with `look_at`, the steepest view allowed (degrees from straight down; default `TRACK_LOOK_MAX_PITCH_DEG`). The
    * camera turns toward the point; a point nearer than this pitch allows is the map's centre, a farther one is kept in the upper part of
@@ -190,8 +192,19 @@ export function parseShotScript(json: unknown): ShotScript {
         const lead_m = num(raw, "lead_m") ?? 0;
         if (lead_m < 0) throw new Error(`${where}: lead_m must not be negative`);
         const shot: TrackShot = { ...base, type: "track", path: points, offset_m: num(raw, "offset_m") ?? 0, alt_m, lead_m };
+        const lead_end_m = num(raw, "lead_end_m");
+        if (lead_end_m !== undefined) {
+          if (lead_end_m < 0) throw new Error(`${where}: lead_end_m must not be negative`);
+          shot.lead_end_m = lead_end_m;
+        }
         const poi = point("look_at", false);
-        if (poi) shot.look_at = poi;
+        if (poi) {
+          // E046: `look_at.alt`, the point's height above sea level, when the script gives it (a compiled plan does, so the heights of the
+          // shots either side of a joint come from one source); else the ground there.
+          const alt = (raw.look_at as Record<string, unknown>).alt;
+          if (alt !== undefined && !finite(alt)) throw new Error(`${where}: look_at.alt must be a number`);
+          shot.look_at = alt === undefined ? poi : { ...poi, alt };
+        }
         if (raw.pois !== undefined) {
           if (!Array.isArray(raw.pois) || !raw.pois.every((q) => Array.isArray(q) && (q.length === 2 || q.length === 3) && q.every(finite))) throw new Error(`${where}: pois must be [lng, lat] or [lng, lat, alt] points`);
           if (poi) warnings.push(`${where}: pois are not used with look_at`);
@@ -230,7 +243,7 @@ export function parseShotScript(json: unknown): ShotScript {
           const caps = speeds === undefined ? undefined : roundCorners(lp.xy, speeds as number[], motion.radius).extra;
           shot.path = r.xy.map(([x, y], i): PathPoint => (withAlt ? [lp.lng0 + x / lp.kx, lp.lat0 + y / lp.ky, r.extra[i]!] : [lp.lng0 + x / lp.kx, lp.lat0 + y / lp.ky]));
           const rounded = localPath(shot.path);
-          const timing = speedProfile(rounded.xy, 0, Math.max(0, rounded.length - Math.min(lead_m, rounded.length)), motion, 2, 25, caps);
+          const timing = speedProfile(rounded.xy, 0, Math.max(0, rounded.length - Math.min(shot.lead_end_m ?? lead_m, rounded.length)), motion, 2, 25, caps);
           shot.motion = motion;
           shot.timing = timing;
           // The planned flight's seconds, shown `timeScale` times faster (the shape of the motion is kept).
@@ -409,16 +422,19 @@ function trackCamera(shot: TrackShot, groundAt: GroundAt | undefined, e: (u: num
   for (let i = 0; i < heights.length; i++) {
     if (!Number.isFinite(heights[i]!)) heights[i] = i > 0 && i > known ? heights[i - 1]! : known >= 0 ? heights[known]! : 0;
   }
-  const lead = Math.min(shot.lead_m, p.length), w = TRACK_TANGENT_HALF_WIDTH_M;
+  // E046: the lead goes from `lead_m` at the start to `lead_end_m` at the end, linearly with the camera's arc length.
+  const lead = Math.min(shot.lead_m, p.length), leadEnd = Math.min(shot.lead_end_m ?? shot.lead_m, p.length), w = TRACK_TANGENT_HALF_WIDTH_M;
+  const sEnd = p.length - leadEnd;
+  const leadAt = (s: number): number => lead + (leadEnd - lead) * (sEnd > 0 ? Math.min(1, Math.max(0, s / sEnd)) : 1);
   // A point of interest (E031): fixed, at its ground height when known.
-  const poi = shot.look_at ? { x: (shot.look_at.lng - p.lng0) * p.kx, y: (shot.look_at.lat - p.lat0) * p.ky, v: groundAt?.(shot.look_at.lng, shot.look_at.lat) ?? 0 } : undefined;
+  const poi = shot.look_at ? { x: (shot.look_at.lng - p.lng0) * p.kx, y: (shot.look_at.lat - p.lat0) * p.ky, v: shot.look_at.alt ?? groundAt?.(shot.look_at.lng, shot.look_at.lat) ?? 0 } : undefined;
   // E037: points of interest on the way, at their ground height when known.
   const pois = (shot.pois ?? []).map((q) => ({ x: (q.lng - p.lng0) * p.kx, y: (q.lat - p.lat0) * p.ky, v: q.alt ?? groundAt?.(q.lng, q.lat) ?? 0 }));
   const near = shot.pois_near_m ?? 300, far = shot.pois_far_m ?? 700;
   /** The camera's place, the gaze along the path and the direction of travel at arc length s. */
   const frame = (s: number) => {
     const base = alongPath(p, heights, s);
-    const look = poi ?? alongPath(p, heights, s + lead);
+    const look = poi ?? alongPath(p, heights, s + leadAt(s));
     const ahead = alongPath(p, heights, s + w), behind = alongPath(p, heights, s - w);
     const tx = ahead.x - behind.x, ty = ahead.y - behind.y, tn = Math.hypot(tx, ty) || 1;
     // Right of the direction of travel (x east, y north) is (ty, -tx).
@@ -464,15 +480,18 @@ function trackCamera(shot: TrackShot, groundAt: GroundAt | undefined, e: (u: num
     const end = planned.t[planned.t.length - 1]!, n = Math.max(2, Math.ceil(end / POI_SMOOTH_DT_S) + 1), dt = end / (n - 1);
     const raw = Array.from({ length: n }, (_, i) => poiOffset(frame(arcAt(planned, i * dt))));
     const out = raw.map((_, i) => {
+      // E046: the offset fades out over the first and the last POI_SMOOTH_S seconds, so a point still in reach at either end does not
+      // move the gaze at a joint (a plan's travel ended 290 m off the next subject, the Huis Ten Bosch hotel pulling it there).
+      const edge = smooth(Math.min(i * dt, (n - 1 - i) * dt) / POI_SMOOTH_S);
       const sigma = Math.min(POI_SMOOTH_S, (i * dt) / 3, ((n - 1 - i) * dt) / 3);
-      if (sigma < dt) return raw[i]!;
+      if (sigma < dt) return { a: edge * raw[i]!.a, dr: edge * raw[i]!.dr, dv: edge * raw[i]!.dv };
       const half = Math.ceil((3 * sigma) / dt);
       let ws = 0, a = 0, dr = 0, dv = 0;
       for (let j = Math.max(0, i - half); j <= Math.min(n - 1, i + half); j++) {
         const k = Math.exp(-0.5 * (((j - i) * dt) / sigma) ** 2);
         ws += k; a += k * raw[j]!.a; dr += k * raw[j]!.dr; dv += k * raw[j]!.dv;
       }
-      return { a: a / ws, dr: dr / ws, dv: dv / ws };
+      return { a: (edge * a) / ws, dr: (edge * dr) / ws, dv: (edge * dv) / ws };
     });
     return (t) => {
       const f = Math.min(n - 1, Math.max(0, t / dt)), i = Math.min(n - 2, Math.floor(f)), k = f - i, x = out[i]!, y = out[i + 1]!;
@@ -482,7 +501,7 @@ function trackCamera(shot: TrackShot, groundAt: GroundAt | undefined, e: (u: num
   return (u) => {
     // With a planned motion, seconds map to arc length through the speed profile (the shot's easing is not used).
     const time = u * shot.duration_s * (shot.motion?.timeScale ?? 1);
-    const s = shot.timing ? arcAt(shot.timing, time) : e(u) * (p.length - lead);
+    const s = shot.timing ? arcAt(shot.timing, time) : e(u) * sEnd;
     const f = frame(s);
     const { base, cx, cy, tx, ty } = f;
     let look = f.look;

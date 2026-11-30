@@ -1,0 +1,55 @@
+{
+  "_note": "E046: the shipyards tour as a director plan (iteration 4 of E046; the hand-made tour is demo/shots/shipyards.json, E036 to E038). Open on the Sasebo yard from the sea, move in, orbit it; travel down Sasebo Bay along the hotel to the Huis Ten Bosch tower and orbit it; travel between the Hario towers, through the Hario Strait, straight over Saikai to Oshima (not east of the Saikai bridges: the camera looked at the 01JE data hole there); orbit the Oshima cranes from the sea, rest, rise, rest. The footprints are drawn by hand around the hand tour's look-at points (the Oshima one is the line of cranes on the east quay); the places are the hand tour's waypoints. Compile with npm run plan:compile.",
+  "title": "Two shipyards: Sasebo and Oshima",
+  "intent": "A slow look at the Sasebo and Oshima shipyards: round the Sasebo yard, down Sasebo Bay past Huis Ten Bosch and round its tower, between the Hario towers, through the Hario Strait, over Saikai to Oshima, round its cranes from the sea, and up to see the yard on its island.",
+  "subjects": {
+    "sasebo-yard": { "name": "Sasebo shipyard at Tategami", "footprint": [[129.7170, 33.1530], [129.7250, 33.1545], [129.7275, 33.1490], [129.7230, 33.1455], [129.7165, 33.1475]], "look_at": [129.7215, 33.1505] },
+    "htb-tower": { "name": "the Domtoren of Huis Ten Bosch", "footprint": [[129.78583, 33.08435], [129.78623, 33.08435], [129.78623, 33.08470], [129.78583, 33.08470]], "look_at": [129.786030, 33.084524] },
+    "oshima-yard": { "name": "Oshima shipyard, the cranes on the east quay", "footprint": [[129.6280, 33.0485], [129.6340, 33.0485], [129.6340, 33.0495], [129.6280, 33.0495]], "look_at": [129.6320, 33.0490] }
+  },
+  "places": {
+    "mid-bay": { "name": "the middle of Sasebo Bay", "at": [129.733296, 33.115951] },
+    "htb-hill": { "name": "the hill of east Hario", "at": [129.7775, 33.0896] },
+    "hotel-n": { "name": "behind Hotel Okura JR Huis Ten Bosch", "at": [129.7905, 33.0945] },
+    "hotel-ne": { "name": "north-east of the hotel", "at": [129.7962, 33.0912] },
+    "hotel-e": { "name": "the canal, east of the hotel", "at": [129.7968, 33.0880] },
+    "hotel-w": { "name": "the canal, west of the hotel", "at": [129.7912, 33.0880] },
+    "hotel": { "name": "Hotel Okura JR Huis Ten Bosch", "at": [129.7939, 33.0896], "alt_m": 40 },
+    "hario-approach": { "name": "north of the Hario towers", "at": [129.747289, 33.074921] },
+    "hario-gap-north": { "name": "between the two northern Hario towers", "at": [129.751493, 33.067644] },
+    "hario-gap-south": { "name": "between the southern Hario towers", "at": [129.752201, 33.066419] },
+    "hario-strait": { "name": "the wide Hario Strait", "at": [129.7511, 33.0588] },
+    "saikai-narrows": { "name": "the narrows under the Saikai bridges", "at": [129.7566, 33.0556] },
+    "saikai-west": { "name": "over Saikai, west", "at": [129.719806, 33.040781] },
+    "saikai-far-west": { "name": "over Saikai, far west", "at": [129.675987, 33.041593] },
+    "oshima-bay": { "name": "the bay east of Oshima", "at": [129.6486, 33.0421] }
+  },
+  "defaults": { "pitch_deg": 75, "max_ground_flow": 0.4, "clearance_m": 100, "max_bearing_rate_dps": 3 },
+  "beats": [
+    { "purpose": "Open on the Sasebo yard from the sea: the whole yard and the harbour around it.", "subject": "sasebo-yard",
+      "framing": { "fill": 0.9 }, "motion": { "type": "hold" }, "timing": { "duration_s": 6 } },
+    { "purpose": "Move in over the water toward the docks.", "subject": "sasebo-yard", "framing": { "fill": 1.6 }, "motion": { "type": "dolly" } },
+    { "purpose": "Round the yard slowly the long way, closing in on the cranes and the dock, ending looking down the bay.", "subject": "sasebo-yard",
+      "framing": { "fill": 2.6, "fill_by": "width" }, "motion": { "type": "orbit", "sweep_deg": -291 } },
+    { "purpose": "Down Sasebo Bay, along the front of the hotel across the canal, to the tower.", "subject": "sasebo-to-htb",
+      "motion": { "type": "travel", "look_on_the_way": ["hotel"], "via": [
+        { "place": "mid-bay" }, { "place": "htb-hill" },
+        { "place": "hotel-n", "max_ground_flow": 0.2 }, { "place": "hotel-ne", "max_ground_flow": 0.2 },
+        { "place": "hotel-e", "height_m": 55, "max_ground_flow": 0.2 }, { "place": "hotel-w", "height_m": 55, "max_ground_flow": 0.2 }
+      ] } },
+    { "purpose": "Once round the tower of Huis Ten Bosch.", "subject": "htb-tower",
+      "framing": { "fill": 0.12, "fill_by": "width", "height_m": 120 }, "motion": { "type": "orbit", "sweep_deg": -360 } },
+    { "purpose": "Between the Hario towers, through the Hario Strait under the Saikai bridges, over Saikai to Oshima.", "subject": "htb-to-oshima",
+      "motion": { "type": "travel", "via": [
+        { "place": "hario-approach" },
+        { "place": "hario-gap-north", "height_m": 125 }, { "place": "hario-gap-south", "height_m": 125 },
+        { "place": "hario-strait", "height_m": 100 }, { "place": "saikai-narrows", "height_m": 100 },
+        { "place": "saikai-west" }, { "place": "saikai-far-west" }, { "place": "oshima-bay" }
+      ] } },
+    { "purpose": "Circle the Oshima cranes from the sea, below their tops.", "subject": "oshima-yard",
+      "framing": { "fill": 1.3, "fill_by": "width", "height_m": 100, "from": { "bearing_deg": 330 } }, "motion": { "type": "orbit", "sweep_deg": -140 } },
+    { "purpose": "A pause on the cranes.", "subject": "oshima-yard", "motion": { "type": "hold" }, "timing": { "duration_s": 4 } },
+    { "purpose": "Rise to close: the yard on its island.", "subject": "oshima-yard", "framing": { "height_m": 1500 }, "motion": { "type": "crane" } },
+    { "purpose": "The yard on its island.", "subject": "oshima-yard", "motion": { "type": "hold" }, "timing": { "duration_s": 5 } }
+  ]
+}

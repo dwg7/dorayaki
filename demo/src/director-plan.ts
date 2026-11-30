@@ -27,6 +27,12 @@ import { cameraModel, distanceForZoom, mercator, zoomForDistance, type View } fr
 import type { LngLat, Shot } from "./shot-player.js";
 
 export type PlanFrom = "sea" | { bearing_deg: number };
+/**
+ * How `fill` is measured: "frame", the larger of the footprint's share of the frame's width and height (E044); "width" (E046), its share
+ * of the width only. Seen low and oblique, the height share grows with the footprint's depth toward the camera and hardly changes with
+ * the distance (E046: a low orbit of the Oshima yard went from 805 m to 733 m for fill 2.6 to 3.4).
+ */
+export type FillBy = "frame" | "width";
 
 export interface PlanSubject {
   name: string;
@@ -36,12 +42,34 @@ export interface PlanSubject {
   look_at?: [number, number];
 }
 
+/** E046: a named point a travel passes (a strait, a gap between towers); `alt_m`, metres above sea level, is where the gaze goes when it is looked at on the way. */
+export interface PlanPlace { name: string; at: [number, number]; alt_m?: number }
+
+/**
+ * E046: one point of a travel's route. `height_m`: the camera's height above sea level there (else the highest ground along the legs
+ * either side plus `clearance_m`); `max_ground_flow`: a slower pace there; `round`: once round the place at `radius_m` (`sweep_deg`
+ * positive clockwise), entering on the side the route comes from.
+ */
+export interface PlanVia { place: string; height_m?: number; max_ground_flow?: number; round?: { radius_m: number; sweep_deg: number } }
+
+export type PlanMotion =
+  | { type: "hold" }
+  | { type: "dolly" }
+  /** E046: round the subject, `sweep_deg` (positive: the camera moves clockwise), at the framing's height; closes in from the joint's radius when it follows a travel. */
+  | { type: "orbit"; sweep_deg: number }
+  /** E046: from the beat before's subject to the next beat's, through `via`, looking ahead along the way (and at `look_on_the_way` as they pass). */
+  | { type: "travel"; via: PlanVia[]; look_on_the_way?: string[] }
+  /** E046: rise (or sink) above the subject to the framing's `height_m`. */
+  | { type: "crane" };
+
 export interface PlanBeat {
   /** Why the beat is there, in words (copied to the shot's `intent`). */
   purpose: string;
+  /** The subject (a travel's is the route's name: it goes from the beat before's subject to the next beat's). */
   subject: string;
-  framing: { fill: number; pitch_deg?: number; from?: PlanFrom };
-  motion: { type: "hold" } | { type: "dolly" };
+  /** `height_m` (E046): the camera's height above the subject's ground (orbit, crane). A travel has no framing. */
+  framing?: { fill?: number; fill_by?: FillBy; pitch_deg?: number; from?: PlanFrom; height_m?: number };
+  motion: PlanMotion;
   timing?: { duration_s?: number };
 }
 
@@ -49,7 +77,12 @@ export interface DirectorPlan {
   title: string;
   intent?: string;
   subjects: Record<string, PlanSubject>;
-  defaults?: { pitch_deg?: number; from?: PlanFrom; max_ground_flow?: number };
+  places?: Record<string, PlanPlace>;
+  /**
+   * `clearance_m` (E046): a travel's least height over the ground (default 100); `max_bearing_rate_dps` (E046): an orbit's turn rate
+   * (default 3 degrees per second, a slow look; director.md's comfort limit is 15).
+   */
+  defaults?: { pitch_deg?: number; from?: PlanFrom; max_ground_flow?: number; clearance_m?: number; max_bearing_rate_dps?: number };
   beats: PlanBeat[];
 }
 
@@ -67,7 +100,7 @@ export interface PlanDiagnostic { severity: "error" | "warning"; layer: PlanLaye
 /** What a beat compiled to, in real values (director.md: show what changed in real values after each recompile). */
 export interface BeatReport {
   beat: number;
-  motion: "hold" | "dolly";
+  motion: PlanMotion["type"];
   look_at: [number, number];
   bearing: number;
   pitch: number;
@@ -80,8 +113,15 @@ export interface BeatReport {
   camera_over_sea: boolean;
   /** Share of the line of sight's ground, camera to subject, that is sea. */
   sea_share: number;
-  fill: number;
-  duration_s: number;
+  fill: number | null;
+  /** Seconds; for an orbit and a travel the planned flight's (E031), filled in by the caller from the parsed shot (null until then). */
+  duration_s: number | null;
+  /** E046: the path's length (orbit, travel), metres. */
+  length_m?: number;
+  /** E046: a travel's lowest planned camera height over the ground at its points, metres. */
+  min_clearance_m?: number;
+  /** E046: the sweep an orbit flies (the plan's, adjusted to end facing the way out when a travel follows). */
+  sweep_deg?: number;
 }
 
 export interface CompileResult { shots: Shot[]; reports: BeatReport[]; diagnostics: PlanDiagnostic[] }
@@ -131,7 +171,7 @@ function densify(ring: ReadonlyArray<[number, number]>, step = 20): Array<[numbe
 }
 
 /** How much of the frame the footprint takes (the larger share of width and height) for a view; Infinity when a point is behind the camera. */
-export function fillOf(view: View, ring: ReadonlyArray<[number, number]>): number {
+export function fillOf(view: View, ring: ReadonlyArray<[number, number]>, by: FillBy = "frame"): number {
   const c = cameraModel(view);
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const [lng, lat] of ring) {
@@ -143,17 +183,17 @@ export function fillOf(view: View, ring: ReadonlyArray<[number, number]>): numbe
     const sy = ((rel[0] * c.up[0] + rel[1] * c.up[1] + rel[2] * c.up[2]) / depth) * c.pxPerUnit;
     x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
   }
-  return Math.max((x1 - x0) / view.width, (y1 - y0) / view.height);
+  return by === "width" ? (x1 - x0) / view.width : Math.max((x1 - x0) / view.width, (y1 - y0) / view.height);
 }
 
 /** The distance (metres, camera to look-at point) that gives the footprint `fill` of the frame. */
-export function distanceForFill(look: LngLat, centreZ: number, bearing: number, pitch: number, ring: ReadonlyArray<[number, number]>, fill: number, width: number, height: number): number {
+export function distanceForFill(look: LngLat, centreZ: number, bearing: number, pitch: number, ring: ReadonlyArray<[number, number]>, fill: number, width: number, height: number, by: FillBy = "frame"): number {
   const view = (zoom: number): View => ({ lng: look.lng, lat: look.lat, zoom, bearing, pitch, width, height, centreZ });
   // Fill grows with zoom; bisect the zoom between a far view and a near one.
   let lo = 6, hi = 22;
   for (let i = 0; i < 60; i++) {
     const mid = (lo + hi) / 2;
-    if (fillOf(view(mid), ring) < fill) lo = mid; else hi = mid;
+    if (fillOf(view(mid), ring, by) < fill) lo = mid; else hi = mid;
   }
   return distanceForZoom((lo + hi) / 2, height, look.lat);
 }
@@ -206,83 +246,351 @@ export function dollyDuration(d0: number, d1: number, maxGroundFlow: number, pit
   return Math.ceil(((EASE_IN_OUT_PEAK * Math.abs(Math.log(d1 / d0))) / (maxGroundFlow * Math.cos(pitchDeg * DEG))) * 10) / 10;
 }
 
+/** The bearing (degrees clockwise from north) from a toward b, in a's local frame. */
+function bearingTo(a: [number, number], b: [number, number]): number {
+  const [e, n] = local({ lng: a[0], lat: a[1] }, b);
+  return ((Math.atan2(e, n) / DEG) % 360 + 360) % 360;
+}
+function distanceTo(a: [number, number], b: [number, number]): number {
+  const [e, n] = local({ lng: a[0], lat: a[1] }, b);
+  return Math.hypot(e, n);
+}
+/** The point `d` metres from `p` toward `bearing`. */
+function toward(p: [number, number], bearing: number, d: number): [number, number] {
+  const q = unlocal({ lng: p[0], lat: p[1] }, Math.sin(bearing * DEG) * d, Math.cos(bearing * DEG) * d);
+  return [+q[0].toFixed(6), +q[1].toFixed(6)];
+}
+/** The footprint's fill for a camera `r` metres out (horizontally) and `h` metres up from the look-at point, looking toward `bearing`. */
+function fillAt(look: LngLat, centreZ: number, bearing: number, r: number, h: number, ring: ReadonlyArray<[number, number]>, ctx: CompileContext, by: FillBy = "frame"): number {
+  const distance = Math.hypot(r, h), pitch = Math.atan2(r, h) / DEG;
+  return fillOf({ lng: look.lng, lat: look.lat, zoom: zoomForDistance(distance, ctx.height, look.lat), bearing, pitch, width: ctx.width, height: ctx.height, centreZ }, ring, by);
+}
+/** E046: the horizontal stand-off that gives `fill` at a fixed camera height `h` (fill shrinks as the camera backs off). */
+export function radiusForFillAtHeight(look: LngLat, centreZ: number, bearing: number, h: number, ring: ReadonlyArray<[number, number]>, fill: number, ctx: CompileContext, by: FillBy = "frame"): number {
+  let lo = Math.log(5), hi = Math.log(50000);
+  for (let i = 0; i < 60; i++) {
+    const mid = (lo + hi) / 2;
+    if (fillAt(look, centreZ, bearing, Math.exp(mid), h, ring, ctx, by) > fill) lo = mid; else hi = mid;
+  }
+  return Math.exp((lo + hi) / 2);
+}
+/** Whether the camera `r` metres from the look-at point, opposite `bearing`, is over the sea, and the sea share of its line of sight's near half. */
+function sightOf(look: LngLat, bearing: number, r: number, ctx: CompileContext): { cameraAt: [number, number]; overSea: boolean; seaShare: number } {
+  const cameraAt = unlocal(look, -Math.sin(bearing * DEG) * r, -Math.cos(bearing * DEG) * r);
+  let sea = 0;
+  const n = 24;
+  for (let i = 0; i < n; i++) {
+    const k = 1 - (i + 0.5) / n / 2;
+    const p = unlocal(look, -Math.sin(bearing * DEG) * r * k, -Math.cos(bearing * DEG) * r * k);
+    if (ctx.isSea(p[0], p[1])) sea++;
+  }
+  return { cameraAt, overSea: ctx.isSea(cameraAt[0], cameraAt[1]), seaShare: sea / n };
+}
+
+/** E046: an orbit's geometry, solved before the beats around it (a travel needs the orbits at both its ends). */
+interface OrbitFrame {
+  look: LngLat; centreZ: number;
+  /** Camera height above the look-at point's ground. */
+  h: number;
+  /** Horizontal stand-off at the start and the end. */
+  r0: number; r1: number;
+  /** View bearings (MapLibre's: the direction the camera looks) at the start and the end. */
+  start: number; end: number;
+  /** The sweep flown (the plan's, adjusted to end facing the way out when a travel follows). */
+  sweep: number;
+}
+
+/** The highest ground on the line from a to b, sampled every `step` metres (unknown ground counts as 0). */
+function highestGround(a: [number, number], b: [number, number], ctx: CompileContext, step = 50): number {
+  const o = { lng: a[0], lat: a[1] };
+  const [e, n] = local(o, b);
+  const k = Math.max(1, Math.ceil(Math.hypot(e, n) / step));
+  let top = -Infinity;
+  for (let i = 0; i <= k; i++) {
+    const p = unlocal(o, (e * i) / k, (n * i) / k);
+    top = Math.max(top, ctx.ground(p[0], p[1]) ?? 0);
+  }
+  return top;
+}
+
+const round1 = (x: number): number => Math.round(x * 10) / 10;
+/** E046: an orbit's path points, degrees apart. */
+const ORBIT_STEP_DEG = 5;
+/** E046: a travel's final straight leg into the next orbit's start, metres (the hand-made shipyards tour's). */
+const ARRIVAL_LEG_M = 500;
+/** E046: a round (a full turn on a travel), path points degrees apart. */
+const ROUND_STEP_DEG = 35;
+export const DEFAULT_CLEARANCE_M = 100;
+export const DEFAULT_MAX_BEARING_RATE_DPS = 3;
+
 export function compilePlan(plan: DirectorPlan, ctx: CompileContext): CompileResult {
   const diagnostics: PlanDiagnostic[] = [];
   const shots: Shot[] = [];
   const reports: BeatReport[] = [];
   const maxGroundFlow = plan.defaults?.max_ground_flow ?? DEFAULT_MAX_GROUND_FLOW;
+  const clearance = plan.defaults?.clearance_m ?? DEFAULT_CLEARANCE_M;
+  const bearingRate = plan.defaults?.max_bearing_rate_dps ?? DEFAULT_MAX_BEARING_RATE_DPS;
   const bearings = new Map<string, number>(); // subject + side -> bearing
-  let prev: { subject: string; look: LngLat; bearing: number; pitch: number; distance: number } | null = null;
-  if (!plan.beats.length) diagnostics.push({ severity: "error", layer: "plan", beat: null, message: "the plan has no beats" });
-  plan.beats.forEach((beat, i) => {
-    const subject = plan.subjects[beat.subject];
-    if (!subject) {
-      diagnostics.push({ severity: "error", layer: "subject", beat: i, message: `unknown subject "${beat.subject}" (the plan names ${Object.keys(plan.subjects).join(", ") || "none"})` });
-      return;
-    }
-    if (subject.footprint.length < 3) {
-      diagnostics.push({ severity: "error", layer: "subject", beat: i, message: `subject "${beat.subject}" needs a footprint of at least 3 points` });
-      return;
-    }
-    if (!(beat.framing.fill > 0)) {
-      diagnostics.push({ severity: "error", layer: "framing", beat: i, message: "fill must be positive" });
-      return;
-    }
-    const ring = densify(subject.footprint);
+  const err = (layer: PlanLayer, beat: number | null, message: string): void => { diagnostics.push({ severity: "error", layer, beat, message }); };
+  const warn = (layer: PlanLayer, beat: number | null, message: string): void => { diagnostics.push({ severity: "warning", layer, beat, message }); };
+  const lookOf = (subject: PlanSubject): LngLat => {
     const [lng, lat] = subject.look_at ?? centroid(subject.footprint);
-    const look = { lng: +lng.toFixed(6), lat: +lat.toFixed(6) };
+    return { lng: +lng.toFixed(6), lat: +lat.toFixed(6) };
+  };
+  const placeAt = (name: string): PlanPlace | undefined => plan.places?.[name];
+
+  // Where the beat before left the camera (null after a travel: the orbit after it starts where the travel ends).
+  type Prev = { subject: string; look: LngLat; bearing: number; pitch: number; distance: number; r: number; h: number };
+  let prev: Prev | null = null;
+  // Orbits are solved on demand: a travel joins the orbit before it to the orbit after it, and needs both.
+  const frames = new Map<number, OrbitFrame | null>();
+  const frameOf = (i: number): OrbitFrame | null => {
+    if (frames.has(i)) return frames.get(i)!;
+    frames.set(i, null); // no cycles
+    const beat = plan.beats[i];
+    const subject = beat ? plan.subjects[beat.subject] : undefined;
+    if (!beat || beat.motion.type !== "orbit" || !subject || subject.footprint.length < 3) return null;
+    const ring = densify(subject.footprint);
+    const look = lookOf(subject);
     const centreZ = ctx.ground(look.lng, look.lat) ?? 0;
-    let pitch = beat.framing.pitch_deg ?? plan.defaults?.pitch_deg ?? DEFAULT_PITCH_DEG;
-    const from = beat.framing.from ?? plan.defaults?.from ?? "sea";
-    let p: Placement | null;
-    if (beat.motion.type === "dolly") {
-      if (!prev || prev.subject !== beat.subject) {
-        diagnostics.push({ severity: "error", layer: "motion", beat: i, message: "a dolly continues the beat before it on the same subject (v0)" });
-        return;
+    const next = plan.beats[i + 1], prevBeat = plan.beats[i - 1];
+    const firstVia = next?.motion.type === "travel" ? placeAt(next.motion.via[0]?.place ?? "") : undefined;
+    // E046: when a travel follows, the sweep changes by the least angle (under 180 degrees) that ends the orbit looking out along the
+    // travel's first leg: a corner there was rounded off and moved the travel's first look-at 14 m off the subject (a 2 degree jump).
+    const sweepFrom = (start: number): number => {
+      const asked = (beat.motion as { sweep_deg: number }).sweep_deg;
+      if (!firstVia) return asked;
+      const exit = bearingTo([look.lng, look.lat], firstVia.at);
+      return asked + (((((exit - (start + asked)) % 360) + 540) % 360) - 180);
+    };
+    // E046: an orbit that continues a hold, dolly or crane on the same subject starts where it left the camera (its bearing, height and
+    // stand-off) and, without a fill, keeps that stand-off.
+    const here = prev as Prev | null;
+    if (prevBeat && prevBeat.motion.type !== "travel" && prevBeat.motion.type !== "orbit" && here && here.subject === beat.subject) {
+      const fillGiven = beat.framing?.fill;
+      const start = ((here.bearing % 360) + 360) % 360, sweep = sweepFrom(start), end = (((start + sweep) % 360) + 360) % 360;
+      const r1 = fillGiven !== undefined && fillGiven > 0 ? radiusForFillAtHeight(look, centreZ, end, here.h, ring, fillGiven, ctx, beat.framing?.fill_by ?? "frame") : here.r;
+      const f: OrbitFrame = { look, centreZ, h: Math.round(here.h), r0: Math.round(here.r), r1: Math.round(r1), start, end, sweep };
+      frames.set(i, f);
+      return f;
+    }
+    const sweep0 = beat.motion.sweep_deg;
+    const fill = beat.framing?.fill;
+    if (!(fill !== undefined && fill > 0)) { err("framing", i, "an orbit needs framing.fill"); return null; }
+    const fillBy: FillBy = beat.framing?.fill_by ?? "frame";
+    // The view bearing at the start: an explicit side; else ending looking out along the way the next travel leaves; else over the sea.
+    const from = beat.framing?.from;
+    const pitch0 = beat.framing?.pitch_deg ?? plan.defaults?.pitch_deg ?? DEFAULT_PITCH_DEG;
+    // E046: after a travel, the orbit starts on the side the travel arrives from (the camera looking from its last place toward the
+    // subject); starting on the side facing the way out made the travel overshoot and turn back (48 degrees per second at the tower).
+    const arrivingFrom = prevBeat?.motion.type === "travel" ? placeAt(prevBeat.motion.via[prevBeat.motion.via.length - 1]?.place ?? "") : undefined;
+    let start: number;
+    if (from !== undefined && from !== "sea") start = from.bearing_deg;
+    else if (from === undefined && arrivingFrom) start = bearingTo(arrivingFrom.at, [look.lng, look.lat]);
+    else if (from === undefined && firstVia) start = bearingTo([look.lng, look.lat], firstVia.at) - sweep0;
+    else {
+      const s = seaBearing(look, centreZ, pitch0, ring, fill, ctx);
+      if (!s) { err("framing", i, `no bearing puts the camera over the sea at fill ${fill}`); return null; }
+      start = s.bearing;
+    }
+    start = ((start % 360) + 360) % 360;
+    const sweep = sweepFrom(start);
+    const end = (((start + sweep) % 360) + 360) % 360;
+    // The height and the final stand-off from the fill, at the end's bearing (where the orbit comes to rest).
+    let h: number, r1: number;
+    if (beat.framing?.height_m !== undefined) {
+      h = beat.framing.height_m;
+      r1 = radiusForFillAtHeight(look, centreZ, end, h, ring, fill, ctx, fillBy);
+    } else {
+      const d = distanceForFill(look, centreZ, end, pitch0, ring, fill, ctx.width, ctx.height, fillBy);
+      h = d * Math.cos(pitch0 * DEG); r1 = d * Math.sin(pitch0 * DEG);
+    }
+    // An orbit keeps its stand-off; the travel before it brings the camera there (its lead goes from one orbit's radius to the next's).
+    const f: OrbitFrame = { look, centreZ, h: Math.round(h), r0: Math.round(r1), r1: Math.round(r1), start, end, sweep };
+    frames.set(i, f);
+    return f;
+  };
+
+  if (!plan.beats.length) err("plan", null, "the plan has no beats");
+  plan.beats.forEach((beat, i) => {
+    const m = beat.motion;
+    if (m.type === "travel") {
+      const a = frameOf(i - 1), b = frameOf(i + 1);
+      if (!a || !b) { err("motion", i, "a travel joins an orbit before it to an orbit after it (E046)"); prev = null; return; }
+      const L = a.r1, hA = a.h;
+      const S: [number, number] = [a.look.lng, a.look.lat], O: [number, number] = [b.look.lng, b.look.lat];
+      // The camera starts where the orbit before ended (L from S, looking at S) and ends where the orbit after starts (L from O).
+      const W = toward(S, a.end + 180, L);
+      // The lead goes from L (the orbit before's stand-off) to Le (the orbit after's): the player's `lead_end_m`.
+      const Le = b.r0;
+      const Qj = toward(O, b.start + 180, Le), Qa = toward(O, b.start + 180, Le + ARRIVAL_LEG_M);
+      type Pt = { at: [number, number]; cam: number | null; flow: number; name: string };
+      const pts: Pt[] = [{ at: W, cam: a.centreZ + hA, flow: maxGroundFlow, name: "start" }, { at: S, cam: a.centreZ + hA, flow: maxGroundFlow, name: plan.beats[i - 1]!.subject }];
+      for (const v of m.via) {
+        const pl = placeAt(v.place);
+        if (!pl) { err("motion", i, `unknown place "${v.place}" (the plan names ${Object.keys(plan.places ?? {}).join(", ") || "none"})`); continue; }
+        const flow = v.max_ground_flow ?? maxGroundFlow;
+        if (v.round) {
+          const entry = bearingTo(pl.at, pts[pts.length - 1]!.at);
+          const n = Math.max(1, Math.floor(Math.abs(v.round.sweep_deg) / ROUND_STEP_DEG));
+          for (let k = 0; k <= n; k++) {
+            const ang = entry + (v.round.sweep_deg * k) / n;
+            pts.push({ at: toward(pl.at, ang, v.round.radius_m), cam: v.height_m ?? null, flow, name: `${v.place} ${Math.round(((ang % 360) + 360) % 360)}` });
+          }
+        } else pts.push({ at: pl.at, cam: v.height_m ?? null, flow, name: v.place });
       }
+      // A point 1 m before the joint at the joint's height pins it: the player rounds corners over up to half of each leg, and a corner at
+      // the joint blended the last leg's heights (up to the subject's ground) into the camera's (E046: the camera ended 7 m high).
+      const Qp = toward(O, b.start + 180, Le + 1);
+      // The straight arrival leg only when the last place is farther out than it: a closer one would make the route double back.
+      const lastAt = pts[pts.length - 1]!.at;
+      const lastOut = distanceTo(O, lastAt);
+      if (lastOut > Le + ARRIVAL_LEG_M + 100) pts.push({ at: Qa, cam: null, flow: maxGroundFlow, name: "arrival" });
+      else if (lastOut < Le + 50) warn("motion", i, `the last place (${pts[pts.length - 1]!.name}) is within ${Math.round(Le + 50)} m of ${plan.beats[i + 1]!.subject}, inside the orbit's stand-off: the route turns back to the joint`);
+      pts.push(
+        { at: Qp, cam: b.centreZ + b.h, flow: maxGroundFlow, name: "joint" },
+        { at: Qj, cam: b.centreZ + b.h, flow: maxGroundFlow, name: "joint" }, { at: O, cam: b.centreZ + b.h, flow: maxGroundFlow, name: plan.beats[i + 1]!.subject },
+      );
+      // Auto heights: the highest ground on the legs either side, plus the clearance.
+      const cams = pts.map((p, k) => p.cam ?? Math.round(Math.max(highestGround(pts[Math.max(0, k - 1)]!.at, p.at, ctx), highestGround(p.at, pts[Math.min(pts.length - 1, k + 1)]!.at, ctx)) + clearance));
+      const groundAt = pts.map((p) => ctx.ground(p.at[0], p.at[1]) ?? 0);
+      // Path heights are camera heights less the constant alt_m (the orbit before's height, so the pitch is continuous at the start);
+      // the two look-at points lie on their ground.
+      const path = pts.map((p, k): [number, number, number] => [p.at[0], p.at[1], round1(cams[k]! - hA)]);
+      path[1]![2] = round1(a.centreZ); path[path.length - 1]![2] = round1(b.centreZ);
+      const speeds = pts.map((p, k) => Math.max(5, Math.round(p.flow * Math.max(30, cams[k]! - groundAt[k]!))));
+      const clears = pts.map((_, k) => cams[k]! - groundAt[k]!);
+      const camPoints = clears.slice(0, -1); // the camera never stands at the last point (it stops L before it)
+      const minClear = Math.min(...camPoints);
+      if (minClear < clearance / 2) warn("motion", i, `the camera passes ${Math.round(minClear)} m over the ground at ${pts[camPoints.indexOf(minClear)]!.name} (DEM ground; structures are not in it)`);
+      const pois = (m.look_on_the_way ?? []).map((name): number[] | null => {
+        const pl = placeAt(name);
+        if (pl) return [pl.at[0], pl.at[1], pl.alt_m ?? ctx.ground(pl.at[0], pl.at[1]) ?? 0];
+        const s = plan.subjects[name];
+        if (s) { const l = lookOf(s); return [l.lng, l.lat, ctx.ground(l.lng, l.lat) ?? 0]; }
+        err("motion", i, `look_on_the_way: unknown place or subject "${name}"`);
+        return null;
+      }).filter((p): p is number[] => p !== null);
+      let length = 0;
+      for (let k = 1; k < pts.length; k++) length += distanceTo(pts[k - 1]!.at, pts[k]!.at);
+      shots.push({
+        type: "track", subject: beat.subject, intent: beat.purpose, path, speeds_mps: speeds, offset_m: 0, alt_m: hA, lead_m: L, ...(Le !== L ? { lead_end_m: Le } : {}),
+        ...(pois.length ? { pois, pois_near_m: 300, pois_far_m: 600 } : {}),
+        motion: { cruise_mps: Math.max(...speeds), lateral_accel_mps2: 3, accel_mps2: 2.5, heading_dps: 10, round_m: 150, time_scale: 1 },
+      } as unknown as Shot);
+      const sight = sightOf(b.look, b.start, Le, ctx);
+      reports.push({
+        beat: i, motion: "travel", look_at: O, bearing: Math.round(b.start), pitch: round1(Math.atan2(Le, b.h) / DEG), range_m: Math.round(Math.hypot(Le, b.h)), height_m: b.h,
+        camera_at: [+Qj[0].toFixed(5), +Qj[1].toFixed(5)], camera_over_sea: sight.overSea, sea_share: +sight.seaShare.toFixed(2), fill: null, duration_s: null,
+        length_m: Math.round(length), min_clearance_m: Math.round(minClear),
+      });
+      prev = null; // the next beat is the orbit, which starts where the travel ends
+      return;
+    }
+    const subject = plan.subjects[beat.subject];
+    if (!subject) { err("subject", i, `unknown subject "${beat.subject}" (the plan names ${Object.keys(plan.subjects).join(", ") || "none"})`); return; }
+    if (subject.footprint.length < 3) { err("subject", i, `subject "${beat.subject}" needs a footprint of at least 3 points`); return; }
+    if (m.type === "orbit") {
+      const f = frameOf(i);
+      if (!f) { if (!diagnostics.some((d) => d.beat === i)) err("framing", i, "the orbit could not be placed"); return; }
+      const sweep = f.sweep;
+      const n = Math.max(1, Math.ceil(Math.abs(sweep) / ORBIT_STEP_DEG));
+      const S: [number, number] = [f.look.lng, f.look.lat];
+      // The camera's places: from the start's side round by the sweep, the stand-off going from r0 to r1.
+      // Heights: the subject's ground at every point, so the camera is `h` above the subject (as the travel at the joint has it), not
+      // above the ground under the camera (E046: the two differed by 10 m at the Oshima quay, a jump at the joint).
+      const path = Array.from({ length: n + 1 }, (_, k): [number, number, number] => [...toward(S, f.start + 180 + (sweep * k) / n, f.r0 + ((f.r1 - f.r0) * k) / n), round1(f.centreZ)]);
+      let length = 0;
+      for (let k = 1; k < path.length; k++) length += distanceTo([path[k - 1]![0], path[k - 1]![1]], [path[k]![0], path[k]![1]]);
+      const cruise = Math.max(5, Math.round(bearingRate * DEG * Math.max(f.r0, f.r1)));
+      const pitchEnd = Math.atan2(f.r1, f.h) / DEG, pitchStart = Math.atan2(f.r0, f.h) / DEG;
+      shots.push({
+        type: "track", subject: beat.subject, intent: beat.purpose, path, offset_m: 0, alt_m: f.h, lead_m: 0, look_at: { ...f.look, alt: round1(f.centreZ) },
+        max_pitch_deg: Math.min(89, Math.ceil(Math.max(pitchStart, pitchEnd) + 4)),
+        motion: { cruise_mps: cruise, lateral_accel_mps2: 2, accel_mps2: 1, heading_dps: round1(bearingRate * 1.5), round_m: 0, time_scale: 1 },
+      } as unknown as Shot);
+      const sight = sightOf(f.look, f.end, f.r1, ctx);
+      reports.push({
+        beat: i, motion: "orbit", look_at: S, bearing: Math.round(f.end), pitch: round1(pitchEnd), range_m: Math.round(Math.hypot(f.r1, f.h)), height_m: f.h,
+        camera_at: [+sight.cameraAt[0].toFixed(5), +sight.cameraAt[1].toFixed(5)], camera_over_sea: sight.overSea, sea_share: +sight.seaShare.toFixed(2),
+        fill: beat.framing?.fill ?? null, duration_s: null, length_m: Math.round(length), sweep_deg: Math.round(sweep),
+      });
+      prev = { subject: beat.subject, look: f.look, bearing: f.end, pitch: pitchEnd, distance: Math.hypot(f.r1, f.h), r: f.r1, h: f.h };
+      return;
+    }
+    if (m.type === "crane") {
+      const h1 = beat.framing?.height_m;
+      if (!prev || prev.subject !== beat.subject) { err("motion", i, "a crane continues the beat before it on the same subject (E046)"); return; }
+      if (!(h1 !== undefined && h1 > 0)) { err("framing", i, "a crane needs framing.height_m"); return; }
+      // Planned like a dolly: the height's log rate with easeInOut peaks at 3 |ln(h1/h0)| / T, kept under the ground-flow limit.
+      const planned = Math.ceil(((EASE_IN_OUT_PEAK * Math.abs(Math.log(h1 / prev.h))) / maxGroundFlow) * 10) / 10;
+      let duration = beat.timing?.duration_s;
+      if (duration !== undefined && duration < planned) warn("timing", i, `duration ${duration} s is faster than the ground-flow limit allows (${planned} s); ${planned} s used`);
+      duration = Math.max(duration ?? 0, planned);
+      shots.push({ type: "crane", subject: beat.subject, intent: beat.purpose, look_at: prev.look, to: { alt_m: h1 }, duration_s: duration, easing: "easeInOut" } as unknown as Shot);
+      const pitch = Math.atan2(prev.r, h1) / DEG;
+      const sight = sightOf(prev.look, prev.bearing, prev.r, ctx);
+      reports.push({
+        beat: i, motion: "crane", look_at: [prev.look.lng, prev.look.lat], bearing: Math.round(prev.bearing), pitch: round1(pitch), range_m: Math.round(Math.hypot(prev.r, h1)), height_m: h1,
+        camera_at: [+sight.cameraAt[0].toFixed(5), +sight.cameraAt[1].toFixed(5)], camera_over_sea: sight.overSea, sea_share: +sight.seaShare.toFixed(2), fill: null, duration_s: duration,
+      });
+      prev = { ...prev, pitch, distance: Math.hypot(prev.r, h1), h: h1 };
+      return;
+    }
+    // E046: a hold without a fill rests where the beat before on the same subject left the camera (a pause after an orbit or a crane).
+    if (m.type === "hold" && beat.framing?.fill === undefined && prev && prev.subject === beat.subject) {
+      const duration = beat.timing?.duration_s;
+      if (!(duration !== undefined && duration > 0)) { err("timing", i, "a hold needs timing.duration_s"); return; }
+      const range = Math.round(prev.distance * 10) / 10;
+      shots.push({ type: "hold", subject: beat.subject, intent: beat.purpose, look_at: prev.look, camera: { bearing: +prev.bearing.toFixed(2), pitch: +prev.pitch.toFixed(2), range_m: range }, duration_s: duration, easing: "linear" } as Shot);
+      const sight = sightOf(prev.look, prev.bearing, prev.r, ctx);
+      reports.push({
+        beat: i, motion: "hold", look_at: [prev.look.lng, prev.look.lat], bearing: Math.round(prev.bearing), pitch: round1(prev.pitch), range_m: Math.round(range), height_m: Math.round(prev.h),
+        camera_at: [+sight.cameraAt[0].toFixed(5), +sight.cameraAt[1].toFixed(5)], camera_over_sea: sight.overSea, sea_share: +sight.seaShare.toFixed(2), fill: null, duration_s: duration,
+      });
+      return;
+    }
+    // hold and dolly (E044)
+    const fill = beat.framing?.fill;
+    if (!(fill !== undefined && fill > 0)) { err("framing", i, "fill must be positive"); return; }
+    const ring = densify(subject.footprint);
+    const look = lookOf(subject);
+    const centreZ = ctx.ground(look.lng, look.lat) ?? 0;
+    let pitch = beat.framing?.pitch_deg ?? plan.defaults?.pitch_deg ?? DEFAULT_PITCH_DEG;
+    const from = beat.framing?.from ?? plan.defaults?.from ?? "sea";
+    let p: Placement | null;
+    if (m.type === "dolly") {
+      if (!prev || prev.subject !== beat.subject) { err("motion", i, "a dolly continues the beat before it on the same subject (v0)"); return; }
       pitch = prev.pitch;
-      p = place(look, centreZ, prev.bearing, pitch, ring, beat.framing.fill, ctx);
+      p = place(look, centreZ, prev.bearing, pitch, ring, fill, ctx);
     } else {
       const sideKey = `${beat.subject} ${JSON.stringify(from)}`;
       const known = bearings.get(sideKey);
-      if (known !== undefined) p = place(look, centreZ, known, pitch, ring, beat.framing.fill, ctx);
-      else if (from === "sea") p = seaBearing(look, centreZ, pitch, ring, beat.framing.fill, ctx);
-      else p = place(look, centreZ, from.bearing_deg, pitch, ring, beat.framing.fill, ctx);
-      if (!p) {
-        diagnostics.push({ severity: "error", layer: "framing", beat: i, message: `no bearing puts the camera over the sea at fill ${beat.framing.fill} and pitch ${pitch} (try a larger fill or another side)` });
-        return;
-      }
+      if (known !== undefined) p = place(look, centreZ, known, pitch, ring, fill, ctx);
+      else if (from === "sea") p = seaBearing(look, centreZ, pitch, ring, fill, ctx);
+      else p = place(look, centreZ, from.bearing_deg, pitch, ring, fill, ctx);
+      if (!p) { err("framing", i, `no bearing puts the camera over the sea at fill ${fill} and pitch ${pitch} (try a larger fill or another side)`); return; }
       bearings.set(sideKey, p.bearing);
     }
-    if (!p.overSea && from === "sea") {
-      diagnostics.push({ severity: "warning", layer: "framing", beat: i, message: `the camera ends over land (${p.cameraAt[0].toFixed(5)}, ${p.cameraAt[1].toFixed(5)}), not the sea` });
-    }
+    if (!p.overSea && from === "sea") warn("framing", i, `the camera ends over land (${p.cameraAt[0].toFixed(5)}, ${p.cameraAt[1].toFixed(5)}), not the sea`);
     const range = Math.round(p.distance);
     let duration = beat.timing?.duration_s;
-    if (beat.motion.type === "dolly") {
+    if (m.type === "dolly") {
       const planned = dollyDuration(prev!.distance, range, maxGroundFlow, pitch);
-      if (duration !== undefined && duration < planned) {
-        diagnostics.push({ severity: "warning", layer: "timing", beat: i, message: `duration ${duration} s is faster than the ground-flow limit allows (${planned} s); ${planned} s used` });
-      }
+      if (duration !== undefined && duration < planned) warn("timing", i, `duration ${duration} s is faster than the ground-flow limit allows (${planned} s); ${planned} s used`);
       duration = Math.max(duration ?? 0, planned);
-      if (duration === 0) {
-        diagnostics.push({ severity: "warning", layer: "motion", beat: i, message: "the dolly does not move (same framing as the beat before); dropped" });
-        return;
-      }
+      if (duration === 0) { warn("motion", i, "the dolly does not move (same framing as the beat before); dropped"); return; }
       shots.push({ type: "dolly", subject: beat.subject, intent: beat.purpose, look_at: look, to: { range_m: range }, duration_s: duration, easing: "easeInOut" } as Shot);
     } else {
-      if (!(duration !== undefined && duration > 0)) {
-        diagnostics.push({ severity: "error", layer: "timing", beat: i, message: "a hold needs timing.duration_s" });
-        return;
-      }
+      if (!(duration !== undefined && duration > 0)) { err("timing", i, "a hold needs timing.duration_s"); return; }
       shots.push({ type: "hold", subject: beat.subject, intent: beat.purpose, look_at: look, camera: { bearing: p.bearing, pitch, range_m: range }, duration_s: duration, easing: "linear" } as Shot);
     }
     reports.push({
-      beat: i, motion: beat.motion.type, look_at: [look.lng, look.lat], bearing: p.bearing, pitch, range_m: range,
+      beat: i, motion: m.type, look_at: [look.lng, look.lat], bearing: p.bearing, pitch, range_m: range,
       height_m: Math.round(range * Math.cos(pitch * DEG)), camera_at: [+p.cameraAt[0].toFixed(5), +p.cameraAt[1].toFixed(5)],
-      camera_over_sea: p.overSea, sea_share: +p.seaShare.toFixed(2), fill: beat.framing.fill, duration_s: duration,
+      camera_over_sea: p.overSea, sea_share: +p.seaShare.toFixed(2), fill, duration_s: duration,
     });
-    prev = { subject: beat.subject, look, bearing: p.bearing, pitch, distance: range };
+    prev = { subject: beat.subject, look, bearing: p.bearing, pitch, distance: range, r: range * Math.sin(pitch * DEG), h: range * Math.cos(pitch * DEG) };
   });
   return { shots, reports, diagnostics };
 }

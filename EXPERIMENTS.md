@@ -2682,6 +2682,102 @@ None by this experiment; the procedure is proven up to the archive (nothing uplo
 --projects --min-mb --max-mb`, the `sheetCode` fix, and the report of `produce:opennagasaki` now lists z6 to z12. Open for hfu: rebuild
 01JE's z17 under D31 (and the two Hirado-Matsuura sheets) before or with the Nagasaki-city stage.
 
+## E046: the shipyards tour as a director plan: orbit, travel, crane (2026-11-30)
+
+### Question
+director.md's next step after E044 (hfu, 2026-11-30): mature the camera planning on the established shipyards tour before the scene
+index. Can the hand-made shipyards tour (demo/shots/shipyards.json, E036 to E038: three joined tracks and a crane) be written as a
+director plan, compiled, and come out at least as good by the linter and the flight log? And which vocabulary does it need? hfu asked for
+a tour that uses the vocabulary richly (moving from subject to subject, orbiting, travelling along a route), reached by many loops of
+prototype and measurement.
+
+### What was added
+Director plan v1 (`demo/src/director-plan.ts`), on top of E044's hold and dolly:
+
+- `orbit` (`sweep_deg`, positive clockwise): round the subject at the framing's height and stand-off. The start side is explicit
+  (`from`), or the side a travel arrives from, or set so the orbit ends looking out along the next travel's first leg, or over the sea.
+  When a travel follows, the sweep changes by the least angle that ends the orbit facing the way out. After a hold, dolly or crane on the
+  same subject it starts where that beat left the camera. The speed is planned: `max_bearing_rate_dps` (default 3 degrees per second).
+- `travel` (`via` places, `look_on_the_way`): from the orbit before to the orbit after, through named `places`. A place may fix the
+  camera's height (`height_m`), slow the pace (`max_ground_flow`), or be gone `round` once. Other heights are the highest DEM ground on the
+  legs either side plus `clearance_m` (default 100 m); the speed at each point is the ground-flow limit times the height over the
+  ground. The joints are computed: the travel starts where the orbit before ended and ends where the orbit after starts.
+- `crane` (`framing.height_m`): rise or sink over the subject, its duration from the ground-flow limit as a dolly's is.
+- A hold without a fill rests where the beat before left the camera.
+- `framing.fill_by: "width"`: fill measured by the frame's width only (below).
+
+The player (`demo/src/shot-player.ts`) gained two things:
+
+- a track's `lead_end_m` (the look-ahead changes linearly from `lead_m`, so a travel can join two orbits of different radii);
+- a track's `look_at.alt` (the look-at height from the script, so both sides of a joint take their heights from one source).
+
+It also lost a defect: the offset that points of interest put on the gaze now fades out over a track's first and last 3 s.
+
+### Loops (each measured with `npm run lint:tour` over the 01JE tileset and `npm run measure:flight`; data in `data/e046/`)
+
+1. **i1, the hand tour reproduced**: orbit, travel (with the tower as a round inside it), orbit, crane. The fills were calibrated to the
+   hand radii (600 m, 420 m). The joints came out at the hand tour's points to the metre.
+   - Two findings. First, at a low oblique view (pitch 80 to 85 degrees) the frame-height share of a footprint is set by its near edge
+     and hardly follows the distance: for the Oshima yard, fill 2.6 to 3.4 moved the range only from 805 m to 733 m. Fill by width
+     follows it (fill 0.5 to 1.5: range 1,909 m to 823 m), hence `fill_by: "width"`.
+   - Second, the Oshima subject is the line of cranes, not the whole yard: with the yard's footprint the cranes needed fill 4.5.
+   - Second defect: a joint jumped (acceleration 728 m/s², jerk 14,541 against the hand's 55 and 1,040). The orbit took its height over
+     the DEM under the camera, the travel over the subject (-12 m at the Oshima quay). Fixed with path heights at the subject's ground and
+     `look_at.alt`.
+   - The camera still ended 7 m high: the player's corner rounding blends heights across a vertex even where the corner is straight.
+     Fixed by a point 1 m before the joint at the joint's height (i1b: acceleration 34 m/s²).
+2. **i2, the tower as a subject** (travel, orbit, travel). Three joint defects found and fixed in turn:
+   - the hotel, a point of interest still in reach as the travel ended, pulled its last look-at 290 m off the tower (look-at 2,901 m/s);
+     fixed in the player, the gaze offset fading out at both ends;
+   - the tower orbit started on the side facing the way out, and the travel overshot and turned back (bearing 48, then 432 degrees per
+     second). Fixed: an orbit after a travel starts on the side it arrives from, and the look-ahead goes from one orbit's radius to the
+     next's (`lead_end_m`) instead of forcing every orbit to the first one's radius;
+   - a full turn ending away from the exit put a corner at the tower, rounded off, and the next travel's first look-at landed 14 m off (a
+     2 degree jump). Fixed: the sweep ends facing the way out (-360 became -338).
+3. **i3, the vocabulary at full**: hold and dolly on the Sasebo yard from the sea, the orbit on from there (-291 degrees, the long way),
+   travel, the tower orbit, travel, the Oshima orbit, a hold, the crane, a hold. Ten shots, no cut. Stills from the frame renderer at nine
+   moments (`data/e046/stills-i3.jpg`, the live 40 MB budget):
+   - the beats read as meant; the Sasebo and Oshima orbits and the hotel pan are the strongest;
+   - weaker: between the Hario towers the camera is low over coarse land splats, and on the arrival at Oshima the cranes sit at the top
+     edge of the frame.
+   - All 8 linter warnings were one place, the 01JE data hole east of the Saikai bridges (NOTES.md, 2026-11-30), looked at during the right
+     turn there.
+4. **i4, the route past the hole**: i3 without the detour east of the bridges and the turn (straight from the narrows over Saikai). This
+   is `demo/plans/shipyards.json`, compiled through the linter gate (D33, proposed) into `demo/shots/shipyards-plan.json`.
+
+| Tour | Shots | Duration | Tiles (MB) | Lowest clearance | Linter | Bearing max | Accel max | Jerk max |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| hand (shipyards.json) | 4 | 969 s | 3,703 (3,751) | 54.7 m | 0 errors, 9 warnings | 10.2 deg/s | 55.1 m/s² | 1,040 m/s³ |
+| i1 (reproduction) | 4 | 1,042 s | 3,773 (3,855) | 54.7 m | 0, 8 | 10.4 | 727.8 (joint) | 14,541 |
+| i1b (joint fixed) | 4 | 1,042 s | 3,778 (3,862) | 54.7 m | 0, 8 | 10.4 | 41.7 | 761 |
+| i2 (tower as a subject) | 6 | 1,064 s | 3,605 (3,669) | 54.7 m | 0, 10 | 14.0 | 42.0 | 761 |
+| i3 (full vocabulary) | 10 | 1,110 s | 3,743 (3,792) | 54.7 m | 0, 8 | 14.0 | 48.6 | 912 |
+| i4 (past the hole) | 10 | 1,078 s | 3,568 (3,658) | 54.7 m | 0, 0 | 14.0 | 48.6 | 912 |
+
+The lowest clearance, 54.7 m, is the hotel pan's 55 m, given by hand in both. Flight-log peaks of i2 to i4 are after their fixes; a
+full-EDF fetch on an 8 MB/s link needs about 6.5 s of waiting before playing for every one of them.
+
+### What it shows
+- The hand tour's shape needed three motions (orbit, travel, crane) and the joints between them; with those the plan reproduces it and
+  the compiler, not the author, keeps every joint continuous (tests: camera height within 0.5 m and bearing within 1 degree across each
+  joint, also with the subject's ground away from the ground under the camera).
+- Every defect found was at a joint, and each was invisible in the plan: heights from two sources, corner rounding across a joint, a
+  point of interest in reach at the end of a track, an orbit starting on the far side of its arrival. Five fixes went into the compiler
+  and two into the player; the flight log found them all (acceleration, look-at speed, bearing rate), the linter none.
+- The heights the compiler chose (DEM ground plus 100 m) gave the same lowest clearance as the hand tour; only the hotel pan, the gap
+  between the Hario towers and the strait keep heights by hand (intent: low). Structures are not in the DEM: the Hario towers (194 m)
+  were cleared by the hand-given 125 m path between them, not by the rule.
+- The linter's data edge now steers the route: one change of route removed every warning.
+- Not measured: whether i4 looks better than the hand tour in motion (a video of both), and the comfort of 14 degrees per second at the
+  hotel (under the 15 of director.md, above the hand's 10.2).
+
+### Decision
+Proposed, not decided: the shipyards tour is kept as a plan (`demo/plans/shipyards.json`), its compiled script beside the hand one
+(`demo/shots/shipyards-plan.json`, `?fixture=nagasaki&shots=shipyards-plan`). The hand tour stays the default until hfu has seen both.
+Kept in the code: orbit, travel, crane, the continuing hold, `fill_by`, `lead_end_m`, `look_at.alt`, the gaze offset's fade at the ends.
+Next: the weak moments the stills showed (the Hario towers, the arrival at Oshima) as framing rules rather than hand heights; then
+revisions in words (director.md step 3) on this plan.
+
 ## E047: one AHN tile end to end, and UTM zones in the builder (2026-11-30)
 
 ### Question
