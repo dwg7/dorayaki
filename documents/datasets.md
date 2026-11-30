@@ -1,6 +1,6 @@
 # Datasets: Numazu, Kawazu, Sasebo and Open Nagasaki, with size and scale
 
-The tilesets built from real data, where they are hosted, and what they cost. Hosted on stars (Martin): `dorayaki-numazu` (version 6, `?v=20261127a`), `dorayaki-kawazu` (`?v=20261122a`), `dorayaki-sasebo` (32 sheets, production recipe D21 + D24, `?v=20261128a`; historical once the prefecture tileset covers it), `dorayaki-nagasaki` (the growing prefecture tileset, D26: first stage 01JE, 994 sheets, color-matched, the forest's trees at z17 (17:2), `?v=20261129c`). The sections below were separate documents until 2026-11-27 and keep their dates.
+The tilesets built from real data, where they are hosted, and what they cost. Hosted on stars (Martin): `dorayaki-numazu` (version 6, `?v=20261127a`), `dorayaki-kawazu` (`?v=20261122a`), `dorayaki-sasebo` (32 sheets, production recipe D21 + D24, `?v=20261128a`; historical once the prefecture tileset covers it), `dorayaki-nagasaki` (the growing prefecture tileset, D26: second stage since 2026-11-30: 01JE, Nagayo and Nagasaki city, 1,718 sheets, color-matched, z6 to z17, `?v=20261130a`). The sections below were separate documents until 2026-11-27 and keep their dates.
 
 Commands named in the older sections below that are no longer in package.json (`build:tileset`, `merge:tilesets`, `demo:numazu`, `measure:*` other than `measure:codec` and `measure:quality`, `prototype:tile-scatter`, `compare:tile-build`) and `DORAYAKI_BLOCK_VERSION` were removed on 2026-11-27 (compaction, [decisions.md](decisions.md)); they are in Git at the tag `pre-compaction-2026-11-27`. Their results are in EXPERIMENTS.md.
 
@@ -856,7 +856,7 @@ Nagayo (29 sheets, project `nagayo-chou`, 2022 survey, about 20 points/m2) as a 
 - For Nagasaki city (220 GB of LAS, about 01JE's size): about 6 to 8 h of building, +190 GB of shards, an archive of about 35 GB uploaded whole.
   Its seam with Nagayo is the first seam between stages (Nagayo does not touch 01JE). Details: E045.
 
-### Second stage built: 01JE + Nagayo + Nagasaki city, 01JE rebuilt under D31 (2026-11-30; built, not uploaded)
+### Second stage: 01JE + Nagayo + Nagasaki city, 01JE rebuilt under D31: live (2026-11-30, `?v=20261130a`)
 
 hfu chose to rebuild 01JE's z17 under the current recipe together with the Nagasaki city stage. Built on aalto (3 workers) as
 `nagasaki-d27` in a copy-on-write clone of the E045 work area (01JE + Nagayo shards), from main after the `sheetCode` fix:
@@ -878,4 +878,8 @@ hfu chose to rebuild 01JE's z17 under the current recipe together with the Nagas
   over the Siebold campus and at zoom 14.6 over the Urakami reservoir: no color step or gap was seen across the line. Checked in these two
   views only.
 
-Not uploaded: stars still serves 01JE (`?v=20261129c`); replacing it with this 27.7 GB archive is a separate step for hfu to approve.
+Hosting (hfu said to upload it): stars checked first (the 18.1 GB 01JE archive, no temporary file; that archive is kept locally as
+`/Volumes/dorayaki/archive/pmtiles/dorayaki-nagasaki-01je-172.pmtiles`). Uploaded over the LAN (`stars.local`, about 26 MB/s: 18 min,
+against about 2 MB/s through the Cloudflare tunnel) as `.dorayaki-nagasaki.pmtiles.new.d27a`; size and SHA-256 equal on the host; `rm`,
+8 s, `mv -n` at 19:07. Checked: TileJSON with `?v=20261130a` (zoom 6 to 17, the new bounds) and tiles at z6, z10, z13, z15 and z17
+(one on the Nagayo / Nagasaki city line) byte-identical to the local files. The demo and the site pin `?v=20261130a`.

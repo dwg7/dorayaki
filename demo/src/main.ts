@@ -62,7 +62,7 @@ const EXTERNAL_TILESETS: Readonly<Record<string, string>> =
         sasebo: "tiles/sasebo-32q/tilejson.json",
         "sasebo-stars": "https://stars.optgeo.org/dorayaki-sasebo?v=20261128a",
         "sasebo-168": "tiles/sasebo-168/tilejson.json",
-        nagasaki: "https://stars.optgeo.org/dorayaki-nagasaki?v=20261129c",
+        nagasaki: "https://stars.optgeo.org/dorayaki-nagasaki?v=20261130a",
         "nagasaki-local": "tiles/nagasaki-local/tilejson.json", // a local build of the prefecture tileset (D30 test: z6 to z17)
       };
 type ExternalTileset = string;
