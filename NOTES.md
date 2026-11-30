@@ -964,3 +964,14 @@ corner at the subject, rounded off: the next track's first look-at landed 14 m o
 728 m/s², look-at speed up to 2,901 m/s); the linter showed none. Separately: seen at pitch 80 to 85 degrees, a footprint's share of the
 frame's height is set by its near edge and hardly follows the distance (fill 2.6 to 3.4: range 805 m to 733 m); its share of the width
 does (fill 0.5 to 1.5: 1,909 m to 823 m).
+
+## 2026-11-30: Hong Kong Central through the builder (E048)
+
+One CEDD 2020 LiDAR sheet (11-SW-8B, Central; 9.9 M points, point format 6, no RGB, no CRS record) went through PDAL (HK 1980 Grid to UTM 50N,
+heights 1.23 m down, a color per class) in 13 s and `build:tiled ... utm50n` in 11 s, into 5.6 MB. Two IFC, the podiums, walkways and
+trees stand in place with terrain off. With the demo's terrain on, the ground and everything low vanish under MapLibre's terrain: the
+DEM stands more than 3 m above the data's ground in Central. The portal's download link is single-use, and the app's browser pane did not
+save the zip (Brave did).
+Why: the demo's DEM (mapterhorn-japan-bridge) has nothing deeper than z7 outside Japan (204 from z8), so MapLibre stretches a 600 m pixel
+over Central, 9.5 m above the ground at the median. Upstream Mapterhorn reaches z12 there, a 30 m surface model, still 6.7 m above; in
+Rotterdam it reaches z14 and matches the ground to 0.1 m. Hong Kong needs its own ground model; terrain is off by default for hk-central.
