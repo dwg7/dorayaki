@@ -962,4 +962,5 @@ DEM stands more than 3 m above the data's ground in Central. The portal's downlo
 save the zip (Brave did).
 Why: the demo's DEM (mapterhorn-japan-bridge) has nothing deeper than z7 outside Japan (204 from z8), so MapLibre stretches a 600 m pixel
 over Central, 9.5 m above the ground at the median. Upstream Mapterhorn reaches z12 there, a 30 m surface model, still 6.7 m above; in
-Rotterdam it reaches z14 and matches the ground to 0.1 m. Hong Kong needs its own ground model; terrain is off by default for hk-central.
+Rotterdam it reaches z14 and matches the ground to 0.1 m. Hong Kong needs its own ground model: made from the sheet's ground class (1 m raster, gaps filled, Terrarium tiles, 396 KB), the demo
+now shows Central with terrain on (`?dem=`).
