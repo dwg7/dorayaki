@@ -953,3 +953,13 @@ jobs took 23,270 s for 24.4 billion points, about 950 s a billion; the 01JE buil
 alone about 920. Why this run was faster than the 01JE one is not checked. The two Hirado-Matsuura sheets are now color matched. Across the
 Nagayo and Nagasaki city line no step was seen in two views.
 
+## 2026-11-30: Hong Kong Central through the builder (E048)
+
+One CEDD 2020 LiDAR sheet (11-SW-8B, Central; 9.9 M points, point format 6, no RGB, no CRS record) went through PDAL (HK 1980 Grid to UTM 50N,
+heights 1.23 m down, a color per class) in 13 s and `build:tiled ... utm50n` in 11 s, into 5.6 MB. Two IFC, the podiums, walkways and
+trees stand in place with terrain off. With the demo's terrain on, the ground and everything low vanish under MapLibre's terrain: the
+DEM stands more than 3 m above the data's ground in Central. The portal's download link is single-use, and the app's browser pane did not
+save the zip (Brave did).
+Why: the demo's DEM (mapterhorn-japan-bridge) has nothing deeper than z7 outside Japan (204 from z8), so MapLibre stretches a 600 m pixel
+over Central, 9.5 m above the ground at the median. Upstream Mapterhorn reaches z12 there, a 30 m surface model, still 6.7 m above; in
+Rotterdam it reaches z14 and matches the ground to 0.1 m. Hong Kong needs its own ground model; terrain is off by default for hk-central.
