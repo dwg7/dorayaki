@@ -2681,3 +2681,59 @@ work area +190 GB of shards (01JE 192 GB), archive about 35 GB. Uploading the wh
 None by this experiment; the procedure is proven up to the archive (nothing uploaded). Kept in the code: `color:stats --extend
 --projects --min-mb --max-mb`, the `sheetCode` fix, and the report of `produce:opennagasaki` now lists z6 to z12. Open for hfu: rebuild
 01JE's z17 under D31 (and the two Hirado-Matsuura sheets) before or with the Nagasaki-city stage.
+
+## E047: one AHN tile end to end, and UTM zones in the builder (2026-11-30)
+
+### Question
+documents/world.md ranked "one AHN tile from GeoTiles, end to end" first among sources outside Japan: the densest colored national source (AHN5
+re-published by GeoTiles, TU Delft, with RGB from aerial photos). Can it go through the unchanged builder with only a CRS addition, and what
+does a dense, colored, foreign city cost and look like? (hfu's go-ahead for the download, 2026-11-30.)
+
+### Change: UTM zones (commit 2df72ae)
+`src/geodesy/transverse-mercator.ts`: the Gauss–Krüger inverse of `jprcs.ts` with origin, scale factor and false origin as parameters; a JPRCS
+zone (1 to 19) is one preset, a UTM zone (`utm31n`, `utm55s`) another. `TileFramer` and `build:tiled` take either as `<zone>`. Tested against
+PROJ (cs2cs, EPSG:25831 and EPSG:32755) to 1e-8 degrees; a framer test places 200 UTM points in their z17 tiles to under 5 mm. JPRCS output is
+unchanged (same arithmetic). Other CRSs go to UTM in a PDAL step first; Dorayaki reads no CRS from the file.
+
+### Input
+GeoTiles AHN5 sub-tile `37HN1_09` (Rotterdam: Kop van Zuid, the Erasmus Bridge, the Maas), `https://geotiles.citg.tudelft.nl/AHN5_T/37HN1_09.LAZ`,
+176,232,768 B (Content-Length matched), LAZ 1.4 point format 8, RD New + NAP; 1,040 x 1,290 m (1.34 km², 25 m overlap included), 22,215,059
+points (16.6 points/m² including the river), classes 1: 5,961,731, 2: 9,996,141, 6: 5,704,826, 9: 18,527, 26: 533,834.
+Downloaded at about 120 KB/s (about 11 minutes). Files under `/Volumes/dorayaki/data/world/ahn5-37HN1_09/` (not in Git).
+
+- **Found: GeoTiles' RGB is 0 to 255 in the 16-bit fields** (Red 24 to 255, mean 127). The builder takes the top 8 bits (`r16 >> 8`), so every
+  splat would have been black. The PDAL step multiplies by 256 (`filters.assign`). Any source must have its color range checked before a build,
+  like 3DEP's constant color (world.md).
+- PDAL 2.10.2: `readers.las` -> `filters.reprojection` to EPSG:25831+5709 (UTM 31N, NAP kept) -> `filters.assign` (RGB x 256) -> `writers.las` 1.2
+  point format 3, 1 mm scale: 33 s, 755,312,491 B.
+
+### Build (aalto, 4 workers, the production recipe of `produce:opennagasaki`: D21, D24, D29, D30, D31; no color matching)
+`npm run build:tiled -- ahn-rotterdam utm31n data/world/ahn5-37HN1_09/37HN1_09-utm31n.las --workers 4`: **27 s** wall, 478 MB peak RSS,
+103 points clamped at tile edges (of 22.2 M). Archive `dorayaki-ahn-rotterdam.pmtiles` 32,572,970 B.
+
+| zoom | tiles | splats | bytes |
+| ---: | ---: | ---: | ---: |
+| 17 | 48 | 1,882,189 | 22,590,009 |
+| 16 | 20 | 576,431 | 6,918,731 |
+| 15 | 6 | 187,989 | 2,256,336 |
+| 14 | 2 | 50,954 | 611,604 |
+| 13 | 1 | 12,049 | 144,666 |
+| 12 to 6 | 7 | 4,078 | 49,475 |
+
+- z17: 11.8 points a splat; the largest tile 1.17 MB, none near the D31 cap (2.0 MB). The 24 z17 tiles with all eight neighbours present
+  average 0.57 MB (521 B to 1.17 MB; the river has almost no points). The z17 tile here is 188.6 m on a side (52°N).
+- Per km² of the sub-tile: z17 16.8 MB, all zooms 24.3 MB (1.44 times z17; 01JE's 1.14 is over a much wider area, where edge tiles weigh less).
+
+### Look (the demo, `?fixture=ahn-rotterdam`, a local entry in `EXTERNAL_TILESETS`)
+- In position and in 3D: the Kop van Zuid towers stand with their facades as walls; the Erasmus Bridge shows its deck, the pylon, the stay
+  cables and the bascule span over open water. Screenshots `/Volumes/dorayaki/data/world/e047/view-{towers,bridge,facade}.jpg` (not in Git).
+- Facades close up are rows of separate discs, one per scan line, with dark gaps between them: the sides of tall buildings are sampled far more
+  thinly than roofs and ground by a nadir scan.
+- Colors are pale, white and cyan, like unmatched Nagayo in E045 ("an overexposed, hazy photograph"). Walls carry the color painted from a
+  nadir photo. Neither color matching nor a look change was tried.
+- No basemap features were visible behind the data in these views; not looked into.
+
+### Decision
+Retain the UTM zones: they took a foreign source through the builder with no other code change, in 27 s for 1.34 km². The source check
+(color range) belongs in the PDAL step of each source, not in the builder. Not decided: how to color foreign sources (matching to a reference,
+as E033, or a look per tileset), and whether facades need anything beyond what the scan gives. Nothing is hosted.
