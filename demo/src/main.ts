@@ -81,8 +81,9 @@ const TILESET_DEFAULTS: Readonly<Record<string, Readonly<Record<string, string>>
   kawazu: { terrain: "1", extent: "1.3" },
   // Sasebo as Kawazu (merged splats, hills above the sea), plus tiles of several zooms by distance under a budget (`?mixed=0` switches it off).
   ...Object.fromEntries(["sasebo", "sasebo-stars", "sasebo-168", "nagasaki", "nagasaki-local", "ahn-rotterdam"].map((n) => [n, { terrain: "1", extent: "1.3", mixed: "1" }])),
-  // E048: the DEM has nothing deeper than z7 in Hong Kong; its terrain is the LiDAR's own ground class (scripts/ground-dem.py), local tiles.
-  "hk-central": { terrain: "1", extent: "1.3", mixed: "1", dem: "tiles/hk-central-dem/{z}/{x}/{y}.png", demmaxzoom: "16" },
+  // E048: the DEM has nothing deeper than z7 in Hong Kong; its terrain is CEDD's 2020 DTM of the sheet (0.5 m, from the same LiDAR survey),
+  // as local Terrarium tiles (scripts/ground-dem.py). `?dem=tiles/hk-central-dem/{z}/{x}/{y}.png` takes the ground model made from the LiDAR's ground class.
+  "hk-central": { terrain: "1", extent: "1.3", mixed: "1", dem: "tiles/hk-central-dtm/{z}/{x}/{y}.png", demmaxzoom: "16" },
 };
 /** Camera tours offered (shot scripts in demo/shots/, copied to the site's shots/): the control shows a Play button for these tilesets. */
 // The growing prefecture tileset (D26) covers Sasebo, so the Sasebo tour plays on it too.

@@ -2900,6 +2900,25 @@ show with terrain on (`view-own-ground-terrain.jpg`); MapLibre fetched the z13 t
 construction (minus the demo's 2 m lowering), so it was not measured again. Its limits: one sheet, the harbour at 0 m and the hills
 outside the sheet flat at 0 m; the filled footprints are interpolated, not surveyed.
 
+**CEDD's 2020 DTM against that ground model (2026-12-01, hfu downloading in Brave).** The ordering portal offers, per sheet, 2020 >
+RASTER-DTM as ERS, GeoTIFF or PIX; the GeoTIFF of `11-SW-8B` is listed at 7.50 MB (the zip 3,933,487 B; the LAS of the same sheet 282.79 MB).
+`11SW8B(e833n816,e834n816).tif`: float32, 1,500 x 1,200 cells of 0.5 m (the whole 750 x 600 m sheet), HK 1980 Grid, HKPD, nodata -9999 over
+the sea (58 % of cells have a value), -2.18 to 17.79 m. Warped to EPSG:3857 at 1 m (bilinear), lowered 1.23 m, compared cell by cell with the
+ground model above:
+
+| cells | n | DTM minus ground model: median (p5, p95) | more than 0.5 m apart |
+| --- | ---: | --- | ---: |
+| with ground points (measured in both) | 181,862 | 0.00 m (-0.07, +0.06) | 1 % |
+| filled under buildings by `gdal_fillnodata` | 123,683 | +0.01 m (-0.34, +0.24) | 6 % |
+
+They are the same ground: the DTM is CEDD's own ground model of the same survey. What it adds: the whole sheet to its edges (our raster
+ended where the ground points ended), the sea as nodata rather than extrapolated, interpolation done by the producer, and **38 times
+fewer bytes than the LAS** for the purpose (a Hong Kong-wide ground model from DTM sheets alone would be a few GB, not hundreds; arithmetic,
+not measured). `scripts/ground-dem.py` turned it into 18 Terrarium tiles (372 KB) under `demo/tiles/hk-central-dtm/`; it is now
+`hk-central`'s default `?dem=` (`view-cedd-dtm-terrain.jpg`: the same view as with the LiDAR ground model). The Lands Department's DTM in
+CSDI (`landsd_rcd_1638158088368_93806`: 5 m, ±5 m, from 2015 photogrammetry, with vegetation and elevated roads in it) was found too; its
+download links answered 403 to a script, and it is not a ground model.
+
 ### Decision
 Retain: Hong Kong needs no builder change beyond E047; the CRS (EPSG:2326, International 1924, HK 1980 datum) and the height datum are one PDAL
 step. Class colors are a stopgap that shows geometry; real color needs an orthophoto (the Lands Department's imagery and its terms: not

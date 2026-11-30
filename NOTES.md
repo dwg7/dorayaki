@@ -976,3 +976,5 @@ Why: the demo's DEM (mapterhorn-japan-bridge) has nothing deeper than z7 outside
 over Central, 9.5 m above the ground at the median. Upstream Mapterhorn reaches z12 there, a 30 m surface model, still 6.7 m above; in
 Rotterdam it reaches z14 and matches the ground to 0.1 m. Hong Kong needs its own ground model: made from the sheet's ground class (1 m raster, gaps filled, Terrarium tiles, 396 KB), the demo
 now shows Central with terrain on (`?dem=`).
+2026-12-01: CEDD's 2020 DTM of the same sheet (0.5 m GeoTIFF, 7.5 MB against 283 MB of LAS) agrees with that ground model to
+0.00 m at the median (p5 to p95 -0.07 to +0.06 m where both measured); it is now hk-central's terrain.
