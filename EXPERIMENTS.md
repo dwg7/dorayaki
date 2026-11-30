@@ -2737,3 +2737,49 @@ Downloaded at about 120 KB/s (about 11 minutes). Files under `/Volumes/dorayaki/
 Retain the UTM zones: they took a foreign source through the builder with no other code change, in 27 s for 1.34 km². The source check
 (color range) belongs in the PDAL step of each source, not in the builder. Not decided: how to color foreign sources (matching to a reference,
 as E033, or a look per tileset), and whether facades need anything beyond what the scan gives. Nothing is hosted.
+
+## E048: one Hong Kong LiDAR sheet end to end, colored by class (2026-11-30)
+
+### Question
+documents/world.md proposed one CEDD 2020 sheet as the point-cloud arm of ghk (hfu, 2026-11-30): does Hong Kong go through the builder with
+nothing beyond E047's UTM zones, and what does a dense high-rise sheet look like?
+
+### Getting the data (hfu by hand; the CAPTCHA and the acceptance of the terms are hfu's)
+The CEDD Spatial Data Portal (`sdportal.cedd.gov.hk`): user type "Other Non-Government/ Private Party", CAPTCHA, sheet `11-SW-8B` (Central:
+the IFC towers, the Central piers, the waterfront roads), product 2020 > LAS > All Data (282.79 MB listed), the portal's terms accepted
+(documents/world.md has them). The order (`POST /webapi/submit`) returns an id and the page downloads `/webapi/download/download-<id>.zip`.
+In the app's built-in browser pane two orders produced no file, and the link then answered 410 Gone; in Brave the third order downloaded:
+`lidar-11-SW-8B.zip` 126,352,345 B, holding the LAS (296,528,447 B), the survey's metadata (HTML) and the terms (PDF).
+Files under `/Volumes/dorayaki/data/world/hk-11-SW-8B/` (not in Git).
+
+### The file
+`11SW8B(e833n816,e834n816).las`: LAS 1.4, **point format 6 (no RGB)**, 0.01 m scale, TerraScan, **no CRS record** (global encoding 0). 9,884,269
+points over 833,750 to 834,500 E, 816,200 to 816,782.71 N (HK 1980 Grid; the sheet is 750 x 600 m, the data stops at the harbour), heights -2.28
+to 421.68 m (HKPD; Two IFC is about 412 m). About 22 points/m² over the 0.44 km² with data. Classes: 1 unclassified 1,926,906; 2 ground 2,480,867;
+3 low vegetation 5,286; 4 medium vegetation 511,185; 5 high vegetation 189,297; 6 building 4,770,728 (no class 9 in "All Data", although the
+portal lists a Water file of 8.99 MB). The metadata states ±0.1 m vertical on flat open terrain, ±0.3 m horizontal (95 %), HK 1980 Grid and
+HKPD with a project-specific geoid model; contractor Ambit Geospatial Solution Limited, contract GE/2018/37.
+
+### Conversion and build
+PDAL: `readers.las` with `override_srs` EPSG:2326 -> `filters.reprojection` to EPSG:32650 (WGS 84 / UTM 50N; PROJ's Helmert, stated at 1 m)
+-> `filters.assign`: `Z - 1.23` (HKPD to about mean sea level) and **a color per class** (ground tan, vegetation greens by height, building
+light grey, unclassified grey) -> LAS 1.2 point format 3: 13 s. The sheet's south-west corner comes out at 22.284685°N 114.152441°E (cs2cs agrees),
+in Central beside the IFC.
+`npm run build:tiled -- hk-central utm50n …` with the recipe of E047: **11 s**, 329 MB peak RSS, archive 5,597,837 B.
+z17: 10 tiles, 326,371 splats (30 points a splat: one color per class lets far more merge than photo colors, E047's 11.8), 3,917,231 B, the
+largest tile 988 KB. z16 91,021 splats (1.09 MB), z15 36,158, z14 9,590, z13 2,204, z12 to z6 851.
+
+### Look (`?fixture=hk-central`, a local entry)
+- With terrain off (`?terrain=0`): Two IFC stands with its floors as horizontal bands, the podium and its gardens, the elevated walkways and
+  the waterfront roads, the trees in three greens. Screenshot `/Volumes/dorayaki/data/world/e048/view-ifc-terrain-off.jpg`.
+- **With the demo's default terrain (on for this tileset), the ground, roads and podiums disappear; only the towers above them show**
+  (`view-terrain-on.jpg`). MapLibre's terrain (stars' `mapterhorn-japan-bridge` DEM, lowered 2 m) stands above the data's ground here, more than
+  the 2 m lowering and the 1.23 m datum shift together. In Rotterdam (E047) the ground showed with terrain on. Which DEM the source serves outside
+  Japan, and whether it is a surface model with buildings in it, was not checked.
+
+### Decision
+Retain: Hong Kong needs no builder change beyond E047; the CRS (EPSG:2326, International 1924, HK 1980 datum) and the height datum are one PDAL
+step. Class colors are a stopgap that shows geometry; real color needs an orthophoto (the Lands Department's imagery and its terms: not
+checked). Open: the demo's terrain outside Japan (D32's ground) hides data in Central; the tilesets outside Japan were viewed with
+`?terrain=0`. Nothing is hosted; the portal's terms (attribution to the Government, its intellectual property, an indemnity) are recorded in
+world.md for when ghk decides on hosting.
