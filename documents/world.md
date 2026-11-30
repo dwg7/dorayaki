@@ -217,7 +217,9 @@ the part PROJ already does; not worth it at 1 m.
 
 **Done (E048)**: sheet 11-SW-8B (Central), downloaded by hfu in Brave; LAS 1.4 point format 6, **no RGB, no CRS record**, 9.9 M points
 (about 22 points/m²), classes 1 to 6; PDAL to UTM 50N with `Z - 1.23` and a color per class; built in 11 s into 5.6 MB. Two IFC stands in place
-with terrain off; the demo's terrain hides the ground in Central. Details in EXPERIMENTS.md. The plan as proposed:
+with terrain off; the demo's terrain hid the ground in Central (stars' DEM has nothing deeper than z7 outside Japan). Fixed with a ground
+model of the sheet: CEDD's 2020 DTM (0.5 m GeoTIFF, 7.5 MB a sheet, the same ordering portal), which agrees with the LiDAR's ground
+class to 0.00 m at the median, as Terrarium tiles for the demo's `?dem=`. Details in EXPERIMENTS.md. The plan as proposed:
 
 1. **hfu orders one 2020 sheet by hand** on the ordering portal (user type "Other Non-Government/ Private Party"; the CAPTCHA and the order are hfu's) and reads
    the terms shown at that point. Suggested sheet: **Central with the IFC tower** (sheet `11-SW-8B`, chosen; Tsim Sha Tsui is next to the Western Kowloon void): the densest high-rise
