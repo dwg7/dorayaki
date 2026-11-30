@@ -945,3 +945,11 @@ One AHN5 sub-tile of Rotterdam (GeoTiles 37HN1_09, 22.2 M points, 1.34 km²) wen
 in 33 s and 27 s, into 32.6 MB of tiles. The Erasmus Bridge (deck, pylon, cables) and the Kop van Zuid towers stand in place. GeoTiles stores
 RGB as 0 to 255 in 16-bit fields, which the builder would have turned black; scaled by 256 in PDAL. The colors look pale and cyan, and facades
 are rows of discs with gaps between scan lines. z17 averaged 0.57 MB a tile where the tile is fully covered, under a third of the D31 cap.
+
+## 2026-11-30: the second stage, Nagasaki city with Nagayo, and 01JE rebuilt under the cap
+
+Built locally as `nagasaki-d27` (datasets.md): 1,718 sheets, 17,063 z17 tiles of at most 2.00 MB, archive 27.7 GB, 07:03 to 15:55. The tile
+jobs took 23,270 s for 24.4 billion points, about 950 s a billion; the 01JE build of 2026-11-29 took about 1,600 s a billion and Nagayo
+alone about 920. Why this run was faster than the 01JE one is not checked. The two Hirado-Matsuura sheets are now color matched. Across the
+Nagayo and Nagasaki city line no step was seen in two views.
+
