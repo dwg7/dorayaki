@@ -65,6 +65,7 @@ const EXTERNAL_TILESETS: Readonly<Record<string, string>> =
         nagasaki: "https://stars.optgeo.org/dorayaki-nagasaki?v=20261129c",
         "nagasaki-local": "tiles/nagasaki-local/tilejson.json", // a local build of the prefecture tileset (D30 test: z6 to z17)
         "ahn-rotterdam": "tiles/ahn-rotterdam/tilejson.json", // E047: one AHN5 sub-tile (GeoTiles 37HN1_09, Rotterdam), a local build
+        "hk-central": "tiles/hk-central/tilejson.json", // E048: one CEDD 2020 LiDAR sheet (11-SW-8B, Central, Hong Kong), colored by class, a local build
       };
 type ExternalTileset = string;
 type Tileset = DemoTileset | ExternalTileset;
@@ -79,7 +80,7 @@ const isExternal = (name: string): name is ExternalTileset => Object.hasOwn(EXTE
 const TILESET_DEFAULTS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   kawazu: { terrain: "1", extent: "1.3" },
   // Sasebo as Kawazu (merged splats, hills above the sea), plus tiles of several zooms by distance under a budget (`?mixed=0` switches it off).
-  ...Object.fromEntries(["sasebo", "sasebo-stars", "sasebo-168", "nagasaki", "nagasaki-local", "ahn-rotterdam"].map((n) => [n, { terrain: "1", extent: "1.3", mixed: "1" }])),
+  ...Object.fromEntries(["sasebo", "sasebo-stars", "sasebo-168", "nagasaki", "nagasaki-local", "ahn-rotterdam", "hk-central"].map((n) => [n, { terrain: "1", extent: "1.3", mixed: "1" }])),
 };
 /** Camera tours offered (shot scripts in demo/shots/, copied to the site's shots/): the control shows a Play button for these tilesets. */
 // The growing prefecture tileset (D26) covers Sasebo, so the Sasebo tour plays on it too.

@@ -945,3 +945,11 @@ One AHN5 sub-tile of Rotterdam (GeoTiles 37HN1_09, 22.2 M points, 1.34 km²) wen
 in 33 s and 27 s, into 32.6 MB of tiles. The Erasmus Bridge (deck, pylon, cables) and the Kop van Zuid towers stand in place. GeoTiles stores
 RGB as 0 to 255 in 16-bit fields, which the builder would have turned black; scaled by 256 in PDAL. The colors look pale and cyan, and facades
 are rows of discs with gaps between scan lines. z17 averaged 0.57 MB a tile where the tile is fully covered, under a third of the D31 cap.
+
+## 2026-11-30: Hong Kong Central through the builder (E048)
+
+One CEDD 2020 LiDAR sheet (11-SW-8B, Central; 9.9 M points, point format 6, no RGB, no CRS record) went through PDAL (HK 1980 Grid to UTM 50N,
+heights 1.23 m down, a color per class) in 13 s and `build:tiled ... utm50n` in 11 s, into 5.6 MB. Two IFC, the podiums, walkways and
+trees stand in place with terrain off. With the demo's terrain on, the ground and everything low vanish under MapLibre's terrain: the
+DEM stands more than 3 m above the data's ground in Central. The portal's download link is single-use, and the app's browser pane did not
+save the zip (Brave did).
