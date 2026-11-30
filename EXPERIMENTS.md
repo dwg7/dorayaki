@@ -2777,6 +2777,25 @@ largest tile 988 KB. z16 91,021 splats (1.09 MB), z15 36,158, z14 9,590, z13 2,2
   the 2 m lowering and the 1.23 m datum shift together. In Rotterdam (E047) the ground showed with terrain on. Which DEM the source serves outside
   Japan, and whether it is a surface model with buildings in it, was not checked.
 
+### The terrain, measured (hfu: Mapterhorn is the standard, but a better DEM is welcome where one is needed)
+The demo's DEM (`stars.optgeo.org/mapterhorn-japan-bridge`) answers **204 for every tile from z8 to z16 outside Japan**, at Central and at
+Rotterdam alike; it has the global fallback only to z7. MapLibre's terrain then stretches the deepest tile it has (z7, about 600 m a pixel),
+which in Central averages the harbour with the hills toward The Peak. Upstream Mapterhorn (`tiles.mapterhorn.com`, the standard) has Central
+to z12 and Rotterdam to z14. The DEM against the data's ground (about 5,000 ground points, class 2, of each sheet; the nearest DEM pixel,
+not shifted):
+
+| site | DEM | DEM minus ground, median (p5, p95) | ground points more than 2 m under the DEM (hidden by the demo's 2 m lowering) |
+| --- | --- | --- | ---: |
+| Central | japan-bridge (z7) | +9.5 m (-1.9, +36.5) | 87 % |
+| Central | upstream Mapterhorn z12 (30 m; a surface model, buildings included) | +6.7 m (+0.3, +40.7) | 83 % |
+| Rotterdam | japan-bridge (z7) | -0.2 m (-1.5, +0.8) | 0 % |
+| Rotterdam | upstream Mapterhorn z14 | 0.0 m (-0.2, +0.1) | 0 % |
+
+So **switching to upstream Mapterhorn would fix nothing in Central** (it would sharpen Rotterdam, which already worked). Central needs a ground
+model of its own: CEDD's 2020 DTM (0.5 m, the same survey) or this LiDAR's ground class, made into Terrarium tiles. Done for now: terrain off
+by default for `hk-central` (`TILESET_DEFAULTS`; `?terrain=1` still turns it on); the plain URL shows the ground, the podiums and the towers
+(`view-default-terrain-off.jpg`). Measured with sips decoding the WebP tiles; the script is not in the repository.
+
 ### Decision
 Retain: Hong Kong needs no builder change beyond E047; the CRS (EPSG:2326, International 1924, HK 1980 datum) and the height datum are one PDAL
 step. Class colors are a stopgap that shows geometry; real color needs an orthophoto (the Lands Department's imagery and its terms: not

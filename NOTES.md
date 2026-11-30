@@ -960,3 +960,6 @@ heights 1.23 m down, a color per class) in 13 s and `build:tiled ... utm50n` in 
 trees stand in place with terrain off. With the demo's terrain on, the ground and everything low vanish under MapLibre's terrain: the
 DEM stands more than 3 m above the data's ground in Central. The portal's download link is single-use, and the app's browser pane did not
 save the zip (Brave did).
+Why: the demo's DEM (mapterhorn-japan-bridge) has nothing deeper than z7 outside Japan (204 from z8), so MapLibre stretches a 600 m pixel
+over Central, 9.5 m above the ground at the median. Upstream Mapterhorn reaches z12 there, a 30 m surface model, still 6.7 m above; in
+Rotterdam it reaches z14 and matches the ground to 0.1 m. Hong Kong needs its own ground model; terrain is off by default for hk-central.

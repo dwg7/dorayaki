@@ -80,7 +80,10 @@ const isExternal = (name: string): name is ExternalTileset => Object.hasOwn(EXTE
 const TILESET_DEFAULTS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   kawazu: { terrain: "1", extent: "1.3" },
   // Sasebo as Kawazu (merged splats, hills above the sea), plus tiles of several zooms by distance under a budget (`?mixed=0` switches it off).
-  ...Object.fromEntries(["sasebo", "sasebo-stars", "sasebo-168", "nagasaki", "nagasaki-local", "ahn-rotterdam", "hk-central"].map((n) => [n, { terrain: "1", extent: "1.3", mixed: "1" }])),
+  ...Object.fromEntries(["sasebo", "sasebo-stars", "sasebo-168", "nagasaki", "nagasaki-local", "ahn-rotterdam"].map((n) => [n, { terrain: "1", extent: "1.3", mixed: "1" }])),
+  // E048: the DEM has nothing deeper than z7 in Hong Kong (upstream Mapterhorn: z12, a surface model), which stands 7 to 10 m above the
+  // data's ground in Central and hides it; terrain off until Hong Kong has a ground model (`?terrain=1` still turns it on).
+  "hk-central": { terrain: "0", extent: "1.3", mixed: "1" },
 };
 /** Camera tours offered (shot scripts in demo/shots/, copied to the site's shots/): the control shows a Play button for these tilesets. */
 // The growing prefecture tileset (D26) covers Sasebo, so the Sasebo tour plays on it too.
