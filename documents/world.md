@@ -1,7 +1,7 @@
 # World: open point clouds beyond Japan, and what Dorayaki needs to take them
 
 Status: a research note (2026-11-30; hfu asked for a world-expansion survey). **Implemented since**: UTM zones in `build:tiled` (E047). **Demonstrated**: one AHN
-tile of Rotterdam built and viewed (E047). Everything else here is research. It separates three kinds of statement:
+tile of Rotterdam (E047) and one Hong Kong sheet colored by class (E048), built and viewed. Everything else here is research. It separates three kinds of statement:
 
 - **checked**: read in the data itself (a file header, a sample file, a catalogue API) on 2026-11-30, with the command or URL;
 - **page**: stated on the publisher's own page, read on 2026-11-30, but not tested in data;
@@ -213,7 +213,11 @@ the part PROJ already does; not worth it at 1 m.
 **Color** is the open question, as for Switzerland: if the 2020 LAS has no RGB (the viewer suggests it has none), Hong Kong needs orthophoto colorization
 (experiment 3 below) from the Lands Department's imagery, with its own terms to check.
 
-### Proposed experiment: one Hong Kong sheet, end to end (not run)
+### Experiment: one Hong Kong sheet, end to end (run as E048)
+
+**Done (E048)**: sheet 11-SW-8B (Central), downloaded by hfu in Brave; LAS 1.4 point format 6, **no RGB, no CRS record**, 9.9 M points
+(about 22 points/m²), classes 1 to 6; PDAL to UTM 50N with `Z - 1.23` and a color per class; built in 11 s into 5.6 MB. Two IFC stands in place
+with terrain off; the demo's terrain hides the ground in Central. Details in EXPERIMENTS.md. The plan as proposed:
 
 1. **hfu orders one 2020 sheet by hand** on the ordering portal (user type "Other Non-Government/ Private Party"; the CAPTCHA and the order are hfu's) and reads
    the terms shown at that point. Suggested sheet: **Central with the IFC tower** (sheet `11-SW-8B`, chosen; Tsim Sha Tsui is next to the Western Kowloon void): the densest high-rise
@@ -251,7 +255,7 @@ Each experiment is small enough for one PR. The builder stays the same until exp
    the colors are unconfirmed.
 6. **Japan beyond Nagasaki**: Tokyo's 23-ward point cloud (needs a check by hand on G空間情報センター, which refused automated reads) and GSI's 点群データ (colored but
    sold; hfu's call on cost and terms). These need no CRS work, and Tokyo would put Dorayaki's bridge and overhang case into a dense city.
-7. **Hong Kong, one CEDD 2020 sheet** (the section above): no code beyond E047 (PDAL to UTM 50N, heights shifted by 1.23 m); the sheet is ordered
+7. **Done (E048): Hong Kong, one CEDD 2020 sheet.** Next there: orthophoto color and the demo's terrain. As proposed (the section above): no code beyond E047 (PDAL to UTM 50N, heights shifted by 1.23 m); the sheet is ordered
    by hfu by hand on the CEDD portal (CAPTCHA). It tests a dense high-rise city with elevated roads, and probably orthophoto colorization.
 
 Deferred: LAZ inside Node (until PDAL is the bottleneck), E57 (terrestrial and indoor scans, not map-scale), and per-country hosting (until one country-sized build
