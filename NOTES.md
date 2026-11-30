@@ -938,3 +938,11 @@ Checked later the same day with main's site build from before the fix (`docs/`, 
 of the shipyards tour (nagasaki) and the harbour plan (sasebo), 21 frames each, both rendered to the end, none incomplete, no failed
 load seen. The stall before the first frame did not come back, so its cause stays open: a failed load (fixed above) or a hidden pane
 (the renderer waits for frames a hidden page does not draw). The site was rebuilt with the fix.
+
+## 2026-11-30: the second stage, Nagasaki city with Nagayo, and 01JE rebuilt under the cap
+
+Built locally as `nagasaki-d27` (datasets.md): 1,718 sheets, 17,063 z17 tiles of at most 2.00 MB, archive 27.7 GB, 07:03 to 15:55. The tile
+jobs took 23,270 s for 24.4 billion points, about 950 s a billion; the 01JE build of 2026-11-29 took about 1,600 s a billion and Nagayo
+alone about 920. Why this run was faster than the 01JE one is not checked. The two Hirado-Matsuura sheets are now color matched. Across the
+Nagayo and Nagasaki city line no step was seen in two views.
+
