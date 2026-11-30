@@ -975,3 +975,11 @@ save the zip (Brave did).
 Why: the demo's DEM (mapterhorn-japan-bridge) has nothing deeper than z7 outside Japan (204 from z8), so MapLibre stretches a 600 m pixel
 over Central, 9.5 m above the ground at the median. Upstream Mapterhorn reaches z12 there, a 30 m surface model, still 6.7 m above; in
 Rotterdam it reaches z14 and matches the ground to 0.1 m. Hong Kong needs its own ground model; terrain is off by default for hk-central.
+
+## 2026-12-01: tile loads piling up, reproduced on a slow local link (E050)
+
+Over a local 4 MB/s link (`serve:throttled`, the d27 archive), 12 camera jumps 1 s apart over Sasebo left up to 132 tile loads on their
+way: every set the camera passed kept loading to the end, 159 MB of which 140 MB were tiles never shown, and the last view was complete
+31 to 34 s after the camera stopped. A tour never had more than 27 on its way. With at most 6 loads at once, the view's set first and
+loads nobody wants dropped or aborted, the same moves fetched 35 MB, 5 to 9 MB never shown, and the view was complete after 4 s. A
+self-signed certificate is refused by the app's browser pane, so HTTP/2 (as through Cloudflare) was not reproduced locally.

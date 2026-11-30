@@ -297,3 +297,118 @@ test("2026-11-30: a load that fails every try is left out of the set, not stuck 
     assert.deepEqual(ready.at(-1), [key(A)]);
   } finally { console.warn = warn; }
 });
+
+// E050: a cap on loads at once, a queue (the view's set first), and cancellation of loads nobody wants.
+
+/** A loader whose promises the test resolves by hand and that rejects when its signal aborts. */
+function abortableLoader() {
+  const calls: string[] = [];
+  const aborted: string[] = [];
+  const waiting = new Map<string, (v: string | null) => void>();
+  const load = (t: TileAddress, signal?: AbortSignal) => new Promise<string | null>((resolve, reject) => {
+    calls.push(key(t)); waiting.set(key(t), resolve);
+    signal?.addEventListener("abort", () => { aborted.push(key(t)); reject(new DOMException("aborted", "AbortError")); }, { once: true });
+  });
+  return { calls, aborted, load, finish: (t: TileAddress, v: string | null = key(t)) => waiting.get(key(t))!(v) };
+}
+/** Tiles of one row at z17. */
+const row = (x0: number, n: number, y = 1): TileAddress[] => Array.from({ length: n }, (_, i) => ({ z: 17, x: x0 + i, y }));
+const span = (ts: readonly TileAddress[]): [number, number, number, number] => bothOf(ts[0]!, ts[ts.length - 1]!);
+
+test("maxInflight: at most that many loads start; the rest wait and start as slots free", async () => {
+  const L = abortableLoader();
+  const tiles = row(0, 5);
+  const ready: string[][] = [];
+  const s = new TileStreamer<string>({ candidates: tiles, load: L.load, limit: 9, maxInflight: 2, onReady: (set) => ready.push(set.map((x) => x.data)) });
+  s.update(17, span(tiles));
+  assert.equal(L.calls.length, 2);
+  assert.equal(s.inflightCount, 5, "queued loads count as on their way");
+  assert.equal(s.activeCount, 2);
+  for (let i = 0; i < 5; i++) { L.finish(tiles.find((t) => key(t) === L.calls[i])!); await tick(); }
+  assert.equal(L.calls.length, 5);
+  assert.equal(ready.length, 1);
+  assert.equal(ready[0]!.length, 5);
+});
+
+test("maxInflight: the view's set goes before prefetches", async () => {
+  const L = abortableLoader();
+  const view = row(0, 2), ahead = row(10, 3);
+  const s = new TileStreamer<string>({ candidates: [...view, ...ahead], load: L.load, maxInflight: 1, onReady: () => {} });
+  s.prefetch(ahead, 8);
+  assert.deepEqual(L.calls, [key(ahead[0]!)], "the first prefetch takes the free slot");
+  s.update(17, span(view));
+  L.finish(ahead[0]!); await tick();
+  assert.equal(L.calls[1], key(view[0]!), "then the view's tiles, before the other prefetches");
+  L.finish(view[0]!); await tick();
+  assert.equal(L.calls[2], key(view[1]!));
+});
+
+test("maxInflight: a queued tile the new view no longer wants is never fetched", async () => {
+  const L = abortableLoader();
+  const first = row(0, 4), second = row(20, 2);
+  const s = new TileStreamer<string>({ candidates: [...first, ...second], load: L.load, maxInflight: 2, onReady: () => {} });
+  s.update(17, span(first));
+  s.update(17, span(second));
+  const started = [...L.calls];
+  assert.equal(started.length, 2, "the two started loads of the old set stay (no cancelStale)");
+  assert.equal(s.cancelled.queued, 2);
+  assert.equal(s.inflightCount, 4, "two started, two of the new set queued");
+  for (const k of started) L.finish(first.find((t) => key(t) === k)!);
+  await tick();
+  assert.deepEqual([...L.calls.slice(2)].sort(), second.map(key).sort());
+  assert.equal(L.calls.length, 4, "the other two tiles of the old set were never fetched");
+});
+
+test("cancelStale: a started load nobody wants is aborted, oldest first, when the view's tiles wait; it is not tried again", async () => {
+  const L = abortableLoader();
+  const first = row(0, 2), second = row(20, 1);
+  const ready: string[][] = [];
+  const s = new TileStreamer<string>({ candidates: [...first, ...second], load: L.load, maxInflight: 2, cancelStale: true, retryDelaysMs: [1], onReady: (set) => ready.push(set.map((x) => x.data)) });
+  s.update(17, span(first));
+  s.update(17, span(second));
+  await tick(); await tick();
+  const oldest = L.calls[0]!;
+  assert.deepEqual(L.aborted, [oldest], "one slot was needed: the oldest stale load goes");
+  assert.equal(s.cancelled.started, 1);
+  assert.ok(L.calls.includes(key(second[0]!)));
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(L.calls.filter((k) => k === oldest).length, 1, "not tried again");
+  assert.equal(s.state(oldest), "none", "not remembered as missing");
+  L.finish(second[0]!); await tick(); await tick();
+  assert.deepEqual(ready, [[key(second[0]!)]]);
+  // The camera comes back: the cancelled tile is asked for anew.
+  s.update(17, span(first));
+  await tick();
+  assert.equal(L.calls.filter((k) => k === oldest).length, 2);
+});
+
+test("cancelStale: tiles a tour protects and tiles a prefetch just named are not cancelled", async () => {
+  const L = abortableLoader();
+  const route = row(0, 1), ahead = row(5, 1), view = row(20, 2);
+  const s = new TileStreamer<string>({ candidates: [...route, ...ahead, ...view], load: L.load, maxInflight: 2, cancelStale: true, onReady: () => {} });
+  s.protect([key(route[0]!)]);
+  s.request(route);
+  s.prefetch(ahead, 8);
+  s.update(17, span(view));
+  await tick();
+  assert.deepEqual(L.aborted, []);
+  assert.equal(s.activeCount, 2);
+  assert.equal(s.inflightCount, 4);
+});
+
+test("cancelStale: a load waiting to be tried again is cancelled in its wait", async () => {
+  let calls = 0;
+  const first = row(0, 1), second = row(20, 1);
+  const s = new TileStreamer<string>({
+    candidates: [...first, ...second], maxInflight: 1, cancelStale: true, retryDelaysMs: [50, 50],
+    load: (t) => { calls++; return key(t) === key(first[0]!) ? Promise.reject(new Error("reset")) : Promise.resolve(key(t)); },
+    onReady: () => {},
+  });
+  s.update(17, span(first));
+  await tick();
+  s.update(17, span(second));
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal(calls, 2, "the failed tile once, then the new view's tile; no second try of the cancelled one");
+  assert.equal(s.cancelled.started, 1);
+  assert.equal(s.state(key(second[0]!)), "have");
+});

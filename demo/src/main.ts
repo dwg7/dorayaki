@@ -291,10 +291,16 @@ const e028 = {
   /** E029: the planned tour (tiles, bytes) and the seconds waited before playing. */
   plan: undefined as { tiles: number; bytes: number; waitS?: number } | undefined,
 };
-async function loadTile(tile: TileAddress): Promise<LoadedTile | null> {
+/** E050 (`?measure=1`): every 100 ms the loads on their way (asked for, started) and the oldest wait; the tiles ever handed to the layer. */
+const e050 = {
+  samples: [] as Array<{ ms: number; inflight: number; active: number; oldestMs: number; wanted: number; done: number }>,
+  shown: new Set<string>(),
+  cancelled: { queued: 0, started: 0 },
+};
+async function loadTile(tile: TileAddress, signal?: AbortSignal): Promise<LoadedTile | null> {
   const t0 = performance.now();
   // Tiles listed from TileJSON bounds may not exist (204/404); those come back as null.
-  const [bytes] = await fetchTilesBytes([urlOf(tile)], undefined, { allowMissing: external !== undefined });
+  const [bytes] = await fetchTilesBytes([urlOf(tile)], signal, { allowMissing: external !== undefined });
   timings.fetchMs += performance.now() - t0;
   e028.fetches.push({ key: sizeKey(tile), startMs: Math.round(t0), endMs: Math.round(performance.now()), bytes: bytes?.byteLength ?? 0 });
   if (!bytes) { external?.index.markMissing(tile); return null; } // D25: the server has no such tile; the selection stops asking for it
@@ -621,6 +627,8 @@ map.on("load", () => {
   }
   // Whether the layer holds the whole set the present view wants (E039: the frame renderer waits for it).
   let progress = { wanted: 0, done: 0 }, settled = false;
+  const inflightFlag = flag("inflight", tileset);
+  const inflightCap = RENDER ? 0 : inflightFlag !== null && Number.isFinite(Number(inflightFlag)) ? Math.max(0, Math.floor(Number(inflightFlag))) : mixed ? 6 : 0;
   const streamer = new TileStreamer<LoadedTile>({
     candidates: tiles,
     ...(mixed ? { select: (_z: number, b: LngLatBoundsArray, maxZoom?: number) => mixedMode === "2"
@@ -631,6 +639,9 @@ map.on("load", () => {
     // and keep the last 64 tiles, for a camera coming back and for the tour's prefetch.
     ...(mixed ? { ...(RENDER ? {} : { progressive: 250 }), cache: RENDER ? 400 : 64 } : {}),
     load: loadTile,
+    // E050: at most `?inflight=` loads at once (default 6 with `?mixed=1`, 0: no limit), the view's set first, and started loads nobody
+    // wants any more aborted while the view's tiles wait (`?cancel=0` keeps them). Not for the frame renderer (`?render=`), unchanged.
+    ...(inflightCap > 0 ? { maxInflight: inflightCap, cancelStale: flag("cancel", tileset) !== "0" } : {}),
     onInflight: (n) => showQueue(n, streamer.oldestInflightMs()),
     onProgress: ({ zoom, wanted, done }) => {
       progress = { wanted, done };
@@ -642,6 +653,7 @@ map.on("load", () => {
       settled = progress.done >= progress.wanted; // the whole set, not a progressive part of it or the coarser first stage
       deliveries.push({ ms: Math.round(performance.now()), zoom, tiles: set.length, bytes: set.reduce((n, x) => n + x.data.byteLength, 0) });
       loaded = set.map((x) => x.data);
+      for (const t of loaded) e050.shown.add(sizeKey(t.tile));
       layer.setTiles(loaded.map((t) => ({ tile: t.tile, ...(t.packed ? { packed: t.packed } : {}), ...(t.classes ? { classes: t.classes } : {}), levels: t.levels })));
       // The layer owns the data now; drop the second copy. Not with `?mixed=1`: there a tile may be handed over again after the
       // layer let it go (progressive sets, the cache), and it must still carry its data.
@@ -653,6 +665,10 @@ map.on("load", () => {
       showProgress(0, 0);
     },
   });
+  if (flag("measure", tileset) === "1") setInterval(() => {
+    e050.samples.push({ ms: Math.round(performance.now()), inflight: streamer.inflightCount, active: streamer.activeCount, oldestMs: Math.round(streamer.oldestInflightMs()), wanted: progress.wanted, done: progress.done });
+    e050.cancelled = { ...streamer.cancelled };
+  }, 100);
   // The oldest load's wait grows between arrivals too: look again twice a second while any is on its way.
   if (!RENDER) setInterval(() => { if (streamer.inflightCount > 0) showQueue(streamer.inflightCount, streamer.oldestInflightMs()); }, 500);
   const refresh = (): void => {
@@ -898,7 +914,7 @@ map.on("load", () => {
     fetchMs: timings.fetchMs, decodeMs: timings.decodeMs, uploadMs: layer.uploadMs, gpu: layer.gpu,
   });
   (window as unknown as { dorayaki: unknown }).dorayaki = {
-    deliveries, e028,
+    deliveries, e028, e050,
     map, get layer() { return layer; }, get loaded() { return loaded; }, timings, report, measureFrames, holeFraction, refresh,
   };
 });
