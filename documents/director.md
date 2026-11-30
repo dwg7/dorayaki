@@ -71,6 +71,11 @@ Translation:
    Found on the way: the look-at at a footprint's centroid frames a harbour's water, not its quays (E044: hfu chose B, the look-at on the quays, given by hand).
    Next, before the scene index (hfu, 2026-11-30): mature the camera planning on the established shipyards tour; routes that fly
    along expressways and JR lines come once it has matured.
+   E046 (2026-11-30, proposed): the shipyards tour as a plan, with `orbit`, `travel` (through named places), `crane` and the
+   joints between them computed by the compiler; four loops of prototype and measurement. The compiled tour (`demo/plans/shipyards.json`)
+   has ten shots and no cut, passes the linter with no warning (the hand tour has nine), and keeps the hand tour's lowest clearance. Every
+   defect found was at a joint and was found by the flight log. Still weak: framing where structures are not in the DEM (the Hario
+   towers) and on arrivals (the Oshima cranes at the frame's edge).
 2. **Scene index v0**: three to five subjects (harbour, shipyard, station, national route 35) from GSI's optimized vector tiles
    (annotations, buildings, road centre lines, coastline) joined with splat statistics, built offline.
 3. **Revisions in words** ("lower", "slower", "from the other side") as changes to plan fields, recompiled and re-checked.

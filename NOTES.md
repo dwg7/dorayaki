@@ -953,3 +953,14 @@ jobs took 23,270 s for 24.4 billion points, about 950 s a billion; the 01JE buil
 alone about 920. Why this run was faster than the 01JE one is not checked. The two Hirado-Matsuura sheets are now color matched. Across the
 Nagayo and Nagasaki city line no step was seen in two views.
 
+
+## 2026-11-30: a director plan's joints, and fill at low oblique views (E046)
+
+Compiling the shipyards tour from a plan, every camera defect was at a joint between two shots and none was visible in the plan. The
+orbit's camera stood over the DEM under it while the travel's stood over the subject's ground (-12 m at the Oshima quay): a 10 m step.
+The player's corner rounding blended path heights across a straight vertex at a joint: the camera ended 7 m high. A point of interest
+still in reach as a track ended pulled the last look-at 290 m off the next subject. A full orbit ending away from the way out left a
+corner at the subject, rounded off: the next track's first look-at landed 14 m off. The flight log showed each one (acceleration up to
+728 m/s², look-at speed up to 2,901 m/s); the linter showed none. Separately: seen at pitch 80 to 85 degrees, a footprint's share of the
+frame's height is set by its near edge and hardly follows the distance (fill 2.6 to 3.4: range 805 m to 733 m); its share of the width
+does (fill 0.5 to 1.5: 1,909 m to 823 m).
