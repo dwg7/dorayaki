@@ -264,6 +264,7 @@ scripts/shots/shipyards.py   E036: the waypoints of the shipyards tour -> demo/s
 scripts/video-plan.ts        E039: frame times of a tour video; scripts/video-frames.ts the frames' receiver; scripts/shots/shipyards-video.py the shipyards video's clips and assembly
 scripts/poi-tour.ts          E037: the points-of-interest tour generator; scripts/shots/pois.mjs (the basemap's names of things in an area), scripts/shots/sasebo-pois.route.json
 scripts/terrain-samples.ts   E042: ground samples of a tileset; scripts/measure-terrain.py the terrain of each zoom against them
+scripts/ground-dem.py        E048: a ground raster (EPSG:3857) -> Terrarium PNG tiles for the demo's `?dem=` (GDAL's Python with numpy)
 scripts/dem-terrain.ts       E044: MapLibre's terrain off the browser (the DEM zoom of a map zoom, bilinear, lowered 2 m) for the linter and the plan compiler; scripts/dem-decode.py decodes a Terrarium WebP tile
 scripts/compile-plan.ts      E044: plan:compile; scripts/measure-tour-demand.ts is lint:tour
 scripts/build-site.ts        builds docs/: single-file index.html (JS+CSS inline), worker, synthetic tiles, shots
