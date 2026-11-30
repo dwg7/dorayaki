@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 
 import { compilePlan, shotScriptOf, zoomOfRange, type DirectorPlan } from "../demo/src/director-plan.js";
 import { groundOf } from "../demo/src/ground.js";
+import { buildTimeline, cameraOfMapView, mapViewOf, parseShotScript, sampleTimeline, type Shot } from "../demo/src/shot-player.js";
 import { DemTerrain } from "./dem-terrain.js";
 
 const args = process.argv.slice(2);
@@ -39,15 +40,27 @@ const ground = groundOf(dem);
 const isSea = (lng: number, lat: number): boolean => { const g = ground(lng, lat); return g !== null && g + dem.shiftM <= 0.5; };
 const result = compilePlan(plan, { width: W, height: H, ground, isSea });
 
-console.log(`${planPath}: "${plan.title}", ${plan.beats.length} beats -> ${result.shots.length} shots, ${result.shots.reduce((n, s) => n + s.duration_s, 0).toFixed(1)} s`);
+// E046: an orbit's and a travel's seconds come from their planned flight (E031), which the player computes when it reads the shot.
+let parsed: Shot[] = [];
+try { parsed = parseShotScript({ shots: result.shots }).shots; } catch (e) { if (!result.diagnostics.some((d) => d.severity === "error")) throw e; }
+const shotOfBeat = new Map(result.reports.map((r, k) => [r.beat, parsed[k]] as const));
+for (const r of result.reports) if (r.duration_s === null) r.duration_s = +(shotOfBeat.get(r.beat)?.duration_s ?? 0).toFixed(1);
+console.log(`${planPath}: "${plan.title}", ${plan.beats.length} beats -> ${result.shots.length} shots, ${parsed.reduce((n, s) => n + s.duration_s, 0).toFixed(1)} s`);
 for (const r of result.reports) {
-  console.log(`  beat ${r.beat + 1} ${r.motion.padEnd(5)} fill ${r.fill}: bearing ${r.bearing}, pitch ${r.pitch}, range ${r.range_m} m, height ${r.height_m} m, camera at ${r.camera_at.join(", ")} (${r.camera_over_sea ? "sea" : "land"}; line of sight ${(r.sea_share * 100).toFixed(0)} % sea), ${r.duration_s} s`);
+  const extra = (r.sweep_deg !== undefined ? `, sweep ${r.sweep_deg} deg` : "") + (r.length_m !== undefined ? `, path ${r.length_m} m${r.min_clearance_m !== undefined ? `, lowest ${r.min_clearance_m} m over the ground` : ""}` : "");
+  console.log(`  beat ${r.beat + 1} ${r.motion.padEnd(6)} fill ${r.fill ?? "-"}: ends bearing ${r.bearing}, pitch ${r.pitch}, range ${r.range_m} m, height ${r.height_m} m, camera at ${r.camera_at.join(", ")} (${r.camera_over_sea ? "sea" : "land"}; line of sight ${(r.sea_share * 100).toFixed(0)} % sea)${extra}, ${r.duration_s} s`);
 }
 for (const d of result.diagnostics) console.log(`  ${d.severity.padEnd(7)} ${d.layer}${d.beat === null ? "" : `, beat ${d.beat + 1}`}: ${d.message}`);
 const errors = result.diagnostics.filter((d) => d.severity === "error").length;
 
+// The linter's starting view: the compiled script's first moment.
 const first = result.reports[0];
-const start = first ? [first.look_at[0], first.look_at[1], +zoomOfRange(first.range_m, H, first.look_at[1]).toFixed(3), first.bearing, first.pitch].join(",") : "";
+let start = "";
+if (first && parsed.length) {
+  const seed = cameraOfMapView({ lng: first.look_at[0], lat: first.look_at[1], zoom: zoomOfRange(first.range_m, H, first.look_at[1]), bearing: first.bearing, pitch: first.pitch }, H);
+  const v = mapViewOf(sampleTimeline(buildTimeline(parsed, seed, H), 0).camera, H);
+  start = [+v.center[0].toFixed(6), +v.center[1].toFixed(6), +v.zoom.toFixed(3), +v.bearing.toFixed(1), +v.pitch.toFixed(1)].join(",");
+}
 if (jsonOut) writeFileSync(jsonOut, JSON.stringify({ reports: result.reports, diagnostics: result.diagnostics, start }, null, 1) + "\n");
 if (errors) {
   console.log(`not written: ${errors} compile error(s)`);
