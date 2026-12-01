@@ -916,3 +916,19 @@ time into `zips-hidden/<CODE>-<project>.zip` (index `index-hidden.json`) while t
 To build them: a code `<CODE>-<project>` in a codes file is taken from `zips-hidden/` and unzipped as `<CODE>-<project>.las`
 (`produce:opennagasaki` with `INCREMENTAL=1`); the color match takes the project from such a name before the table's sheet map
 (`sheetProject`, src/pointcloud/color-match.ts).
+
+#### The hidden sheets built in (2026-12-02; not uploaded)
+
+All 173 downloaded by 03:00 on 2026-12-02 (no skips; the server was slow, about 0.7 MB/s, until the night and faster after), into
+`zips-hidden/`, one at a time while the regular downloader waited; it resumed on its own. Scattered as they arrived (`INCREMENTAL=1`,
+`nagasaki-s4.codes`: the 2,540 codes of stage 3 and then the 173 `<CODE>-<project>`), each with its own project's color match
+(checked on a Hirado-Matsuura one). Then:
+
+- Tile jobs 3,044 s for 2,083 tiles (1,215 border tiles that gained shards, built again, and 868 new); gather with the pyramid 1,588 s;
+  build 5,202 s. 2.6 billion points added.
+- Tiles: z17 26,560 (35,737.6 MB, max 2.00 MB), z16 7,054, z15 1,938, z14 573, z13 172, z6 to z12 91; 2,713 sheets.
+- Archive: 41,532,876,472 B, SHA-256 `488a2043151ccbc0b431e76731c5e683225a69c7e4835a2951dd5bd57df03051`, at
+  `/Volumes/dorayaki/data/d27/tiles/dorayaki-nagasaki-d27.pmtiles`.
+- Seen in the local demo at the same view as before (north of Makido bridge, zoom 14.3): the wedge without data between Nagasaki
+  city and Isahaya is filled and the color step is much softer. Other municipal lines, and the empty tiles of 01JE (Hario, Saikai), not
+  looked at yet.

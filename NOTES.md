@@ -995,3 +995,9 @@ file per sheet code; the other municipality's file of the same sheet exists on t
 173 exist, 47.9 GB). Being fetched. The color step on the same line (Isahaya brighter and greener) is a separate matter (per-sheet and
 regional color correction, proposed).
 
+## 2026-12-02: the hidden sheets fill the wedge
+
+With the 173 hidden sheets built in (stage 3b), the wedge without data between Nagasaki city and Isahaya is gone at the view where it was
+seen, and the color step there is much softer: the city's part of the split sheets now covers the strip the Isahaya file's clip left open.
+Not looked at on the other 40 mixed 2 km blocks.
+
