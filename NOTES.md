@@ -987,3 +987,11 @@ way: every set the camera passed kept loading to the end, 159 MB of which 140 MB
 31 to 34 s after the camera stopped. A tour never had more than 27 on its way. With at most 6 loads at once, the view's set first and
 loads nobody wants dropped or aborted, the same moves fetched 35 MB, 5 to 9 MB never shown, and the view was complete after 4 s. A
 self-signed certificate is refused by the app's browser pane, so HTTP/2 (as through Cloudflare) was not reproduced locally.
+
+## 2026-12-01: Open Nagasaki's index hides one side of a split sheet
+
+The third stage (Togitsu, Isahaya-Omura) showed a wedge without data on the Nagasaki city / Isahaya line. The download index lists one
+file per sheet code; the other municipality's file of the same sheet exists on the server (one tried, then 391 candidates checked by HEAD:
+173 exist, 47.9 GB). Being fetched. The color step on the same line (Isahaya brighter and greener) is a separate matter (per-sheet and
+regional color correction, proposed).
+

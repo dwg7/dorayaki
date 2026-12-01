@@ -883,3 +883,30 @@ Hosting (hfu said to upload it): stars checked first (the 18.1 GB 01JE archive, 
 against about 2 MB/s through the Cloudflare tunnel) as `.dorayaki-nagasaki.pmtiles.new.d27a`; size and SHA-256 equal on the host; `rm`,
 8 s, `mv -n` at 19:07. Checked: TileJSON with `?v=20261130a` (zoom 6 to 17, the new bounds) and tiles at z6, z10, z13, z15 and z17
 (one on the Nagayo / Nagasaki city line) byte-identical to the local files. The demo and the site pin `?v=20261130a`.
+
+### Third stage built: Togitsu and Isahaya-Omura (2026-12-01; not uploaded)
+
+Approved by hfu. Added to the `nagasaki-d27` work area with `INCREMENTAL=1`: 822 sheets (Togitsu 23, 2022 survey; Isahaya-Omura 799,
+2023), 2,540 in all. Color table `color-match-s3.json`: the d27 table `--extend`ed with Togitsu (`--max-mb 500`; ground L 64.1) and
+Isahaya-Omura (default; ground L 53.9).
+
+- Times: color table 2 min, scatter 5,723 s (8.7 billion points), tile jobs 10,572 s (8,700 tiles: about 8,620 new and 80 border tiles
+  rebuilt; about 1,220 s a billion points, slower per point than the 2022 survey, like 01JE), gather with the pyramid 1,514 s.
+- Tiles: z17 25,683 (34,332.8 MB, max 2.00 MB), z16 6,829, z15 1,879, z14 555, z13 164, z6 to z12 86; bounds to 130.2100 E.
+- Archive: 39,928,075,820 B, SHA-256 `5e1bd318a6abf0a5dda643a61f2da6b64e50b8e7650606f5d10f49dc4bc9e467`.
+- Seen in the local demo: on the Nagasaki city / Isahaya line north of Makido bridge a wedge without data, and the Isahaya side brighter
+  and greener than the city side.
+
+### Sheets the download index hides (E049, 2026-12-01)
+
+The wedge is in the source: the download page's index (`data_info.php`) is keyed by sheet code, so a sheet split between two
+municipalities lists one municipality's file only. The other one exists: `20220330/nagasaki-si/01kf8112_org.las.zip` answered
+200 (422,349,649 B) while the index lists only Isahaya-Omura's `01KF8112`. Candidates: every sheet next to a sheet of another
+project, named in that project's style (391); HEAD one at a time, 2 s apart (hfu approved): 173 exist (47.9 GB zipped; 218 were 404),
+all along the municipal lines of the stages built so far. Listed in `/Volumes/dorayaki/data/d27/hidden-existing.tsv`; fetched one at a
+time into `zips-hidden/<CODE>-<project>.zip` (index `index-hidden.json`) while the regular downloader waits. The empty z17 tiles found in
+01JE (Hario, Saikai; NOTES 2026-11-30) are likely the same cause; not checked.
+
+To build them: a code `<CODE>-<project>` in a codes file is taken from `zips-hidden/` and unzipped as `<CODE>-<project>.las`
+(`produce:opennagasaki` with `INCREMENTAL=1`); the color match takes the project from such a name before the table's sheet map
+(`sheetProject`, src/pointcloud/color-match.ts).

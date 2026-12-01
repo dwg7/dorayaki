@@ -109,6 +109,18 @@ export const sheetCode = (path: string): string => {
 };
 
 /**
+ * The project of a LAS path for the color match. A sheet split between two municipalities is listed once in Open Nagasaki's download
+ * index (keyed by sheet code), so the other municipality's file of that sheet is fetched apart and unzipped as `<CODE>-<project>.las`
+ * (E049, 2026-12-01): a name of that form gives that project when the table knows it; any other name, the table's sheet map.
+ */
+export const sheetProject = (path: string, table: Pick<ColorMatchTable, "projects" | "sheets">): string | undefined => {
+  const name = path.replace(/^.*\//, "").replace(/\.las$/i, "");
+  const m = /^\d{2}[a-z]{2}\d{4}-(.+)$/i.exec(name);
+  if (m && table.projects[m[1]!]) return m[1]!;
+  return table.sheets[sheetCode(path)];
+};
+
+/**
  * The local ground of one sheet: the lowest point per 1 m cell, then the lowest within `window` cells (a square, by two passes of a
  * running minimum). `add` every point first, then `finish`, then `above`.
  */
