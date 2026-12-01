@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { colorMatcher, GroundGrid, heightClass, LabAccumulator, labToSrgb, sheetCode, srgbToLab, type ColorMatchTable } from "../src/pointcloud/color-match.js";
+import { colorMatcher, GroundGrid, heightClass, LabAccumulator, labToSrgb, sheetCode, sheetProject, srgbToLab, type ColorMatchTable } from "../src/pointcloud/color-match.js";
 
 test("E033 Lab: sRGB -> Lab -> sRGB returns the same color; white and black at L 100 and 0", () => {
   for (const c of [[0, 0, 0], [255, 255, 255], [64, 128, 32], [200, 40, 90], [17, 190, 250]] as const) {
@@ -51,4 +51,13 @@ test("E045 sheetCode: the map sheet code whatever the project's file naming", ()
   assert.equal(sheetCode("/x/01JE7723_nocolor.las"), "01JE7723");
   assert.equal(sheetCode("/x/sample.las"), "sample");
   assert.equal(sheetCode("/x/01JE77231.las"), "01JE77231");
+});
+
+test("E049 sheetProject: a project in the file name wins over the sheet map", () => {
+  const table = { projects: { "nagasaki-si": {}, "isahaya-si_oomura-si": {} }, sheets: { "01KF8112": "isahaya-si_oomura-si" } } as unknown as Pick<ColorMatchTable, "projects" | "sheets">;
+  assert.equal(sheetProject("/x/01KF8112.las", table), "isahaya-si_oomura-si");
+  assert.equal(sheetProject("/x/01KF8112-nagasaki-si.las", table), "nagasaki-si");
+  assert.equal(sheetProject("/x/01kf8112_org.las", table), "isahaya-si_oomura-si");
+  assert.equal(sheetProject("/x/01KF8112-unknown.las", table), "isahaya-si_oomura-si");
+  assert.equal(sheetProject("/x/01KF9999.las", table), undefined);
 });

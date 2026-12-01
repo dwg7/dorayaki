@@ -40,6 +40,8 @@ if [ "${INCREMENTAL:-0}" = 1 ]; then
     for c in $codes; do
       if [ $((i % LANES)) = "$k" ] && [ ! -f "$work/scatter-$i.json" ]; then
         z="$ON_DIR/zips/$c.zip"
+        # E049: a code <CODE>-<project> is a file the download index hides (a sheet split between municipalities), in zips-hidden/
+        case "$c" in *-*) z="$ON_DIR/zips-hidden/$c.zip" ;; esac
         while [ ! -f "$z" ]; do
           if ! ps -p "$(cat "$ON_DIR/fetch.pid" 2>/dev/null || echo 0)" >/dev/null 2>&1; then say "lane $k: $c has no zip and the downloader is not running"; return 1; fi
           sleep 60
@@ -47,7 +49,10 @@ if [ "${INCREMENTAL:-0}" = 1 ]; then
         entry=$(unzip -Z1 "$z" | grep -i '\.las$' | head -1)
         want=$(unzip -l "$z" | awk -v e="$entry" '$4==e {print $1}')
         out="$LAS_DIR/$(basename "$entry")"
-        unzip -o -j -q "$z" "$entry" -d "$LAS_DIR"
+        case "$c" in
+          *-*) out="$LAS_DIR/$c.las"; unzip -p "$z" "$entry" > "$out" ;;   # named after the code and project, so the color match finds the project
+          *) unzip -o -j -q "$z" "$entry" -d "$LAS_DIR" ;;
+        esac
         [ "$(stat -f %z "$out")" = "$want" ] || { say "size mismatch after unzip: $c"; return 1; }
         node demo/build/build-tiled.mjs scatter "$work" "$i" 1 "$out" >> "$ON_DIR/runs/$name.scatter.log" 2>&1 || { say "scatter failed: $c"; return 1; }
         rm -f -- "$out"

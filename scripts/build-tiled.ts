@@ -32,7 +32,7 @@ import { PmtilesCompression, PmtilesTileType } from "../src/pmtiles.js";
 import { writePmtilesFile } from "../src/pmtiles-file.js";
 import { PLANE_CLASS_SLOTS, planeClassSlot, planeOpacityOf, planeSlotToCode } from "../src/pointcloud/class-slots.js";
 import { forEachLasRecord, parseLasHeader } from "../src/pointcloud/las.js";
-import { colorMatcher, GroundGrid, sheetCode, type ColorMatchTable } from "../src/pointcloud/color-match.js";
+import { colorMatcher, GroundGrid, sheetProject, type ColorMatchTable } from "../src/pointcloud/color-match.js";
 import { isStale, piecePaths } from "../src/pointcloud/tile-ledger.js";
 import { parseLasSpec } from "../src/pointcloud/las-spec.js";
 import { buildTilePieces, type TileBuildConfig } from "../src/pointcloud/tile-build.js";
@@ -163,7 +163,7 @@ function scatterJob([work, fiArg, zoneArg, specArg]: string[]): void {
     while (got < want) { const r = readSync(fd, buf, got, want - got, header.offsetToPoints + from * header.recordLength + got); if (r === 0) throw new Error(`${spec.path} ended after ${from} records`); got += r; }
   };
   // E033: the sheet's project's colors brought to the reference project's, by height class; the local ground comes from a first pass.
-  const project = colorMatchTable?.sheets[sheetCode(spec.path)];
+  const project = colorMatchTable ? sheetProject(spec.path, colorMatchTable) : undefined;
   const match = colorMatchTable ? colorMatcher(colorMatchTable, project) : undefined;
   let ground: GroundGrid | undefined;
   if (match) {
