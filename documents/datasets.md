@@ -1,6 +1,6 @@
 # Datasets: Numazu, Kawazu, Sasebo and Open Nagasaki, with size and scale
 
-The tilesets built from real data, where they are hosted, and what they cost. Hosted on stars (Martin): `dorayaki-numazu` (version 6, `?v=20261127a`), `dorayaki-kawazu` (`?v=20261122a`), `dorayaki-sasebo` (32 sheets, production recipe D21 + D24, `?v=20261128a`; historical once the prefecture tileset covers it), `dorayaki-nagasaki` (the growing prefecture tileset, D26: third stage since 2026-12-01: 01JE, Nagayo, Nagasaki city, Togitsu and Isahaya-Omura, 2,540 sheets, color-matched, z6 to z17, `?v=20261201a`). The sections below were separate documents until 2026-11-27 and keep their dates.
+The tilesets built from real data, where they are hosted, and what they cost. Hosted on stars (Martin): `dorayaki-numazu` (version 6, `?v=20261127a`), `dorayaki-kawazu` (`?v=20261122a`), `dorayaki-sasebo` (32 sheets, production recipe D21 + D24, `?v=20261128a`; historical once the prefecture tileset covers it), `dorayaki-nagasaki` (the growing prefecture tileset, D26: stage 3b since 2026-12-02: 01JE, Nagayo, Nagasaki city, Togitsu and Isahaya-Omura with the 173 sheets the download index hides, 2,713 sheets, color-matched, z6 to z17, `?v=20261202a`). The sections below were separate documents until 2026-11-27 and keep their dates.
 
 Commands named in the older sections below that are no longer in package.json (`build:tileset`, `merge:tilesets`, `demo:numazu`, `measure:*` other than `measure:codec` and `measure:quality`, `prototype:tile-scatter`, `compare:tile-build`) and `DORAYAKI_BLOCK_VERSION` were removed on 2026-11-27 (compaction, [decisions.md](decisions.md)); they are in Git at the tag `pre-compaction-2026-11-27`. Their results are in EXPERIMENTS.md.
 
@@ -917,7 +917,7 @@ To build them: a code `<CODE>-<project>` in a codes file is taken from `zips-hid
 (`produce:opennagasaki` with `INCREMENTAL=1`); the color match takes the project from such a name before the table's sheet map
 (`sheetProject`, src/pointcloud/color-match.ts).
 
-#### The hidden sheets built in (2026-12-02; not uploaded)
+#### The hidden sheets built in (2026-12-02; live, `?v=20261202a`)
 
 All 173 downloaded by 03:00 on 2026-12-02 (no skips; the server was slow, about 0.7 MB/s, until the night and faster after), into
 `zips-hidden/`, one at a time while the regular downloader waited; it resumed on its own. Scattered as they arrived (`INCREMENTAL=1`,
@@ -932,3 +932,8 @@ All 173 downloaded by 03:00 on 2026-12-02 (no skips; the server was slow, about 
 - Seen in the local demo at the same view as before (north of Makido bridge, zoom 14.3): the wedge without data between Nagasaki
   city and Isahaya is filled and the color step is much softer. Other municipal lines, and the empty tiles of 01JE (Hario, Saikai), not
   looked at yet.
+- Hosting (hfu said to replace it): stars checked first (stage 3, no temporary file; kept locally as
+  `/Volumes/dorayaki/archive/pmtiles/dorayaki-nagasaki-s3.pmtiles`). Uploaded over the LAN as `.dorayaki-nagasaki.pmtiles.new.s3b` (28 min,
+  05:36 to 06:04), size and SHA-256 equal on the host, `rm`, 8 s, `mv -n` at 06:09. Checked: TileJSON with `?v=20261202a` (zoom 6 to 17,
+  bounds 129.4986 to 130.2100 E, 32.5468 to 33.3466 N) and tiles at z6, z10, z13, z15 and two at z17 (Isahaya, Nagasaki city) byte-identical
+  to the local files. The demo and the site pin `?v=20261202a`. Local copy: `.../archive/pmtiles/dorayaki-nagasaki-s3b.pmtiles`.
