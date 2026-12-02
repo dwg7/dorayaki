@@ -1001,3 +1001,8 @@ With the 173 hidden sheets built in (stage 3b), the wedge without data between N
 seen, and the color step there is much softer: the city's part of the split sheets now covers the strip the Isahaya file's clip left open.
 Not looked at on the other 40 mixed 2 km blocks.
 
+
+## 2026-12-03: the whole Rotterdam sheet (E047)
+
+25 sub-tiles of AHN5 37HN1 (739 M points, 31 km²) built in 13 minutes into 912 MB: 29 MB/km² for all zooms, z17 tiles 0.79 MB on average
+inside the sheet, 14 at the 2.0 MB cap. Download 6.1 GB in about an hour, PDAL conversion 20 minutes.

@@ -65,6 +65,7 @@ const EXTERNAL_TILESETS: Readonly<Record<string, string>> =
         nagasaki: "https://stars.optgeo.org/dorayaki-nagasaki?v=20261202a",
         "nagasaki-local": "tiles/nagasaki-local/tilejson.json", // a local build of the prefecture tileset (D30 test: z6 to z17)
         "ahn-rotterdam": "tiles/ahn-rotterdam/tilejson.json", // E047: one AHN5 sub-tile (GeoTiles 37HN1_09, Rotterdam), a local build
+        "ahn-37hn1": "tiles/ahn-37hn1/tilejson.json", // E047: the whole AHN5 sheet 37HN1 (25 GeoTiles sub-tiles, Rotterdam), a local build
         "hk-central": "tiles/hk-central/tilejson.json", // E048: one CEDD 2020 LiDAR sheet (11-SW-8B, Central, Hong Kong), colored by class, a local build
       };
 type ExternalTileset = string;
@@ -80,7 +81,7 @@ const isExternal = (name: string): name is ExternalTileset => Object.hasOwn(EXTE
 const TILESET_DEFAULTS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   kawazu: { terrain: "1", extent: "1.3" },
   // Sasebo as Kawazu (merged splats, hills above the sea), plus tiles of several zooms by distance under a budget (`?mixed=0` switches it off).
-  ...Object.fromEntries(["sasebo", "sasebo-stars", "sasebo-168", "nagasaki", "nagasaki-local", "ahn-rotterdam"].map((n) => [n, { terrain: "1", extent: "1.3", mixed: "1" }])),
+  ...Object.fromEntries(["sasebo", "sasebo-stars", "sasebo-168", "nagasaki", "nagasaki-local", "ahn-rotterdam", "ahn-37hn1"].map((n) => [n, { terrain: "1", extent: "1.3", mixed: "1" }])),
   // E048: the DEM has nothing deeper than z7 in Hong Kong; its terrain is CEDD's 2020 DTM of the sheet (0.5 m, from the same LiDAR survey),
   // as local Terrarium tiles (scripts/ground-dem.py). `?dem=tiles/hk-central-dem/{z}/{x}/{y}.png` takes the ground model made from the LiDAR's ground class.
   "hk-central": { terrain: "1", extent: "1.3", mixed: "1", dem: "tiles/hk-central-dtm/{z}/{x}/{y}.png", demmaxzoom: "16" },

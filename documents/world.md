@@ -138,6 +138,8 @@ Arithmetic, not measurement. The D31 cap (2.0 MB a z17 tile) bounds bytes per km
 **Measured on a Dutch city (E047)**: Rotterdam's AHN5 sub-tile 37HN1_09 (16.6 points/m², towers, a bridge and a river) built to z17 tiles of
 0.57 MB on average where fully covered (largest 1.17 MB), 16.8 MB/km² at z17 and 24.3 MB/km² for all zooms: well under the 57 MB/km² ceiling at 52°.
 At that rate the Netherlands' land would be about 0.6 to 0.8 TB, but one central city sub-tile with a river says little about farmland, dunes and forest.
+**The whole sheet 37HN1** (31.25 km², E047, 2026-12-03): 912 MB, 29.2 MB/km² for all zooms, so about 1.0 TB for the Netherlands' land at that rate
+(arithmetic; still a city sheet).
 
 Measured before: Sasebo on the production recipe, 359 MB for 32 sheets (about 17 km², half sea), and 01JE with the forest at z17, where z17 averaged 1.6 MB a tile
 (15.93 GB / 9,899 tiles; the whole archive 18.14 GB, 1.14 times z17). If a country's land averaged 1.6 MB a z17 tile and 1.14 times that for all zooms, that is
