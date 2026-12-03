@@ -42,6 +42,9 @@ const ROTTERDAM = `Sources: ${link("https://www.ahn.nl/", "AHN5")}, Het Watersch
   `colored point cloud by ${link("https://geotiles.citg.tudelft.nl/", "GeoTiles")} (${link("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0")}) · cropped, reprojected and converted to Gaussian splat tiles by ` +
   `${link("https://github.com/dwg7/dorayaki", "Dorayaki")}, an experiment, whose own contribution is ${link("https://creativecommons.org/publicdomain/zero/1.0/", "CC0 1.0")}`;
 
+/** documents/world.md, "Publishing Hong Kong" (2026-12-04), the same text as in the upload copies' metadata. */
+const HONG_KONG = `Source: 2020 airborne LiDAR data (points) and its digital terrain model (terrain), <a href="https://sdportal.cedd.gov.hk/">CEDD Spatial Data Portal</a>, Civil Engineering and Development Department, Government of the Hong Kong Special Administrative Region. The Government owns the intellectual property rights in the data and in all copies (<a href="https://sdportal.cedd.gov.hk/templates/terms-and-conditions-of-use/tcu_en.html">terms</a>) · reprojected, colored by class and converted to Gaussian splat and terrain tiles by <a href="https://github.com/dwg7/dorayaki">Dorayaki</a>, an experiment, whose own contribution is <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>; that does not extend to the Government's rights. The Government's data may not be re-sold (<a href="https://data.gov.hk/en/faq">DATA.GOV.HK FAQ</a>, Q4)`;
+
 export const PLACES: readonly Place[] = [
   {
     id: "nagasaki", title: "Nagasaki", group: "japan", published: true,
@@ -78,10 +81,10 @@ export const PLACES: readonly Place[] = [
     attribution: ROTTERDAM, flags: AREA,
   },
   {
-    id: "hk-central", title: "Hong Kong Central", group: "world", published: false, // until it is uploaded and its credit is settled (せかい)
+    id: "hk-central", title: "Hong Kong Central", group: "world", published: false, // until it is uploaded (each file needs hfu's go)
     dev: "tiles/hk-central/tilejson.json",
     summary: "One LiDAR sheet of Central: towers, podiums and walkways.",
-    attribution: "", // being settled; the Government of the HKSAR is to be named on every copy (documents/world.md)
+    attribution: HONG_KONG, // to be shown on every copy (documents/world.md)
     note: "Colors are placeholders by point class, not photographed.",
     // E048: stars' DEM has nothing deeper than z7 here; the terrain is CEDD's 2020 DTM of the sheet as local Terrarium tiles.
     // `?dem=tiles/hk-central-dem/{z}/{x}/{y}.png` takes the ground model made from the LiDAR's ground class.
