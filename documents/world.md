@@ -47,23 +47,29 @@ Not confirmed: a license statement for the AHN5 LAZ on ahn.nl itself (its pages 
 (CC BY, public domain, CC0 for derived datasets); **crediting all three under CC BY 4.0 satisfies each of them**. This corrects the "points
 public domain" in the sources table above for AHN5.
 
-### Attribution to display
+### Attribution to display, and the license of the tiles
 
-> Point cloud: [AHN5](https://www.ahn.nl/), Het Waterschapshuis · colors from [Beeldmateriaal Nederland](https://www.beeldmateriaal.nl/) aerial
-> photos · colored point cloud by [GeoTiles](https://geotiles.citg.tudelft.nl/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) ·
-> modified: cropped, reprojected and converted to Gaussian splat tiles by [Dorayaki](https://github.com/dwg7/dorayaki)
+**hfu's decision (2026-12-04): Dorayaki's tiles are offered under CC0 1.0**, with the sources credited, as hfu has done before with products made
+from CC BY data: this work is an experiment. CC0 waives only our own rights in what we made; it cannot waive the sources' terms, so the credit
+travels with the tiles and the inputs stay under CC BY 4.0.
+
+> Sources: [AHN5](https://www.ahn.nl/), Het Waterschapshuis · colors from [Beeldmateriaal Nederland](https://www.beeldmateriaal.nl/) aerial photos ·
+> colored point cloud by [GeoTiles](https://geotiles.citg.tudelft.nl/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) · cropped,
+> reprojected and converted to Gaussian splat tiles by [Dorayaki](https://github.com/dwg7/dorayaki), an experiment, whose own contribution is
+> [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 
 It is in the upload copy's PMTiles metadata (`attribution`, as HTML). A client reading the archive directly should show it; one with a TileJSON
-or a hand-written source must carry the same text. Which license Dorayaki's derived tiles are offered under on Source Cooperative is hfu's to
-say (CC BY 4.0 would match the inputs).
+or a hand-written source must carry the same text. **Hong Kong the same way** (CC0 for our own work, the source named), when it is published:
+CEDD's terms still require the Government to be identified and its intellectual property acknowledged on every copy, so the credit there says
+that too, and CC0 does not cover the Government's rights.
 
 ### Files to upload (for たいる)
 
 | path on aalto | bytes | SHA-256 |
 | --- | ---: | --- |
-| `/Volumes/dorayaki/data/world/upload/rotterdam/dorayaki-ahn-37hn1.pmtiles` | 912,013,161 | `394d78a46232db954ec719fd60578184e787199c6c00d1352516ea36c222d4a2` |
+| `/Volumes/dorayaki/data/world/upload/rotterdam/dorayaki-ahn-37hn1.pmtiles` | 912,013,215 | `844ffef5234878e2fb3757cfac370bf2dfc10c442ba7ae6a56f79c90db033750` |
 
-MD5 `0043ac4f36f00b0c4ef5a8d8f56d7f0d`; `SHA256SUMS` beside it. PMTiles v3, tile type 6 (MLT), zooms 6 to 17, 1,312 tiles, bounds
+MD5 `6354b93f98fdd529617c19b4ebfa875b`; `SHA256SUMS` beside it. PMTiles v3, tile type 6 (MLT), zooms 6 to 17, 1,312 tiles, bounds
 4.4412, 51.8646, 4.5181, 51.9239. It is the E047 sheet build with only the metadata's attribution changed (the tile data checked
 identical). It contains sub-tile 37HN1_09, so the single sub-tile archive is not needed. **No DEM to upload**: on this flat sheet stars'
 DEM or upstream Mapterhorn serves (E048's measurements). Not checked: reading this archive over HTTP ranges and Source Cooperative's CORS
