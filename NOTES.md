@@ -1023,3 +1023,9 @@ average instead of 2.5 s. stars sends no `Timing-Allow-Origin`: the page cannot 
 
 The addresses shared so far open the viewer unchanged through the new entry page. Numazu's former default view, the tileset's center
 close in, left its small sample mostly above the screen; it now has its own start view.
+
+## 2026-12-04: standing structures, and a jump that was not there (E053)
+
+The splats give the heights the DEM lacks: the Hario towers 50 to 189 m, the Oshima cranes -12 to 114 m. A gaze reaching far to a tower
+went on looking back at it after the pass, over land without data. `measure:flight` without ground reported 185 m/s² where only the
+look-at height had changed; with the ground (`--dem-cache`) the maximum was the unchanged 48.6 m/s².
