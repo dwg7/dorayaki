@@ -174,7 +174,7 @@ export function applyLayoutC(tileset: string): LayoutC {
   const nav = el("nav", { id: "ui-nav" });
   const controls = el("div", { id: "ui-controls" });
   const collapse = el("button", { className: "ui-btn", type: "button", title: "Icons only", textContent: "‹" });
-  // One line on what this is, for a visitor who came by a shared link.
+  // One line on what this is, for a visitor who came by a shared link (the place itself: place-panel.ts).
   const about = el("div", { id: "ui-about" }, "Gaussian splats in ordinary map tiles, an experiment · ", el("a", { href: "https://github.com/dwg7/dorayaki", textContent: "source" }));
   const left = el("div", { id: "ui-left" }, el("div", { id: "ui-head" }, el("b", { textContent: "Dorayaki" }), collapse), about, nav, controls);
   const main = el("div", { id: "ui-main" }, mapEl);
