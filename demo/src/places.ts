@@ -75,8 +75,9 @@ export const PLACES: readonly Place[] = [
     startView: { center: [138.81596, 35.1343], zoom: 19.3, bearing: 0, pitch: 55 }, // the whole sample in view
   },
   {
-    id: "ahn-37hn1", title: "Rotterdam", group: "world", published: false, // until its public address is confirmed
-    dev: "tiles/ahn-37hn1/tilejson.json",
+    id: "ahn-37hn1", title: "Rotterdam", group: "world", published: true,
+    // Source Cooperative, read straight from the archive with range requests (E052); the dev page keeps the local build.
+    url: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-ahn-37hn1.pmtiles", dev: "tiles/ahn-37hn1/tilejson.json",
     summary: "One AHN5 map sheet of Rotterdam, colored from aerial photos.",
     attribution: ROTTERDAM, flags: AREA,
   },

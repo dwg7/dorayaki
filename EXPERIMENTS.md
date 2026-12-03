@@ -3144,3 +3144,20 @@ with an entry page, without breaking the addresses shared so far?
 
 ### Not done
 README (out of scope), a picture on the cards, a World card (nothing published there yet), a phone check on a real device.
+
+### Rotterdam published from Source Cooperative (2026-12-04)
+Uploaded (by the production session) to `data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-ahn-37hn1.pmtiles`; listed on the site
+(`published: true`, read straight from the archive, E052). Checked by ranges from aalto: 912,013,215 B as recorded in world.md, metadata
+equal to the local upload copy (its attribution is world.md's text), and 8 tiles of zooms 6 to 17 byte for byte equal. The whole file's
+hash was not computed.
+
+The built site from a local server, `?fixture=ahn-37hn1&measure=1`, start view (z18.5, pitch 60), the app's browser pane hidden (about 2.5
+frames a second, so the map's own start is slower than in view); times from the page's start, two openings in a row:
+
+| opening | archive header and metadata (2 reads) | first tile asked | first tiles drawn | view complete | tile loads |
+| --- | --- | ---: | ---: | ---: | --- |
+| 1 | 0.38 s + 0.39 s | 2.8 s | 4.2 s | 5.8 s | 13, 11.0 MB |
+| 2 | 0.56 s + 0.33 s | 1.2 s | 2.7 s | 4.0 s | 13, 11.0 MB |
+
+9 tiles and 659,805 splats at the end; the credit in the panel and on the map; no console errors. A tile load took 0.4 to 1.8 s in the
+first opening. Source Cooperative sends no `Timing-Allow-Origin`, so first byte and bytes on the wire were not read.
