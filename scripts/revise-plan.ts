@@ -6,13 +6,16 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 
+import { flightStats, sampleFlight } from "../demo/src/flight-log.js";
 import { compilePlan, type CompileResult, type DirectorPlan } from "../demo/src/director-plan.js";
 import { groundOf } from "../demo/src/ground.js";
 import { parseRevisions, revisePlan } from "../demo/src/plan-revise.js";
-import { parseShotScript } from "../demo/src/shot-player.js";
+import { buildTimeline, cameraOfMapView, parseShotScript, type Shot } from "../demo/src/shot-player.js";
 import { DemTerrain } from "./dem-terrain.js";
 import { heightsNear } from "./tile-tops.js";
 
+/** director.md's comfort limit for the camera's turning, degrees per second. */
+const COMFORT_BEARING_DPS = 15;
 const args = process.argv.slice(2);
 const opt = (name: string, fallback: string): string => {
   const i = args.indexOf(name);
@@ -33,12 +36,12 @@ const ctx = {
   isSea: (lng: number, lat: number): boolean => { const g = ground(lng, lat); return g !== null && g + dem.shiftM <= 0.5; },
   ...(tiles ? { top: (lng: number, lat: number, r: number) => heightsNear(tiles, lng, lat, r)?.top_m ?? null } : {}),
 };
-const compile = (plan: DirectorPlan): { result: CompileResult; seconds: Map<number, number> } => {
+const compile = (plan: DirectorPlan): { result: CompileResult; seconds: Map<number, number>; shots: Shot[] } => {
   const result = compilePlan(plan, ctx);
   const errors = result.diagnostics.filter((d) => d.severity === "error");
   if (errors.length) { for (const d of errors) console.log(`  error ${d.layer}${d.beat === null ? "" : `, beat ${d.beat + 1}`}: ${d.message}`); process.exit(1); }
   const shots = parseShotScript({ shots: result.shots }).shots;
-  return { result, seconds: new Map(result.reports.map((r, k) => [r.beat, r.duration_s ?? shots[k]!.duration_s])) };
+  return { result, shots, seconds: new Map(result.reports.map((r, k) => [r.beat, r.duration_s ?? shots[k]!.duration_s])) };
 };
 
 const plan = JSON.parse(readFileSync(planPath, "utf8")) as DirectorPlan;
@@ -57,6 +60,15 @@ for (const a of after.result.reports) {
   ];
   const moved = pairs.filter(([, x, y]) => x !== y);
   if (moved.length) console.log(`  beat ${a.beat + 1} ${a.motion}: ${moved.map(([n, x, y]) => `${n} ${x} -> ${y}`).join(", ")}`);
+}
+// The flight's turning, which the linter does not check (director.md's comfort limit): a side changed under a travel can make it swing round.
+const turning = (shots: Shot[]) => flightStats(sampleFlight(buildTimeline(shots, cameraOfMapView({ lng: 0, lat: 0, zoom: 14, bearing: 0, pitch: 60 }, H), H, ground), 0.1)).shots;
+const was = turning(before.shots), now = turning(after.shots);
+for (const r of now) {
+  if (r.shot < 0) continue;
+  const old = was.find((x) => x.shot === r.shot)!;
+  if (r.maxBearingRate > COMFORT_BEARING_DPS && r.maxBearingRate > old.maxBearingRate + 1)
+    console.log(`  warning flight, beat ${after.result.reports[r.shot]!.beat + 1}: turns at up to ${r.maxBearingRate.toFixed(1)} degrees per second (was ${old.maxBearingRate.toFixed(1)}; comfort ${COMFORT_BEARING_DPS})`);
 }
 for (const d of after.result.diagnostics) console.log(`  warning ${d.layer}${d.beat === null ? "" : `, beat ${d.beat + 1}`}: ${d.message}`);
 writeFileSync(outPath, JSON.stringify(revised.plan, null, 1) + "\n");
