@@ -40,6 +40,12 @@ export interface PlanSubject {
   footprint: Array<[number, number]>;
   /** The point the camera looks at; default the footprint's centroid. */
   look_at?: [number, number];
+  /**
+   * E053: the subject stands up from its ground (towers, cranes). Its height is measured in the data within `radius_m` of the look-at
+   * point, or given as `top_m` (metres above sea level). A travel gazes at its middle: as it arrives there, and on the way when named in
+   * `look_on_the_way`; a travel's place may be passed at a share of its height.
+   */
+  structure?: { radius_m: number; top_m?: number };
 }
 
 /** E046: a named point a travel passes (a strait, a gap between towers); `alt_m`, metres above sea level, is where the gaze goes when it is looked at on the way. */
@@ -50,7 +56,7 @@ export interface PlanPlace { name: string; at: [number, number]; alt_m?: number 
  * either side plus `clearance_m`); `max_ground_flow`: a slower pace there; `round`: once round the place at `radius_m` (`sweep_deg`
  * positive clockwise), entering on the side the route comes from.
  */
-export interface PlanVia { place: string; height_m?: number; max_ground_flow?: number; round?: { radius_m: number; sweep_deg: number } }
+export interface PlanVia { place: string; height_m?: number; /** E053: instead of `height_m`, the camera at `height_share` of the standing subject `of` (0: its foot, 1: its top). */ of?: string; height_share?: number; max_ground_flow?: number; round?: { radius_m: number; sweep_deg: number } }
 
 export type PlanMotion =
   | { type: "hold" }
@@ -58,7 +64,7 @@ export type PlanMotion =
   /** E046: round the subject, `sweep_deg` (positive: the camera moves clockwise), at the framing's height; closes in from the joint's radius when it follows a travel. */
   | { type: "orbit"; sweep_deg: number }
   /** E046: from the beat before's subject to the next beat's, through `via`, looking ahead along the way (and at `look_on_the_way` as they pass). */
-  | { type: "travel"; via: PlanVia[]; look_on_the_way?: string[] }
+  | { type: "travel"; via: PlanVia[]; look_on_the_way?: string[]; /** E053: this travel's least height over the ground (default `defaults.clearance_m`). */ clearance_m?: number }
   /** E046: rise (or sink) above the subject to the framing's `height_m`. */
   | { type: "crane" };
 
@@ -70,7 +76,8 @@ export interface PlanBeat {
   /** `height_m` (E046): the camera's height above the subject's ground (orbit, crane). A travel has no framing. */
   framing?: { fill?: number; fill_by?: FillBy; pitch_deg?: number; from?: PlanFrom; height_m?: number };
   motion: PlanMotion;
-  timing?: { duration_s?: number };
+  /** E053: `pace` scales the beat's planned speed (1: as planned; 0.7: slower): an orbit's turn rate, a travel's, dolly's and crane's ground flow; a hold lasts 1/pace as long. */
+  timing?: { duration_s?: number; pace?: number };
 }
 
 export interface DirectorPlan {
@@ -92,6 +99,8 @@ export interface CompileContext {
   /** Ground height (metres above sea level) at a point, where known. */
   ground: (lng: number, lat: number) => number | null;
   isSea: (lng: number, lat: number) => boolean;
+  /** E053: the top of the data (metres above sea level) within `radius_m` of a point, where the tiles are at hand. */
+  top?: (lng: number, lat: number, radius_m: number) => number | null;
 }
 
 export type PlanLayer = "plan" | "subject" | "framing" | "motion" | "timing";
@@ -120,6 +129,8 @@ export interface BeatReport {
   length_m?: number;
   /** E046: a travel's lowest planned camera height over the ground at its points, metres. */
   min_clearance_m?: number;
+  /** E053: the standing subjects a travel gazes at or passes by, with the heights used (metres above sea level). */
+  structures?: Array<{ name: string; foot_m: number; top_m: number }>;
   /** E046: the sweep an orbit flies (the plan's, adjusted to end facing the way out when a travel follows). */
   sweep_deg?: number;
 }
@@ -321,6 +332,9 @@ const ARRIVAL_LEG_M = 500;
 /** E046: a round (a full turn on a travel), path points degrees apart. */
 const ROUND_STEP_DEG = 35;
 export const DEFAULT_CLEARANCE_M = 100;
+/** E053: a travel's gaze turns to a standing subject from `STRUCTURE_FAR` times its height away and rests on it within `STRUCTURE_NEAR` times. */
+export const STRUCTURE_FAR = 12;
+export const STRUCTURE_NEAR = 6;
 export const DEFAULT_MAX_BEARING_RATE_DPS = 3;
 
 export function compilePlan(plan: DirectorPlan, ctx: CompileContext): CompileResult {
@@ -338,6 +352,18 @@ export function compilePlan(plan: DirectorPlan, ctx: CompileContext): CompileRes
     return { lng: +lng.toFixed(6), lat: +lat.toFixed(6) };
   };
   const placeAt = (name: string): PlanPlace | undefined => plan.places?.[name];
+  /** E053: a standing subject's foot (its ground) and top; null (with an error) when it is none or its height cannot be had. */
+  type Standing = { name: string; look: LngLat; foot: number; top: number };
+  const standing = (name: string, beat: number): Standing | null => {
+    const s = plan.subjects[name];
+    if (!s?.structure) { err("subject", beat, `"${name}" is not a standing subject (it needs structure)`); return null; }
+    const look = lookOf(s);
+    const foot = ctx.ground(look.lng, look.lat) ?? 0;
+    const top = s.structure.top_m ?? ctx.top?.(look.lng, look.lat, s.structure.radius_m) ?? null;
+    if (top === null) { err("subject", beat, `the height of "${name}" is not known: compile with the tiles (--tiles) or give structure.top_m`); return null; }
+    if (top <= foot) { err("subject", beat, `"${name}" does not stand above its ground (top ${Math.round(top)} m, ground ${Math.round(foot)} m)`); return null; }
+    return { name, look, foot, top };
+  };
 
   // Where the beat before left the camera (null after a travel: the orbit after it starts where the travel ends).
   type Prev = { subject: string; look: LngLat; bearing: number; pitch: number; distance: number; r: number; h: number };
@@ -414,7 +440,13 @@ export function compilePlan(plan: DirectorPlan, ctx: CompileContext): CompileRes
   if (!plan.beats.length) err("plan", null, "the plan has no beats");
   plan.beats.forEach((beat, i) => {
     const m = beat.motion;
+    const pace = beat.timing?.pace ?? 1;
+    if (!(pace > 0)) { err("timing", i, "pace must be positive"); return; }
+    const flowLimit = maxGroundFlow * pace;
+    // A paced flight is the same flight stretched in time: speeds and rates times `pace`, accelerations times its square.
+    const pace2 = (a: number): number => Math.round(a * pace * pace * 1000) / 1000;
     if (m.type === "travel") {
+      const clearance = m.clearance_m ?? plan.defaults?.clearance_m ?? DEFAULT_CLEARANCE_M;
       const a = frameOf(i - 1), b = frameOf(i + 1);
       if (!a || !b) { err("motion", i, "a travel joins an orbit before it to an orbit after it (E046)"); prev = null; return; }
       const L = a.r1, hA = a.h;
@@ -425,19 +457,28 @@ export function compilePlan(plan: DirectorPlan, ctx: CompileContext): CompileRes
       const Le = b.r0;
       const Qj = toward(O, b.start + 180, Le), Qa = toward(O, b.start + 180, Le + ARRIVAL_LEG_M);
       type Pt = { at: [number, number]; cam: number | null; flow: number; name: string };
-      const pts: Pt[] = [{ at: W, cam: a.centreZ + hA, flow: maxGroundFlow, name: "start" }, { at: S, cam: a.centreZ + hA, flow: maxGroundFlow, name: plan.beats[i - 1]!.subject }];
+      const pts: Pt[] = [{ at: W, cam: a.centreZ + hA, flow: flowLimit, name: "start" }, { at: S, cam: a.centreZ + hA, flow: flowLimit, name: plan.beats[i - 1]!.subject }];
+      const used = new Map<string, Standing>();
       for (const v of m.via) {
         const pl = placeAt(v.place);
         if (!pl) { err("motion", i, `unknown place "${v.place}" (the plan names ${Object.keys(plan.places ?? {}).join(", ") || "none"})`); continue; }
-        const flow = v.max_ground_flow ?? maxGroundFlow;
+        const flow = v.max_ground_flow !== undefined ? v.max_ground_flow * pace : flowLimit;
+        let height = v.height_m ?? null;
+        if (v.of !== undefined || v.height_share !== undefined) {
+          if (v.of === undefined || v.height_share === undefined) err("motion", i, `place "${v.place}": of and height_share go together`);
+          else {
+            const s = standing(v.of, i);
+            if (s) { height = Math.round(s.foot + v.height_share * (s.top - s.foot)); used.set(s.name, s); }
+          }
+        }
         if (v.round) {
           const entry = bearingTo(pl.at, pts[pts.length - 1]!.at);
           const n = Math.max(1, Math.floor(Math.abs(v.round.sweep_deg) / ROUND_STEP_DEG));
           for (let k = 0; k <= n; k++) {
             const ang = entry + (v.round.sweep_deg * k) / n;
-            pts.push({ at: toward(pl.at, ang, v.round.radius_m), cam: v.height_m ?? null, flow, name: `${v.place} ${Math.round(((ang % 360) + 360) % 360)}` });
+            pts.push({ at: toward(pl.at, ang, v.round.radius_m), cam: height, flow, name: `${v.place} ${Math.round(((ang % 360) + 360) % 360)}` });
           }
-        } else pts.push({ at: pl.at, cam: v.height_m ?? null, flow, name: v.place });
+        } else pts.push({ at: pl.at, cam: height, flow, name: v.place });
       }
       // A point 1 m before the joint at the joint's height pins it: the player rounds corners over up to half of each leg, and a corner at
       // the joint blended the last leg's heights (up to the subject's ground) into the camera's (E046: the camera ended 7 m high).
@@ -445,11 +486,11 @@ export function compilePlan(plan: DirectorPlan, ctx: CompileContext): CompileRes
       // The straight arrival leg only when the last place is farther out than it: a closer one would make the route double back.
       const lastAt = pts[pts.length - 1]!.at;
       const lastOut = distanceTo(O, lastAt);
-      if (lastOut > Le + ARRIVAL_LEG_M + 100) pts.push({ at: Qa, cam: null, flow: maxGroundFlow, name: "arrival" });
+      if (lastOut > Le + ARRIVAL_LEG_M + 100) pts.push({ at: Qa, cam: null, flow: flowLimit, name: "arrival" });
       else if (lastOut < Le + 50) warn("motion", i, `the last place (${pts[pts.length - 1]!.name}) is within ${Math.round(Le + 50)} m of ${plan.beats[i + 1]!.subject}, inside the orbit's stand-off: the route turns back to the joint`);
       pts.push(
-        { at: Qp, cam: b.centreZ + b.h, flow: maxGroundFlow, name: "joint" },
-        { at: Qj, cam: b.centreZ + b.h, flow: maxGroundFlow, name: "joint" }, { at: O, cam: b.centreZ + b.h, flow: maxGroundFlow, name: plan.beats[i + 1]!.subject },
+        { at: Qp, cam: b.centreZ + b.h, flow: flowLimit, name: "joint" },
+        { at: Qj, cam: b.centreZ + b.h, flow: flowLimit, name: "joint" }, { at: O, cam: b.centreZ + b.h, flow: flowLimit, name: plan.beats[i + 1]!.subject },
       );
       // Auto heights: the highest ground on the legs either side, plus the clearance.
       const cams = pts.map((p, k) => p.cam ?? Math.round(Math.max(highestGround(pts[Math.max(0, k - 1)]!.at, p.at, ctx), highestGround(p.at, pts[Math.min(pts.length - 1, k + 1)]!.at, ctx)) + clearance));
@@ -463,11 +504,23 @@ export function compilePlan(plan: DirectorPlan, ctx: CompileContext): CompileRes
       const camPoints = clears.slice(0, -1); // the camera never stands at the last point (it stops L before it)
       const minClear = Math.min(...camPoints);
       if (minClear < clearance / 2) warn("motion", i, `the camera passes ${Math.round(minClear)} m over the ground at ${pts[camPoints.indexOf(minClear)]!.name} (DEM ground; structures are not in it)`);
-      const pois = (m.look_on_the_way ?? []).map((name): number[] | null => {
+      // E053: a standing subject is looked at in its middle, from a distance that goes with its height; the destination too, if it stands
+      // (E046: the Oshima cranes came in at the frame's top edge, the gaze on the ground ahead until the last moment).
+      const destination = plan.beats[i + 1]!.subject;
+      const onTheWay = m.look_on_the_way ?? [];
+      const names = plan.subjects[destination]?.structure && !onTheWay.includes(destination) ? [...onTheWay, destination] : onTheWay;
+      const pois = names.map((name): number[] | null => {
         const pl = placeAt(name);
         if (pl) return [pl.at[0], pl.at[1], pl.alt_m ?? ctx.ground(pl.at[0], pl.at[1]) ?? 0];
-        const s = plan.subjects[name];
-        if (s) { const l = lookOf(s); return [l.lng, l.lat, ctx.ground(l.lng, l.lat) ?? 0]; }
+        const subject = plan.subjects[name];
+        if (subject?.structure) {
+          const s = standing(name, i);
+          if (!s) return null;
+          used.set(name, s);
+          const h = s.top - s.foot;
+          return [s.look.lng, s.look.lat, round1(s.foot + h / 2), Math.round(STRUCTURE_NEAR * h), Math.round(STRUCTURE_FAR * h)];
+        }
+        if (subject) { const l = lookOf(subject); return [l.lng, l.lat, ctx.ground(l.lng, l.lat) ?? 0]; }
         err("motion", i, `look_on_the_way: unknown place or subject "${name}"`);
         return null;
       }).filter((p): p is number[] => p !== null);
@@ -476,13 +529,14 @@ export function compilePlan(plan: DirectorPlan, ctx: CompileContext): CompileRes
       shots.push({
         type: "track", subject: beat.subject, intent: beat.purpose, path, speeds_mps: speeds, offset_m: 0, alt_m: hA, lead_m: L, ...(Le !== L ? { lead_end_m: Le } : {}),
         ...(pois.length ? { pois, pois_near_m: 300, pois_far_m: 600 } : {}),
-        motion: { cruise_mps: Math.max(...speeds), lateral_accel_mps2: 3, accel_mps2: 2.5, heading_dps: 10, round_m: 150, time_scale: 1 },
+        motion: { cruise_mps: Math.max(...speeds), lateral_accel_mps2: pace2(3), accel_mps2: pace2(2.5), heading_dps: round1(10 * pace), round_m: 150, time_scale: 1 },
       } as unknown as Shot);
       const sight = sightOf(b.look, b.start, Le, ctx);
       reports.push({
         beat: i, motion: "travel", look_at: O, bearing: Math.round(b.start), pitch: round1(Math.atan2(Le, b.h) / DEG), range_m: Math.round(Math.hypot(Le, b.h)), height_m: b.h,
         camera_at: [+Qj[0].toFixed(5), +Qj[1].toFixed(5)], camera_over_sea: sight.overSea, sea_share: +sight.seaShare.toFixed(2), fill: null, duration_s: null,
         length_m: Math.round(length), min_clearance_m: Math.round(minClear),
+        ...(used.size ? { structures: [...used.values()].map((u) => ({ name: u.name, foot_m: Math.round(u.foot), top_m: Math.round(u.top) })) } : {}),
       });
       prev = null; // the next beat is the orbit, which starts where the travel ends
       return;
@@ -502,12 +556,12 @@ export function compilePlan(plan: DirectorPlan, ctx: CompileContext): CompileRes
       const path = Array.from({ length: n + 1 }, (_, k): [number, number, number] => [...toward(S, f.start + 180 + (sweep * k) / n, f.r0 + ((f.r1 - f.r0) * k) / n), round1(f.centreZ)]);
       let length = 0;
       for (let k = 1; k < path.length; k++) length += distanceTo([path[k - 1]![0], path[k - 1]![1]], [path[k]![0], path[k]![1]]);
-      const cruise = Math.max(5, Math.round(bearingRate * DEG * Math.max(f.r0, f.r1)));
+      const cruise = Math.max(5, Math.round(bearingRate * pace * DEG * Math.max(f.r0, f.r1)));
       const pitchEnd = Math.atan2(f.r1, f.h) / DEG, pitchStart = Math.atan2(f.r0, f.h) / DEG;
       shots.push({
         type: "track", subject: beat.subject, intent: beat.purpose, path, offset_m: 0, alt_m: f.h, lead_m: 0, look_at: { ...f.look, alt: round1(f.centreZ) },
         max_pitch_deg: Math.min(89, Math.ceil(Math.max(pitchStart, pitchEnd) + 4)),
-        motion: { cruise_mps: cruise, lateral_accel_mps2: 2, accel_mps2: 1, heading_dps: round1(bearingRate * 1.5), round_m: 0, time_scale: 1 },
+        motion: { cruise_mps: cruise, lateral_accel_mps2: pace2(2), accel_mps2: pace2(1), heading_dps: round1(bearingRate * pace * 1.5), round_m: 0, time_scale: 1 },
       } as unknown as Shot);
       const sight = sightOf(f.look, f.end, f.r1, ctx);
       reports.push({
@@ -523,7 +577,7 @@ export function compilePlan(plan: DirectorPlan, ctx: CompileContext): CompileRes
       if (!prev || prev.subject !== beat.subject) { err("motion", i, "a crane continues the beat before it on the same subject (E046)"); return; }
       if (!(h1 !== undefined && h1 > 0)) { err("framing", i, "a crane needs framing.height_m"); return; }
       // Planned like a dolly: the height's log rate with easeInOut peaks at 3 |ln(h1/h0)| / T, kept under the ground-flow limit.
-      const planned = Math.ceil(((EASE_IN_OUT_PEAK * Math.abs(Math.log(h1 / prev.h))) / maxGroundFlow) * 10) / 10;
+      const planned = Math.ceil(((EASE_IN_OUT_PEAK * Math.abs(Math.log(h1 / prev.h))) / flowLimit) * 10) / 10;
       let duration = beat.timing?.duration_s;
       if (duration !== undefined && duration < planned) warn("timing", i, `duration ${duration} s is faster than the ground-flow limit allows (${planned} s); ${planned} s used`);
       duration = Math.max(duration ?? 0, planned);
@@ -539,8 +593,8 @@ export function compilePlan(plan: DirectorPlan, ctx: CompileContext): CompileRes
     }
     // E046: a hold without a fill rests where the beat before on the same subject left the camera (a pause after an orbit or a crane).
     if (m.type === "hold" && beat.framing?.fill === undefined && prev && prev.subject === beat.subject) {
-      const duration = beat.timing?.duration_s;
-      if (!(duration !== undefined && duration > 0)) { err("timing", i, "a hold needs timing.duration_s"); return; }
+      if (!(beat.timing?.duration_s !== undefined && beat.timing.duration_s > 0)) { err("timing", i, "a hold needs timing.duration_s"); return; }
+      const duration = round1(beat.timing.duration_s / pace);
       const range = Math.round(prev.distance * 10) / 10;
       shots.push({ type: "hold", subject: beat.subject, intent: beat.purpose, look_at: prev.look, camera: { bearing: +prev.bearing.toFixed(2), pitch: +prev.pitch.toFixed(2), range_m: range }, duration_s: duration, easing: "linear" } as Shot);
       const sight = sightOf(prev.look, prev.bearing, prev.r, ctx);
@@ -576,14 +630,14 @@ export function compilePlan(plan: DirectorPlan, ctx: CompileContext): CompileRes
     const range = Math.round(p.distance);
     let duration = beat.timing?.duration_s;
     if (m.type === "dolly") {
-      const planned = dollyDuration(prev!.distance, range, maxGroundFlow, pitch);
+      const planned = dollyDuration(prev!.distance, range, flowLimit, pitch);
       if (duration !== undefined && duration < planned) warn("timing", i, `duration ${duration} s is faster than the ground-flow limit allows (${planned} s); ${planned} s used`);
       duration = Math.max(duration ?? 0, planned);
       if (duration === 0) { warn("motion", i, "the dolly does not move (same framing as the beat before); dropped"); return; }
       shots.push({ type: "dolly", subject: beat.subject, intent: beat.purpose, look_at: look, to: { range_m: range }, duration_s: duration, easing: "easeInOut" } as Shot);
     } else {
       if (!(duration !== undefined && duration > 0)) { err("timing", i, "a hold needs timing.duration_s"); return; }
-      shots.push({ type: "hold", subject: beat.subject, intent: beat.purpose, look_at: look, camera: { bearing: p.bearing, pitch, range_m: range }, duration_s: duration, easing: "linear" } as Shot);
+      shots.push({ type: "hold", subject: beat.subject, intent: beat.purpose, look_at: look, camera: { bearing: p.bearing, pitch, range_m: range }, duration_s: (duration = round1(duration / pace)), easing: "linear" } as Shot);
     }
     reports.push({
       beat: i, motion: m.type, look_at: [look.lng, look.lat], bearing: p.bearing, pitch, range_m: range,

@@ -1,0 +1,63 @@
+/**
+ * E053: revisions in words (demo/src/plan-revise.ts) on a director plan: change its fields, compile before and after, and show what
+ * changed in real values. Writes the revised plan; check it with `npm run plan:compile -- <revised.json> <shots.json> --lint <tiles>`.
+ *
+ *   npm run plan:revise -- <plan.json> "<beat|all> <word>; ..." <revised plan.json> [--tiles <tileset dir>] [--size WxH] [--dem-cache data/dem]
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+
+import { compilePlan, type CompileResult, type DirectorPlan } from "../demo/src/director-plan.js";
+import { groundOf } from "../demo/src/ground.js";
+import { parseRevisions, revisePlan } from "../demo/src/plan-revise.js";
+import { parseShotScript } from "../demo/src/shot-player.js";
+import { DemTerrain } from "./dem-terrain.js";
+import { heightsNear } from "./tile-tops.js";
+
+const args = process.argv.slice(2);
+const opt = (name: string, fallback: string): string => {
+  const i = args.indexOf(name);
+  if (i < 0) return fallback;
+  const [, v] = args.splice(i, 2);
+  return v!;
+};
+const [W, H] = opt("--size", "1280x800").split("x").map(Number) as [number, number];
+const demCache = opt("--dem-cache", "data/dem"), tiles = opt("--tiles", "");
+const [planPath, words, outPath] = args;
+if (!planPath || !words || !outPath) { console.error('usage: revise-plan <plan.json> "<beat|all> <word>; ..." <revised.json> [--tiles dir] [--size WxH] [--dem-cache dir]'); process.exit(1); }
+
+const dem = new DemTerrain(demCache);
+dem.zoom = 17;
+const ground = groundOf(dem);
+const ctx = {
+  width: W, height: H, ground,
+  isSea: (lng: number, lat: number): boolean => { const g = ground(lng, lat); return g !== null && g + dem.shiftM <= 0.5; },
+  ...(tiles ? { top: (lng: number, lat: number, r: number) => heightsNear(tiles, lng, lat, r)?.top_m ?? null } : {}),
+};
+const compile = (plan: DirectorPlan): { result: CompileResult; seconds: Map<number, number> } => {
+  const result = compilePlan(plan, ctx);
+  const errors = result.diagnostics.filter((d) => d.severity === "error");
+  if (errors.length) { for (const d of errors) console.log(`  error ${d.layer}${d.beat === null ? "" : `, beat ${d.beat + 1}`}: ${d.message}`); process.exit(1); }
+  const shots = parseShotScript({ shots: result.shots }).shots;
+  return { result, seconds: new Map(result.reports.map((r, k) => [r.beat, r.duration_s ?? shots[k]!.duration_s])) };
+};
+
+const plan = JSON.parse(readFileSync(planPath, "utf8")) as DirectorPlan;
+const before = compile(plan);
+const revised = revisePlan(plan, parseRevisions(words), before.result.reports);
+for (const r of revised.refused) console.log(`  refused ${r}`);
+if (!revised.changes.length) { console.log("nothing changed; not written"); process.exit(1); }
+for (const c of revised.changes) console.log(`  beat ${c.beat} ${c.field}: ${JSON.stringify(c.from)} -> ${JSON.stringify(c.to)}`);
+const after = compile(revised.plan);
+console.log("what the camera does now (beats whose values changed):");
+for (const a of after.result.reports) {
+  const b = before.result.reports.find((r) => r.beat === a.beat)!;
+  const pairs: Array<[string, number, number]> = [
+    ["height m", b.height_m, a.height_m], ["range m", b.range_m, a.range_m], ["bearing", b.bearing, a.bearing],
+    ["seconds", Math.round(before.seconds.get(a.beat)!), Math.round(after.seconds.get(a.beat)!)], ["lowest m over ground", b.min_clearance_m ?? 0, a.min_clearance_m ?? 0],
+  ];
+  const moved = pairs.filter(([, x, y]) => x !== y);
+  if (moved.length) console.log(`  beat ${a.beat + 1} ${a.motion}: ${moved.map(([n, x, y]) => `${n} ${x} -> ${y}`).join(", ")}`);
+}
+for (const d of after.result.diagnostics) console.log(`  warning ${d.layer}${d.beat === null ? "" : `, beat ${d.beat + 1}`}: ${d.message}`);
+writeFileSync(outPath, JSON.stringify(revised.plan, null, 1) + "\n");
+console.log(`written ${outPath}; check it: npm run plan:compile -- ${outPath} <shots.json> --lint <tileset dir>`);
