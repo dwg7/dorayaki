@@ -11,11 +11,12 @@ test("the ledger: ids unique, a published place has a public address, a credit a
     assert.match(p.url ?? "", /^https:\/\/.+\?v=\w+$|^https:\/\/.+\.pmtiles/, p.id);
     assert.ok(p.attribution, p.id);
   }
+  assert.match(placeById("hk-central")!.flags!.dem!, /^https:\/\/.+\.pmtiles$/, "a published place's own DEM is a public archive");
   for (const p of PLACES) if (p.tour) assert.ok(existsSync(`demo/shots/${p.tour}.json`), p.tour);
 });
 
 test("the site lists only published places; the dev page its local addresses", () => {
-  assert.deepEqual(Object.keys(tilesetUrls(true)).sort(), ["ahn-37hn1", "kawazu", "nagasaki", "numazu", "sasebo"]);
+  assert.deepEqual(Object.keys(tilesetUrls(true)).sort(), ["ahn-37hn1", "hk-central", "kawazu", "nagasaki", "numazu", "sasebo"]);
   assert.equal(tilesetUrls(false)["sasebo"], "tiles/sasebo-32q/tilejson.json");
   assert.equal(tilesetUrls(true)["sasebo"], placeById("sasebo")!.url);
   assert.ok(tilesetUrls(false)["ahn-37hn1"] && tilesetUrls(false)["hk-central"]);
@@ -33,16 +34,12 @@ test("the entry page: a main button to Nagasaki, cards of published places only,
   assert.match(html, /class="main" href="viewer\.html\?fixture=nagasaki"/);
   assert.match(html, /<h2>Japan<\/h2>/);
   assert.match(html, /<h2>World<\/h2>[\s\S]*fixture=ahn-37hn1[\s\S]*geotiles[\s\S]*CC0 1\.0/);
-  assert.doesNotMatch(html, /Hong Kong|hk-central/); // not published
+  assert.match(html, /fixture=hk-central[\s\S]*placeholders by point class[\s\S]*Outside this sheet there is no data[\s\S]*may not be re-sold/);
+  assert.doesNotMatch(html, /sasebo-stars|pmtiles-local|hk-central-pmtiles/); // local and test builds are not listed
   assert.match(html, /<details>[\s\S]*fixture=bridge/);
   assert.doesNotMatch(html, /<details open/);
   // The embedded redirect is the tested function, runnable on its own.
   const source = /function opensViewer[\s\S]*?\n      }/.exec(html)![0];
   const embedded = new Function(`${source}; return opensViewer;`)() as typeof opensViewer;
   assert.ok(embedded("?fixture=kawazu", "") && !embedded("", ""));
-  // Once published, Hong Kong gets a World card with its placeholder note.
-  const later = PLACES.map((p) => (p.id === "hk-central" ? { ...p, published: true, url: "https://x.test/a.pmtiles" } : p));
-  const world = entryHtml(later, { head: "", synthetic: [] });
-  assert.match(world, /<h2>World<\/h2>[\s\S]*Hong Kong Central/);
-  assert.match(world, /Colors are placeholders by point class/);
 });
