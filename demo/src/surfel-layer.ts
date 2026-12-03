@@ -20,6 +20,7 @@ import {
   drawSurfels,
   hideMaskOf,
   setBufferClasses,
+  surfelBufferBytes,
   uploadPacked,
   type SurfelBuffers,
   type SurfelProgram,
@@ -27,6 +28,17 @@ import {
 import { metricToMercatorMatrix, multiplyMat4, type Mat4 } from "./tile-matrix.js";
 import { drawPlan, selectZoom, type TileDraw } from "./tile-selection.js";
 import { inheritPendingData } from "./pending-tiles.js";
+import { Retained } from "./retained.js";
+
+/**
+ * E055: GPU memory kept for tiles that have left the drawn set, besides the set itself: their buffers, least recently left first
+ * out. `bytes` counts the buffers' data (13 bytes a splat: surfelBufferBytes), not what the driver adds.
+ */
+export interface RetainOptions {
+  bytes: number;
+  tiles: number;
+}
+export const RETAIN: RetainOptions = { bytes: 64e6, tiles: 128 };
 
 export interface LayerTile {
   tile: TileAddress;
@@ -102,6 +114,12 @@ export class SurfelLayer implements CustomLayerInterface {
   extent = 1;
 
   private tiles: TileState[] = [];
+  /** E055: buffers of tiles that have left the set. */
+  private readonly retained: Retained<SurfelBuffers>;
+  /** Tiles that came back and were drawn from retained buffers, without an upload. */
+  retainedHits = 0;
+  /** Set by dropRetained, carried out at the next frame (deleting needs the GL context). */
+  private dropPending = false;
   /** Tiles handed over by setTiles, applied at the start of the next render (uploads need the GL context). */
   private pending: readonly LayerTile[] | undefined;
   private zOffset = 0;
@@ -116,15 +134,28 @@ export class SurfelLayer implements CustomLayerInterface {
   /** WebGL renderer string, when the browser exposes it. */
   gpu: string | undefined;
 
-  constructor(id: string, tiles: readonly LayerTile[] = []) {
+  constructor(id: string, tiles: readonly LayerTile[] = [], retain: RetainOptions = RETAIN) {
     this.id = id;
     this.pending = tiles;
+    this.retained = new Retained(retain.bytes, retain.tiles);
+  }
+
+  /** What the retained buffers hold now (E055). */
+  get retainedSize(): { tiles: number; bytes: number } {
+    return { tiles: this.retained.count, bytes: this.retained.bytes };
+  }
+
+  /** Free the retained buffers at the next frame: their tiles' data is to be loaded and uploaded anew. */
+  dropRetained(): void {
+    this.dropPending = true;
+    this.map?.triggerRepaint();
   }
 
   /**
    * Replace the drawn tiles. Tiles already present (same address) keep their
-   * GPU buffers; others are uploaded, and those no longer listed are freed. The
-   * change happens at the start of the next frame.
+   * GPU buffers, and those no longer listed are retained within a budget
+   * (E055), so that one that comes back is not uploaded again; others are
+   * uploaded. The change happens at the start of the next frame.
    */
   setTiles(tiles: readonly LayerTile[]): void {
     // A set that replaces one the next frame has not applied yet: the caller hands the data over and drops its copy,
@@ -134,24 +165,42 @@ export class SurfelLayer implements CustomLayerInterface {
   }
 
   private applyPending(gl: WebGL2RenderingContext): void {
+    if (this.dropPending) {
+      this.dropPending = false;
+      for (const b of this.retained.drain()) deleteSurfelBuffers(gl, b);
+    }
     const next = this.pending;
     if (!next) return;
     this.pending = undefined;
     const t0 = performance.now();
     const address = (t: TileAddress): string => `${t.z}/${t.x}/${t.y}`;
     const have = new Map(this.tiles.map((t) => [address(t.tile), t]));
-    const states = next.map(({ tile, packed, classes, levels }): TileState => {
-      const kept = have.get(address(tile));
-      if (kept) { have.delete(address(tile)); return kept; }
+    // First what is held: tiles that stay keep their state, tiles that come back take their retained buffers.
+    const found = next.map(({ tile, classes }) => {
+      const k = address(tile);
+      const kept = have.get(k);
+      if (kept) { have.delete(k); return { kept }; }
+      const buffers = this.retained.take(k);
+      if (buffers) {
+        this.retainedHits++;
+        if (classes && !buffers.hasClasses) setBufferClasses(gl, buffers, classes);
+      }
+      return { buffers };
+    });
+    // Then what leaves, and what no longer fits is freed before anything new is uploaded.
+    for (const [k, gone] of have) {
+      if (gone.buffers) for (const b of this.retained.put(k, gone.buffers, surfelBufferBytes(gone.buffers))) deleteSurfelBuffers(gl, b);
+    }
+    this.tiles = next.map(({ tile, packed, classes, levels }, i): TileState => {
+      const { kept, buffers: back } = found[i]!;
+      if (kept) return kept;
       const widthMetres = tileWidthMetres(tile);
       const model = metricToMercatorMatrix(tile, widthMetres);
       if (this.zOffset) model[14] = this.zOffset * model[10]!;
-      const count = packed ? packed.count : 0;
-      const buffers = packed ? uploadPacked(gl, packed.records, packed.count, packed.zOrigin, packed.zStep, packed.scaleLog2Min, classes) : undefined;
+      const buffers = back ?? (packed ? uploadPacked(gl, packed.records, packed.count, packed.zOrigin, packed.zStep, packed.scaleLog2Min, classes) : undefined);
+      const count = buffers ? buffers.count : 0;
       return { tile, levels: levels ?? [count], widthMetres, model, buffers };
     });
-    for (const gone of have.values()) if (gone.buffers) deleteSurfelBuffers(gl, gone.buffers);
-    this.tiles = states;
     gl.finish(); // include the driver's copy in the measurement
     this.uploadMs = (this.uploadMs ?? 0) + (performance.now() - t0);
   }
@@ -161,8 +210,15 @@ export class SurfelLayer implements CustomLayerInterface {
     const wanted = this.pendingClasses;
     this.pendingClasses = new Map();
     for (const t of this.tiles) {
-      const hit = wanted.get(`${t.tile.z}/${t.tile.x}/${t.tile.y}`);
+      const k = `${t.tile.z}/${t.tile.x}/${t.tile.y}`;
+      const hit = wanted.get(k);
       if (hit && t.buffers) setBufferClasses(gl, t.buffers, hit.codes);
+      wanted.delete(k);
+    }
+    // A tile that left between the request and this frame: its retained buffers take the codes (it is not asked for again).
+    for (const [k, { codes }] of wanted) {
+      const buffers = this.retained.get(k);
+      if (buffers) setBufferClasses(gl, buffers, codes);
     }
   }
 
@@ -224,6 +280,7 @@ export class SurfelLayer implements CustomLayerInterface {
       if (t.buffers) deleteSurfelBuffers(gl, t.buffers);
       t.buffers = undefined;
     }
+    for (const b of this.retained.drain()) deleteSurfelBuffers(gl, b);
     if (this.program) deleteSurfelProgram(gl, this.program);
     this.program = undefined;
     this.map = undefined;
