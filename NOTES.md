@@ -1024,6 +1024,11 @@ average instead of 2.5 s. stars sends no `Timing-Allow-Origin`: the page cannot 
 The addresses shared so far open the viewer unchanged through the new entry page. Numazu's former default view, the tileset's center
 close in, left its small sample mostly above the screen; it now has its own start view.
 
+## 2026-12-04: Rotterdam on the site, read from Source Cooperative
+
+The first tileset served without a tile server: the page read the 912 MB archive with range requests and drew the start view in 4.0 to 5.8 s
+from page start (13 tile loads, 11 MB), in a hidden browser pane.
+
 ## 2026-12-04: standing structures, and a jump that was not there (E053)
 
 The splats give the heights the DEM lacks: the Hario towers 50 to 189 m, the Oshima cranes -12 to 114 m. A gaze reaching far to a tower

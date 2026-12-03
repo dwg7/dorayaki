@@ -3065,6 +3065,32 @@ checked here) that each swap of the archive makes Martin reload the source, drop
 JST; compare runs only within one version. `?cold=1` passes Cloudflare's cache, but Martin may have served later runs from its own tile
 cache; the first run (before) and the last (before) were the slower ones all the same. Its monitor was not running during these runs.
 
+### Waiting and receiving, once stars sent `Timing-Allow-Origin` (2026-12-04, 06:05 to 06:06 JST)
+The stars agent reports adding `timing-allow-origin: *` between 05:55 and 06:00 JST by a Cloudflare response header rule on the
+`/dorayaki-` paths, with no restart of Martin and no swap of the archive. Seen with curl at 06:05: the header on a tile (`cf-cache-status`
+HIT), a 204, the TileJSON (MISS) and a tile asked with a new query (MISS); none on the basemap's style. The stars agent also reports that
+responses already in a browser's cache lack it for up to 4 hours.
+
+One viewing as above (`scripts/e050-view.js`, default loading, `?cold=1`, so no browser-cache response and no earlier copy at Cloudflare),
+`?v=20261202a`: 73 tile loads, 71 with a body and 2 empty, all with a first byte in `dorayaki.e050.timing`.
+
+| per tile with a body (71) | mean | median | 90 % | max |
+| --- | ---: | ---: | ---: | ---: |
+| wait: asked to first byte (`ttfbMs`) | 622 ms | 511 ms | 967 ms | 2,222 ms |
+| receive: first to last byte | 369 ms | 294 ms | 686 ms | 1,656 ms |
+
+7 % waited over 1 s. 61.6 MB came over the wire for 66.6 MB of tile bytes. Asked to read was 0.99 s on average, as this morning (0.96 and
+1.01 s).
+
+How to read it:
+- Wait holds everything before the first byte: the browser's own queueing and the connection, the round trip to Cloudflare, the Tunnel,
+  and Martin's queue and read. It is not Martin's time.
+- Receive is not the client's line alone on a miss: the bytes come through the Tunnel from the origin as they are sent (the stars agent's
+  caution), shared here by up to 6 requests.
+- A page cannot read `cf-cache-status`. These figures are all misses by construction (`?cold=1`); a normal visit mixes hits and misses
+  that the page cannot tell apart. Compare cold with cold; hits were not measured.
+- One run, on a machine restarted a quarter of an hour before and still busy, with the browser pane hidden.
+
 ## E052: splat tiles and a DEM read straight from PMTiles with range requests (2026-12-04)
 
 ### Question
@@ -3195,3 +3221,20 @@ with an entry page, without breaking the addresses shared so far?
 
 ### Not done
 README (out of scope), a picture on the cards, a World card (nothing published there yet), a phone check on a real device.
+
+### Rotterdam published from Source Cooperative (2026-12-04)
+Uploaded (by the production session) to `data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-ahn-37hn1.pmtiles`; listed on the site
+(`published: true`, read straight from the archive, E052). Checked by ranges from aalto: 912,013,215 B as recorded in world.md, metadata
+equal to the local upload copy (its attribution is world.md's text), and 8 tiles of zooms 6 to 17 byte for byte equal. The whole file's
+hash was not computed.
+
+The built site from a local server, `?fixture=ahn-37hn1&measure=1`, start view (z18.5, pitch 60), the app's browser pane hidden (about 2.5
+frames a second, so the map's own start is slower than in view); times from the page's start, two openings in a row:
+
+| opening | archive header and metadata (2 reads) | first tile asked | first tiles drawn | view complete | tile loads |
+| --- | --- | ---: | ---: | ---: | --- |
+| 1 | 0.38 s + 0.39 s | 2.8 s | 4.2 s | 5.8 s | 13, 11.0 MB |
+| 2 | 0.56 s + 0.33 s | 1.2 s | 2.7 s | 4.0 s | 13, 11.0 MB |
+
+9 tiles and 659,805 splats at the end; the credit in the panel and on the map; no console errors. A tile load took 0.4 to 1.8 s in the
+first opening. Source Cooperative sends no `Timing-Allow-Origin`, so first byte and bytes on the wire were not read.
