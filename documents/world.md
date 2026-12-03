@@ -36,9 +36,10 @@ Kong open-data effort**; this replaces the earlier "publish after that design se
 > Civil Engineering and Development Department, Government of the Hong Kong Special Administrative Region. The Government owns the intellectual
 > property rights in the data and in all copies ([terms](https://sdportal.cedd.gov.hk/templates/terms-and-conditions-of-use/tcu_en.html)) ·
 > reprojected, colored by class and converted to Gaussian splat and terrain tiles by [Dorayaki](https://github.com/dwg7/dorayaki), an experiment,
-> whose own contribution is [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/); that does not extend to the Government's rights
+> whose own contribution is [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/); that does not extend to the Government's rights. The
+> Government's data may not be re-sold ([DATA.GOV.HK FAQ](https://data.gov.hk/en/faq), Q4)
 
-It is in both archives' metadata (as HTML). Checked in the local demo: it shows in the map's attribution when the splat archive is read; a second,
+The same text is in `demo/src/places.ts` (`hk-central`, still unpublished). It is in both archives' metadata (as HTML). Checked in the local demo: it shows in the map's attribution when the splat archive is read; a second,
 separate credit from the DEM archive was not seen there, so the one text names both. A page or listing that republishes the files must carry it too.
 
 ### Against the terms' wording, and what could not be confirmed
@@ -48,8 +49,26 @@ separate credit from the DEM archive was not seen there, so the one text names b
 - **Clause 4 lists "browse, download, distribute, reproduce, hyperlink to and print"; it names no right to modify or adapt.** No wording in the terms
   permits or forbids derived works (the only "edit" is the Government's own right, clause 9). Our tiles are a transformation of the data
   (reprojected, merged into splats, recolored; a resampled terrain). Whether that counts as permitted reproduction and distribution is **not
-  confirmed**; asking CEDD (admin_svygis@cedd.gov.hk) would settle it. The same holds for the CC0 on our contribution: it covers only what is ours.
+  confirmed**; asking CEDD (admin_svygis@cedd.gov.hk) would settle it (see the decision below). The same holds for the CC0 on our contribution: it covers only what is ours.
 - The terms may change without notice (clause 7); read here as bundled with the downloads of 2026-11-30 and 12-01.
+
+### Practice elsewhere, and the decision to publish without asking CEDD (2026-12-04)
+
+**Decision** (hfu, 2026-12-04, given in the orchestration session and relayed here): **proceed toward publication without asking CEDD.** The upload
+itself still needs hfu's go for each file. Each source below was opened and read the same day.
+
+- **DATA.GOV.HK's FAQ**, Q4 (<https://data.gov.hk/en/faq>): except re-sale of the data, there is no restriction on its uses so long as users comply
+  with the terms of DATA.GOV.HK and related websites. CEDD's LiDAR is listed there as `hk-cedd-csu-lidar`, whose note points to the CSDI Portal (the
+  catalog record gives no license id and `isopen: false`). Our files came from CEDD's own portal; that the FAQ governs them is a reading, not stated.
+- **Used or re-published**: Zenodo record 13311916 publishes annotated point clouds and an `original_data.zip` under CC BY 4.0, saying the data is the
+  Government's. Esri China (Hong Kong) offers a 5 m DSM converted from the 2020 survey on ArcGIS Online
+  (<https://www.arcgis.com/home/item.html?id=aec73d5d4dbe4c599c93b5d3070b6e10>), pointing to the GeoData Store's terms; whether it has a separate
+  arrangement is unknown. `seichris/open-bike-computer` pull 942 (merged) keeps 5 m terrain tiles made from CEDD's 0.5 m DTM, noting that the terms
+  list copying and distribution, not adaptation, and deciding to use it on the reading that processing is covered.
+- **Cautious**: `mapterhorn/mapterhorn` pull 218 (closed) declined the 0.5 m DTM because the terms can change without notice and because of the
+  indemnity; adaptation was not the point raised. `TecnaGamer/BeamNG.Earth` pulls 1104 and 1105 (merged) do use the data, reading the DATA.GOV.HK and
+  CSDI terms as allowing redistribution with attribution, but **keep everything derived from it out of their sharing paths** for the same two reasons.
+- **Limit**: other people's practice is not a grant of permission. The terms we accepted still name no right to modify or adapt.
 
 ### How it looks, and the note to publish with it
 
@@ -67,8 +86,8 @@ Proposed note:
 
 | path on aalto | bytes | SHA-256 |
 | --- | ---: | --- |
-| `/Volumes/dorayaki/data/world/upload/hongkong/dorayaki-hk-central.pmtiles` (splats: MLT, z6 to z17, 28 tiles) | 5,598,202 | `2d5159270455054abb2cfb7ec02585bf2b528e0e39da2471531fed10baf304bf` |
-| `/Volumes/dorayaki/data/world/upload/hongkong/dorayaki-hk-central-dtm.pmtiles` (terrain: Terrarium PNG, 512 px, z8 to z16, 18 tiles) | 344,479 | `7589780171f429fb799b67871ba309b935982afd53422a1db1b3a86527e96189` |
+| `/Volumes/dorayaki/data/world/upload/hongkong/dorayaki-hk-central.pmtiles` (splats: MLT, z6 to z17, 28 tiles) | 5,598,249 | `5447d976ff38a900e0cb6a2b82b90bb028cb981937464d846666bc294a7c4c13` |
+| `/Volumes/dorayaki/data/world/upload/hongkong/dorayaki-hk-central-dtm.pmtiles` (terrain: Terrarium PNG, 512 px, z8 to z16, 18 tiles) | 344,582 | `1f427291fa2f92be3c913982d5a91ca767231afe7c1761ffdc4cccec13ff244e` |
 
 `SHA256SUMS` beside them. Both are the E048 builds with the attribution in the metadata (and, for the splats, the vertical datum text corrected to say
 the heights were lowered 1.23 m). The client takes both: the splat archive as the tileset and the DEM archive as its terrain (E052, `?dem=`).
