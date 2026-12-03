@@ -3065,6 +3065,32 @@ checked here) that each swap of the archive makes Martin reload the source, drop
 JST; compare runs only within one version. `?cold=1` passes Cloudflare's cache, but Martin may have served later runs from its own tile
 cache; the first run (before) and the last (before) were the slower ones all the same. Its monitor was not running during these runs.
 
+### Waiting and receiving, once stars sent `Timing-Allow-Origin` (2026-12-04, 06:05 to 06:06 JST)
+The stars agent reports adding `timing-allow-origin: *` between 05:55 and 06:00 JST by a Cloudflare response header rule on the
+`/dorayaki-` paths, with no restart of Martin and no swap of the archive. Seen with curl at 06:05: the header on a tile (`cf-cache-status`
+HIT), a 204, the TileJSON (MISS) and a tile asked with a new query (MISS); none on the basemap's style. The stars agent also reports that
+responses already in a browser's cache lack it for up to 4 hours.
+
+One viewing as above (`scripts/e050-view.js`, default loading, `?cold=1`, so no browser-cache response and no earlier copy at Cloudflare),
+`?v=20261202a`: 73 tile loads, 71 with a body and 2 empty, all with a first byte in `dorayaki.e050.timing`.
+
+| per tile with a body (71) | mean | median | 90 % | max |
+| --- | ---: | ---: | ---: | ---: |
+| wait: asked to first byte (`ttfbMs`) | 622 ms | 511 ms | 967 ms | 2,222 ms |
+| receive: first to last byte | 369 ms | 294 ms | 686 ms | 1,656 ms |
+
+7 % waited over 1 s. 61.6 MB came over the wire for 66.6 MB of tile bytes. Asked to read was 0.99 s on average, as this morning (0.96 and
+1.01 s).
+
+How to read it:
+- Wait holds everything before the first byte: the browser's own queueing and the connection, the round trip to Cloudflare, the Tunnel,
+  and Martin's queue and read. It is not Martin's time.
+- Receive is not the client's line alone on a miss: the bytes come through the Tunnel from the origin as they are sent (the stars agent's
+  caution), shared here by up to 6 requests.
+- A page cannot read `cf-cache-status`. These figures are all misses by construction (`?cold=1`); a normal visit mixes hits and misses
+  that the page cannot tell apart. Compare cold with cold; hits were not measured.
+- One run, on a machine restarted a quarter of an hour before and still busy, with the browser pane hidden.
+
 ## E052: splat tiles and a DEM read straight from PMTiles with range requests (2026-12-04)
 
 ### Question
