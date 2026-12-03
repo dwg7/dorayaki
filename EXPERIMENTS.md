@@ -3060,6 +3060,11 @@ at once instead of 29, each finishing in about 0.4 of the time. The pile-up the 
 only locally, above. Not seen from the page: Martin's response time and the tunnel (stars sends no `Timing-Allow-Origin`, so Resource
 Timing gives neither time to first byte nor sizes); the basemap's and the DEM's requests are not counted.
 
+All four runs used one version of the origin's file (`?v=20261202a`, within five minutes). The stars agent reports (its figures, not
+checked here) that each swap of the archive makes Martin reload the source, dropping its tile cache, the last one on 2026-12-02 at 06:09
+JST; compare runs only within one version. `?cold=1` passes Cloudflare's cache, but Martin may have served later runs from its own tile
+cache; the first run (before) and the last (before) were the slower ones all the same. Its monitor was not running during these runs.
+
 ## E052: splat tiles and a DEM read straight from PMTiles with range requests (2026-12-04)
 
 ### Question
