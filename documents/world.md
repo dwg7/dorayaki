@@ -24,6 +24,12 @@ Dorayaki is an experiment, not a standard. Every tileset so far comes from Japan
 4. **Shortlist** (reasons below): (1) one AHN tile from GeoTiles, colored, end to end; (2) a parametric Transverse Mercator framer and a `--crs` for
    `build:tiled`; (3) orthophoto colorization on a Swiss land tile, with a check of how walls and undersides get colored; (4) 3DEP EPT with NAIP color.
 
+## Hong Kong publication: hfu's decision (2026-12-04)
+
+Having read the CEDD terms (the PDF bundled with the download), hfu **accepts the indemnity in clause 4** for re-publishing derived tiles, and
+**publication waits until ghk's design settles**. Nothing from Hong Kong is published or uploaded now. When it is: the Government of the HKSAR is
+identified as the source and its intellectual property acknowledged on every copy, for the splat tiles and for the DEM tiles made from CEDD's DTM.
+
 ## Publishing Rotterdam: terms, attribution and the file to upload (2026-12-04, prepared; nothing uploaded)
 
 Overseas tilesets are to go to Source Cooperative (`smartmaps/foil4gr1`) as PMTiles read directly by the client, Rotterdam first. Each upload
