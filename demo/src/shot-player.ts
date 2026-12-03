@@ -532,9 +532,7 @@ function trackCamera(shot: TrackShot, groundAt: GroundAt | undefined, e: (u: num
     if (!poi && look !== f.look && h > 0) {
       const own = Math.atan2(Math.hypot(f.look.x - cx, f.look.y - cy), Math.max(TRACK_MIN_HEIGHT_M, camera - f.look.v));
       const cap = Math.max(POI_MAX_PITCH_DEG * DEG, own);
-      // At least TRACK_MIN_HEIGHT_M below the camera too, or the minimum below would lift the camera (E053: 185 m/s2 beside the towers).
-      const below = Math.max(TRACK_MIN_HEIGHT_M, h / Math.tan(cap));
-      if (camera - aim.v < below) aim = { ...aim, v: camera - below };
+      if (Math.atan2(h, Math.max(TRACK_MIN_HEIGHT_M, camera - aim.v)) > cap) aim = { ...aim, v: camera - h / Math.tan(cap) };
     }
     if (poi) {
       // E032: the point's angle from straight down may be at most the pitch limit plus its place in the frame; above that the camera
