@@ -2834,6 +2834,28 @@ Retain the UTM zones: they took a foreign source through the builder with no oth
 (color range) belongs in the PDAL step of each source, not in the builder. Not decided: how to color foreign sources (matching to a reference,
 as E033, or a look per tileset), and whether facades need anything beyond what the scan gives. Nothing is hosted.
 
+### The whole sheet 37HN1 (2026-12-03, hfu: a CPU-heavy run while agent credit is short)
+All 25 GeoTiles sub-tiles `37HN1_01` to `_25` (6.1 GB of LAZ, one at a time, resumable, each checked against Content-Length: about 1 hour,
+against about 120 KB/s on 11-30). The sub-tiles overlap (their headers reach 20 m past a 1,000 x 1,250 m cell), so PDAL crops each to its
+cell (`filters.range`, half open, in RD New) before the same steps as above: 25 files, 24 GB of LAS, about 20 minutes. 739,076,836 points
+over 31.25 km² (5 x 6.25 km of cells, water included).
+
+`build:tiled -- ahn-37hn1 utm31n <25 files> --workers 3`: **758 s** wall, 1.40 GB peak RSS, 949 z17 tile jobs, archive **912,013,061 B**.
+
+| zoom | tiles | splats | bytes |
+| ---: | ---: | ---: | ---: |
+| 17 | 949 | 57,205,278 | 686,537,315 |
+| 16 | 258 | 12,132,980 | 145,615,876 |
+| 15 | 69 | 4,960,464 | 59,530,948 |
+| 14 | 20 | 1,270,052 | 15,242,184 |
+| 13 to 6 | 16 | 422,208 | 5,067,741 |
+
+- 12.9 points a z17 splat. The 812 z17 tiles with all eight neighbours average 0.79 MB (median 0.83); 14 tiles reach the D31 cap (2.0 MB).
+- 22.0 MB/km² at z17 and 29.2 MB/km² for all zooms (1.33 times z17), above the single sub-tile's 16.8 and 24.3. At 29 MB/km² the
+  Netherlands' land (about 34,000 km²) would be about 1.0 TB (arithmetic; this sheet is a city with a river, not farmland).
+- In the demo (`?fixture=ahn-37hn1`, local) the centre of Rotterdam shows in 3D across the Maas, with the same pale colors
+  (`/Volumes/dorayaki/data/world/e047/view-37hn1.jpg`). Seams between the cropped cells were not looked for closely. Nothing is hosted.
+
 ## E048: one Hong Kong LiDAR sheet end to end, colored by class (2026-11-30)
 
 ### Question
