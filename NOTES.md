@@ -1012,3 +1012,9 @@ inside the sheet, 14 at the 2.0 MB cap. Download 6.1 GB in about an hour, PDAL c
 Source Cooperative answered a browser's range requests with CORS (206, readable `content-range` and `etag`), without a cache at the edge
 (`no-cache`, `DYNAMIC`). Splat tiles read from a local archive were byte for byte the built tiles, and E050's cap and cancelling behaved
 as over z/x/y. The `pmtiles` library keeps a failed directory read in its cache, so a retry needs a fresh instance.
+
+## 2026-12-04: E050 over stars in ordinary viewing
+
+Opening Sasebo and six jumps 3 s apart, tiles from the origin: with and without the cap of 6 the page fetched the same 71 to 73 tiles
+(65 to 67 MB) and the views were complete about as soon; the page had at most 6 requests at once instead of 29, and a tile took 1.0 s on
+average instead of 2.5 s. stars sends no `Timing-Allow-Origin`: the page cannot read time to first byte or sizes of its tiles.

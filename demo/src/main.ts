@@ -307,7 +307,7 @@ const e050 = {
   cancelled: { queued: 0, started: 0 },
   /**
    * Resource Timing of each splat tile response (the stars agent's proposal 1, 2026-12-01): start and end (ms since the page started),
-   * time to first byte from the request's start, bytes on the wire (0 when the browser does not tell), and the splat loads started at that moment.
+   * time to first byte from the request's start (-1) and bytes on the wire (0) when the browser does not tell them (another origin without Timing-Allow-Origin, as stars), and the splat loads started at the last 100 ms sample before it was asked.
    */
   timing: [] as Array<{ key: string; startMs: number; endMs: number; ttfbMs: number; bytes: number; startedAtOnce: number }>,
 };
@@ -317,9 +317,9 @@ if (flag("measure", tileset) === "1" && typeof PerformanceObserver !== "undefine
   const pending = new Map<string, number>(); // url -> started loads when its fetch began
   new PerformanceObserver((list) => {
     for (const e of list.getEntries() as PerformanceResourceTiming[]) {
-      const m = /\/(\d+)\/(\d+)\/(\d+)(?:\?|$)/.exec(e.name);
-      if (!m || (e.initiatorType !== "fetch" && e.initiatorType !== "other")) continue;
-      e050.timing.push({ key: `${m[1]}/${m[2]}/${m[3]}`, startMs: Math.round(e.startTime), endMs: Math.round(e.responseEnd), ttfbMs: Math.round(e.responseStart - e.startTime),
+      const m = /\/(\d+)\/(\d+)\/(\d+)(?:\.\w+)?(?:\?|$)/.exec(e.name);
+      if (!m || !pending.has(e.name)) continue; // only the splat tiles asked for here, not the basemap's or the DEM's
+      e050.timing.push({ key: `${m[1]}/${m[2]}/${m[3]}`, startMs: Math.round(e.startTime), endMs: Math.round(e.responseEnd), ttfbMs: e.responseStart > 0 ? Math.round(e.responseStart - e.startTime) : -1,
         bytes: e.transferSize, startedAtOnce: pending.get(e.name) ?? -1 });
       pending.delete(e.name);
     }

@@ -3037,7 +3037,33 @@ sooner when the link is not the limit) is open: one ordinary viewing session the
 
 Added after the measurement (2026-12-01, the stars agent's proposal 1): with `?measure=1`, `dorayaki.e050.timing` holds each splat
 tile's Resource Timing (start, end, time to first byte, bytes on the wire) and the splat loads started when it was asked for, beside the
-cancel counts, so a before/after over stars can be stated as simultaneous requests per client against response time. Not yet run.
+cancel counts, so a before/after over stars can be stated as simultaneous requests per client against response time.
+
+### Over stars: one ordinary viewing, before and after (2026-12-04, 05:19 to 05:24 JST)
+`scripts/e050-view.js` in the app's browser pane (800 x 600 px), main's demo from the local dev server against the origin
+(`dorayaki-nagasaki?v=20261202a`), `?fixture=nagasaki&measure=1&cold=1` (a query no cache has seen, so the tiles come from the origin):
+the opening view, then six jumps 3 s apart over Sasebo at z15. One page at a time, in the order before, after, after, before, about 90 s
+apart. "Before" is `?inflight=0`, the loading as it was before E050. Other clients of the origin during the runs are not known. The
+unlimited pan of the local measurement was not run against stars. "Load time" is what the page sees, from asking for a tile to having its
+bytes (it includes the transfer sharing this client's line; not Martin's time).
+
+| run | tile loads, MB | most started | started together, median | load time mean / median / 90 % | loads over 1 s | opening view complete | last view complete after the last move | aborted |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| before 1 | 73, 66.6 | 29 | 14 | 2.49 / 2.33 / 4.40 s | 82 % | 6.0 s | 0.8 s | 0 |
+| after 1 | 73, 66.6 | 6 | 6 | 0.96 / 0.87 / 1.38 s | 34 % | 5.9 s | 0.9 s | 0 |
+| after 2 | 71, 65.1 | 6 | 6 | 1.01 / 0.85 / 1.16 s | 25 % | 5.8 s | 1.0 s | 2 |
+| before 2 | 73, 66.6 | 29 | 13 | 2.59 / 2.70 / 4.44 s | 81 % | 7.5 s | 1.0 s | 0 |
+
+In ordinary viewing on this line each move's tiles arrived before the next move, so nothing piled up: the same tiles and bytes either way,
+and the views were complete as soon (one slower opening before). What changes is the shape at the origin: at most 6 requests of this page
+at once instead of 29, each finishing in about 0.4 of the time. The pile-up the cap is for (a camera faster than the line) was measured
+only locally, above. Not seen from the page: Martin's response time and the tunnel (stars sends no `Timing-Allow-Origin`, so Resource
+Timing gives neither time to first byte nor sizes); the basemap's and the DEM's requests are not counted.
+
+All four runs used one version of the origin's file (`?v=20261202a`, within five minutes). The stars agent reports (its figures, not
+checked here) that each swap of the archive makes Martin reload the source, dropping its tile cache, the last one on 2026-12-02 at 06:09
+JST; compare runs only within one version. `?cold=1` passes Cloudflare's cache, but Martin may have served later runs from its own tile
+cache; the first run (before) and the last (before) were the slower ones all the same. Its monitor was not running during these runs.
 
 ## E052: splat tiles and a DEM read straight from PMTiles with range requests (2026-12-04)
 
