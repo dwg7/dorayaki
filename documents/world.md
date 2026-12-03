@@ -24,11 +24,55 @@ Dorayaki is an experiment, not a standard. Every tileset so far comes from Japan
 4. **Shortlist** (reasons below): (1) one AHN tile from GeoTiles, colored, end to end; (2) a parametric Transverse Mercator framer and a `--crs` for
    `build:tiled`; (3) orthophoto colorization on a Swiss land tile, with a check of how walls and undersides get colored; (4) 3DEP EPT with NAIP color.
 
-## Hong Kong publication: hfu's decision (2026-12-04)
+## Publishing Hong Kong (Central) with Dorayaki: prepared 2026-12-04; nothing uploaded
 
-Having read the CEDD terms (the PDF bundled with the download), hfu **accepts the indemnity in clause 4** for re-publishing derived tiles, and
-**publication waits until ghk's design settles**. Nothing from Hong Kong is published or uploaded now. When it is: the Government of the HKSAR is
-identified as the source and its intellectual property acknowledged on every copy, for the splat tiles and for the DEM tiles made from CEDD's DTM.
+**Decisions** (hfu, 2026-12-04): hfu read the CEDD terms (the PDF bundled with the download) and **accepts the indemnity in clause 4**. Later the same
+day (given in the orchestration session and relayed here): **prepare to publish Hong Kong as part of Dorayaki, without waiting for a separate Hong
+Kong open-data effort**; this replaces the earlier "publish after that design settles". Each file's upload still needs hfu's go.
+
+### Attribution
+
+> Source: 2020 airborne LiDAR data (points) and its digital terrain model (terrain), [CEDD Spatial Data Portal](https://sdportal.cedd.gov.hk/),
+> Civil Engineering and Development Department, Government of the Hong Kong Special Administrative Region. The Government owns the intellectual
+> property rights in the data and in all copies ([terms](https://sdportal.cedd.gov.hk/templates/terms-and-conditions-of-use/tcu_en.html)) ·
+> reprojected, colored by class and converted to Gaussian splat and terrain tiles by [Dorayaki](https://github.com/dwg7/dorayaki), an experiment,
+> whose own contribution is [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/); that does not extend to the Government's rights
+
+It is in both archives' metadata (as HTML). Checked in the local demo: it shows in the map's attribution when the splat archive is read; a second,
+separate credit from the DEM archive was not seen there, so the one text names both. A page or listing that republishes the files must carry it too.
+
+### Against the terms' wording, and what could not be confirmed
+
+- Clause 4 requires: compliance; the Government identified as the source; **its ownership of the intellectual property acknowledged in the data and
+  all copies, including copies on other websites**; and the indemnity. The text above does the second and third; the indemnity is accepted.
+- **Clause 4 lists "browse, download, distribute, reproduce, hyperlink to and print"; it names no right to modify or adapt.** No wording in the terms
+  permits or forbids derived works (the only "edit" is the Government's own right, clause 9). Our tiles are a transformation of the data
+  (reprojected, merged into splats, recolored; a resampled terrain). Whether that counts as permitted reproduction and distribution is **not
+  confirmed**; asking CEDD (admin_svygis@cedd.gov.hk) would settle it. The same holds for the CC0 on our contribution: it covers only what is ours.
+- The terms may change without notice (clause 7); read here as bundled with the downloads of 2026-11-30 and 12-01.
+
+### How it looks, and the note to publish with it
+
+Checked in the local demo with the upload copies (`/Volumes/dorayaki/data/world/e048/view-publish-copy.jpg`, zoom 14.9): the sheet stands alone on a
+dark, flat plane, with a dashed line around the data's bounds; no basemap shows outside Japan; colors are one per class.
+
+Proposed note:
+
+> Central, Hong Kong: one map sheet (750 x 600 m, 11-SW-8B) of the 2020 airborne LiDAR survey, an experiment. **The colors are placeholders by
+> point class** (ground, vegetation, buildings and unclassified), not photographs. **Outside this sheet there is no data**: the terrain is drawn flat
+> at 0 m, so the hills and city around it are missing; under buildings the ground is interpolated. Heights are shifted to approximately mean sea
+> level. Not for surveying, planning or navigation.
+
+### Files to upload (for たいる)
+
+| path on aalto | bytes | SHA-256 |
+| --- | ---: | --- |
+| `/Volumes/dorayaki/data/world/upload/hongkong/dorayaki-hk-central.pmtiles` (splats: MLT, z6 to z17, 28 tiles) | 5,598,202 | `2d5159270455054abb2cfb7ec02585bf2b528e0e39da2471531fed10baf304bf` |
+| `/Volumes/dorayaki/data/world/upload/hongkong/dorayaki-hk-central-dtm.pmtiles` (terrain: Terrarium PNG, 512 px, z8 to z16, 18 tiles) | 344,479 | `7589780171f429fb799b67871ba309b935982afd53422a1db1b3a86527e96189` |
+
+`SHA256SUMS` beside them. Both are the E048 builds with the attribution in the metadata (and, for the splats, the vertical datum text corrected to say
+the heights were lowered 1.23 m). The client takes both: the splat archive as the tileset and the DEM archive as its terrain (E052, `?dem=`).
+Not checked: reading them from Source Cooperative.
 
 ## Publishing Rotterdam: terms, attribution and the file to upload (2026-12-04, prepared; nothing uploaded)
 
@@ -212,7 +256,7 @@ before hosting anything from them:
 ## Hong Kong: CEDD's airborne LiDAR (added 2026-11-30)
 
 hfu asked for Hong Kong to be measured against the same yardstick as AHN, as the point-cloud arm of ghk. ghk itself (a harvester, a catalogue and basemap PMTiles
-for Hong Kong's open data) is a separate track. **Nothing is re-published here.**
+for Hong Kong's open data) is a separate track, paused as of 2026-12-04. **Nothing is published yet** (see "Publishing Hong Kong" above).
 
 What was read (2026-11-30):
 
@@ -284,8 +328,7 @@ class to 0.00 m at the median, as Terrarium tiles for the demo's `?dem=`. Detail
 4. `build:tiled hk-<sheet> utm50n <file>` with the Sasebo recipe; view in the demo at the sheet's centre.
 5. Record density, splats and bytes per km², and how the towers and the underside of an elevated road look, as an experiment in EXPERIMENTS.md.
 
-Decisions for hfu: whether to order a sheet (and which), and whether the ordering portal's terms allow tiles derived from it to be hosted on stars later (only
-after ghk's design settles).
+Decided since (2026-12-04): a sheet was ordered and built (E048), and publication is being prepared ("Publishing Hong Kong" above).
 
 ## Ranked shortlist of next experiments
 
