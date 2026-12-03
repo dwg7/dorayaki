@@ -225,7 +225,8 @@ tile was byte-identical to the local file. The mesh seam's density dip (about 12
 is gone (`measure:seam`). The TileJSON URL is now `?v=20261122a`. The previous archive is kept only locally as
 `demo/tiles/dorayaki-kawazu-cls6.pmtiles`.
 
-The site is rebuilt with:
+Since E054 (2026-12-04) the hosted addresses, with their `?v=`, are in `demo/src/places.ts` and `npm run site` takes no variables. Until
+then the site was rebuilt with:
 
 ```sh
 DORAYAKI_NUMAZU_TILEJSON=https://stars.optgeo.org/dorayaki-numazu \

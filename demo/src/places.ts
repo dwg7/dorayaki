@@ -1,0 +1,119 @@
+/**
+ * E054: the ledger of places, the one list of the tilesets the demo knows. The viewer (main.ts) takes its tileset switch, defaults,
+ * start views, tours and the text of its "this view" panel from here, and the site build (scripts/build-site.ts) its entry page and
+ * which tilesets the site lists. A place is on the site only when `published` is true, which needs a confirmed public address and its
+ * credit; the others are for the dev page. Pure data (no DOM), so the build and the tests read it too.
+ */
+export type PlaceGroup = "japan" | "world";
+
+export interface Place {
+  /** `?fixture=`: shared addresses depend on it, so an id never changes once published. */
+  id: string;
+  title: string;
+  group: PlaceGroup;
+  /** Listed on the site (entry card and the viewer's switch). */
+  published: boolean;
+  /** The published address: a TileJSON, or a PMTiles archive (E052). New archive under the same name: a new `?v=`. */
+  url?: string;
+  /** The dev page's address where it differs (a local build under demo/tiles/). */
+  dev?: string;
+  /** One line for the card and the viewer's panel: what one is looking at. */
+  summary: string;
+  /** The credit, as HTML written here (shown on the card and in the panel, and on the map where the source carries none). */
+  attribution: string;
+  /** Something a viewer must know about the picture (for example colors that are not photographed). */
+  note?: string;
+  /** Where it opens when the address has no camera (`#map=`); else the tileset's center, close in. */
+  startView?: { center: [number, number]; zoom: number; bearing: number; pitch: number };
+  /** A camera tour (demo/shots/<name>.json) offered with a Play button. */
+  tour?: string;
+  /** Defaults of the viewer's query flags; the address overrides them. */
+  flags?: Readonly<Record<string, string>>;
+}
+
+/** Terrain, the splat scale that closes gaps (documents/build.md), and tiles of several zooms by distance under a budget (E015, E024). */
+const AREA = { terrain: "1", extent: "1.3", mixed: "1" } as const;
+
+const SHIZUOKA = "Point cloud: Shizuoka Prefecture, VIRTUAL SHIZUOKA (CC BY), processed into Gaussian splat tiles by Dorayaki";
+const OPEN_NAGASAKI = "Point cloud: Nagasaki Prefecture, Open Nagasaki (CC BY 4.0), processed into Gaussian splat tiles by Dorayaki";
+const link = (href: string, text: string): string => `<a href="${href}">${text}</a>`;
+/** documents/world.md, "Attribution to display" (2026-12-04), the same text as in the upload copy's metadata. */
+const ROTTERDAM = `Sources: ${link("https://www.ahn.nl/", "AHN5")}, Het Waterschapshuis · colors from ${link("https://www.beeldmateriaal.nl/", "Beeldmateriaal Nederland")} aerial photos · ` +
+  `colored point cloud by ${link("https://geotiles.citg.tudelft.nl/", "GeoTiles")} (${link("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0")}) · cropped, reprojected and converted to Gaussian splat tiles by ` +
+  `${link("https://github.com/dwg7/dorayaki", "Dorayaki")}, an experiment, whose own contribution is ${link("https://creativecommons.org/publicdomain/zero/1.0/", "CC0 1.0")}`;
+
+export const PLACES: readonly Place[] = [
+  {
+    id: "nagasaki", title: "Nagasaki", group: "japan", published: true,
+    url: "https://stars.optgeo.org/dorayaki-nagasaki?v=20261202a",
+    summary: "The growing prefecture tileset: Sasebo harbour, Nagasaki city and more, colors matched across surveys.",
+    attribution: OPEN_NAGASAKI,
+    startView: { center: [129.722, 33.152], zoom: 14.25, bearing: 20, pitch: 60 }, // Sasebo harbour from the south, the town and its names behind
+    tour: "shipyards", // E036, E037; `?shots=sasebo` still plays the short Sasebo tour on it
+    flags: AREA,
+  },
+  {
+    id: "sasebo", title: "Sasebo", group: "japan", published: true,
+    url: "https://stars.optgeo.org/dorayaki-sasebo?v=20261128a", dev: "tiles/sasebo-32q/tilejson.json",
+    summary: "Central Sasebo: harbour, shipyard and the town up the hills.",
+    attribution: OPEN_NAGASAKI, tour: "sasebo", flags: AREA,
+  },
+  {
+    id: "kawazu", title: "Kawazu loop bridge", group: "japan", published: true,
+    url: "https://stars.optgeo.org/dorayaki-kawazu?v=20261122a",
+    summary: "A spiral road bridge and the valley below it, in Shizuoka.",
+    attribution: SHIZUOKA, flags: { terrain: "1", extent: "1.3" },
+  },
+  {
+    id: "numazu", title: "Numazu", group: "japan", published: true,
+    url: "https://stars.optgeo.org/dorayaki-numazu?v=20261127a", dev: "tiles/numazu/tilejson.json",
+    summary: "A small first sample of a real point cloud, a few dozen meters across.",
+    attribution: SHIZUOKA,
+    startView: { center: [138.81596, 35.1343], zoom: 19.3, bearing: 0, pitch: 55 }, // the whole sample in view
+  },
+  {
+    id: "ahn-37hn1", title: "Rotterdam", group: "world", published: false, // until its public address is confirmed
+    dev: "tiles/ahn-37hn1/tilejson.json",
+    summary: "One AHN5 map sheet of Rotterdam, colored from aerial photos.",
+    attribution: ROTTERDAM, flags: AREA,
+  },
+  {
+    id: "hk-central", title: "Hong Kong Central", group: "world", published: false, // until it is uploaded and its credit is settled (せかい)
+    dev: "tiles/hk-central/tilejson.json",
+    summary: "One LiDAR sheet of Central: towers, podiums and walkways.",
+    attribution: "", // being settled; the Government of the HKSAR is to be named on every copy (documents/world.md)
+    note: "Colors are placeholders by point class, not photographed.",
+    // E048: stars' DEM has nothing deeper than z7 here; the terrain is CEDD's 2020 DTM of the sheet as local Terrarium tiles.
+    // `?dem=tiles/hk-central-dem/{z}/{x}/{y}.png` takes the ground model made from the LiDAR's ground class.
+    flags: { ...AREA, dem: "tiles/hk-central-dtm/{z}/{x}/{y}.png", demmaxzoom: "16" },
+  },
+  // Local builds and test addresses (the dev page only).
+  ...([
+    ["sasebo-stars", "https://stars.optgeo.org/dorayaki-sasebo?v=20261128a"],
+    ["sasebo-168", "tiles/sasebo-168/tilejson.json"],
+    ["nagasaki-local", "tiles/nagasaki-local/tilejson.json"], // a local build of the prefecture tileset (D30 test: z6 to z17)
+    ["ahn-rotterdam", "tiles/ahn-rotterdam/tilejson.json"], // E047: one AHN5 sub-tile (GeoTiles 37HN1_09)
+    ["ahn-37hn1-pmtiles", "tiles/dorayaki-ahn-37hn1.pmtiles"], // E052: the local builds read straight from their archives
+    ["pmtiles-local", "http://127.0.0.1:8090/archive.pmtiles"], // `npm run serve:throttled`: whatever archive it serves
+  ] as const).map(([id, dev]): Place => ({ id, title: id, group: dev.includes("ahn") ? "world" : "japan", published: false, dev, summary: "A local or test build.", attribution: "", flags: AREA, ...(id.startsWith("sasebo") ? { tour: "sasebo" } : {}) })),
+  {
+    id: "hk-central-pmtiles", title: "hk-central-pmtiles", group: "world", published: false, dev: "tiles/dorayaki-hk-central.pmtiles",
+    summary: "A local or test build.", attribution: "", note: "Colors are placeholders by point class, not photographed.",
+    flags: { ...AREA, dem: "tiles/dorayaki-hk-central-dtm.pmtiles" },
+  },
+];
+
+export const placeById = (id: string, places: readonly Place[] = PLACES): Place | undefined => places.find((p) => p.id === id);
+
+/** The places the site lists. */
+export const publishedPlaces = (places: readonly Place[] = PLACES): Place[] => places.filter((p) => p.published);
+
+/** The addresses a page knows, by id: the site's published ones, or every place's on the dev page. */
+export function tilesetUrls(site: boolean, places: readonly Place[] = PLACES): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const p of places) {
+    const url = site ? (p.published ? p.url : undefined) : (p.dev ?? p.url);
+    if (url) out[p.id] = url;
+  }
+  return out;
+}

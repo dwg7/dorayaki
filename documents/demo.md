@@ -112,6 +112,7 @@ Kept separate as AGENTS.md requires.
 | `gpu-surfels.ts` | shader decoding the 12-byte version 6 records, buffer upload, instanced draw |
 | `surfel-layer.ts` | MapLibre `CustomLayerInterface` lifecycle; `setTiles` swaps the tile set |
 | `tile-view.ts` | which tiles of a zoom intersect the view (nearest first, at most 9) |
+| `places.ts`, `entry-page.ts`, `place-panel.ts` | E054: the ledger of places; the site's entry page made from it; the viewer's foldable panel on what one is looking at |
 | `pmtiles-source.ts` | E052: a tileset whose address names a `.pmtiles` archive, read with range requests (the `pmtiles` library); a `?dem=` archive goes through MapLibre's pmtiles protocol |
 | `tile-streamer.ts` | loads the in-view tiles of the selected zoom and hands the whole set over when complete; E050: a cap on loads at once, a queue by need, cancellation of loads nobody wants |
 | `main.ts` | map setup and wiring |
@@ -180,22 +181,20 @@ Published from `main:docs/` at <https://dwg7.unopengis.org/dorayaki/>.
 npm run site    # rebuild docs/ (wiped and rewritten); commit the result
 ```
 
-GitHub Pages does not build anything. The page is a single file:
-`docs/index.html` carries all JavaScript (the demo and MapLibre GL JS,
-bundled by esbuild) and all CSS inline, with no content hashes in file
-names. Besides the page, only MapLibre's Web Worker
-(`docs/maplibre-gl-worker.mjs`, which cannot be inlined), the synthetic
-tiles and `.nojekyll` are separate files. MapLibre derives its worker URL
-from its own `import.meta.url`, which bundling turns into the page URL, so
-the build defines the worker's page-relative path and the demo passes it to
-`setWorkerUrl`. The build fails if the worker is not self-contained.
+GitHub Pages does not build anything. `docs/index.html` is the entry page (E054, `demo/src/entry-page.ts`): one line on what this is, a
+button to Nagasaki, a card per published place (Japan, World) and the synthetic data folded. `docs/viewer.html` is the demo, a single
+file: all JavaScript (the demo and MapLibre GL JS, bundled by esbuild) and all CSS inline, with no content hashes in file names. An
+address of the entry page with a camera (`#map=`) or any query but a sharer's tracking parameters goes to the viewer unchanged, so
+addresses shared before E054 keep working. Besides the two pages, only MapLibre's Web Worker (`docs/maplibre-gl-worker.mjs`, which
+cannot be inlined), the synthetic tiles, the shots, `og.jpg` and `.nojekyll` are separate files. MapLibre derives its worker URL from its
+own `import.meta.url`, which bundling turns into the page URL, so the build defines the worker's page-relative path and the demo passes
+it to `setWorkerUrl`. The build fails if the worker is not self-contained.
 
-The Numazu tileset is not copied into `docs/`; it is listed only when the
-build is given its TileJSON:
-
-```sh
-DORAYAKI_NUMAZU_TILEJSON=https://stars.optgeo.org/dorayaki-numazu npm run site
-```
+**The places** are one ledger, `demo/src/places.ts`: id (`?fixture=`), title, group, published or not, the published address and the
+dev page's, summary, credit, note, start view, tour and flag defaults. The viewer's switch, defaults and its foldable panel
+(`place-panel.ts`: what one is looking at, the credit, that the address keeps the view, the way back to the places) and the entry page
+come from it. The site lists only published places; publishing one needs its confirmed address and credit (the build refuses without).
+A new `?v=` of a hosted archive is edited there. The former `DORAYAKI_*_TILEJSON` variables are gone (the build refuses them).
 
 In the page's console, `dorayaki.report()` and `await
 dorayaki.measureFrames()` give load, upload and frame timings.

@@ -3115,3 +3115,32 @@ does not record range requests.
 
 ### Decision
 Keep. Overseas tilesets can be listed by their archive's address once uploaded; the site build is not changed until then.
+
+## E054: a ledger of places, an entry page, and the viewer apart (2026-12-04)
+
+### Question
+Places beyond Japan are about to be published. The site opened straight into the viewer on Nagasaki, its tilesets came from four
+environment variables at build time and from four tables in `main.ts`, and a visitor found no list of places. Can one ledger drive both,
+with an entry page, without breaking the addresses shared so far?
+
+### Change
+- `demo/src/places.ts`: one entry a place (see documents/demo.md). Published: Nagasaki, Sasebo, Kawazu, Numazu. In the ledger but not
+  published: Rotterdam (until its public address is confirmed) and Hong Kong Central (until uploaded and its credit settled), with the note
+  that Hong Kong's colors are placeholders by class. Rotterdam's credit is documents/world.md's.
+- The site: `index.html` is the entry page, `viewer.html` the demo (modeled on hfu/murorantiles' two pages). An address of the entry page
+  with `#map=` or a query (other than tracking parameters) goes on to the viewer unchanged.
+- The viewer: a small foldable panel on the map, folded at first on a narrow screen.
+- Numazu got a start view (its card would otherwise open with the sample mostly above the screen).
+
+### Checked (app's browser pane, the built site from a local server, tiles from stars)
+- The entry page: main button, four Japan cards, no World section, synthetic data folded; at 375 px no sideways scroll.
+- Passed on to the viewer with query and camera unchanged: `?fixture=kawazu#map=…`, `?fixture=numazu#map=…` (README's), `?fixture=bridge`,
+  `?fixture=sasebo&shots=sasebo` (the tour played), `#map=…` alone (Nagasaki). `?utm_source=…` alone stays on the entry page.
+  `?fixture=ahn-37hn1`, unpublished, opens Nagasaki on the site.
+- Opened without a camera: Sasebo, Kawazu, Numazu drew their tiles. On the dev page, Rotterdam (local build) drew with its panel and
+  credit; Hong Kong's panel showed the color note.
+- Tests: the ledger (unique ids, a published place has an address and a credit), the redirect rule, the entry page.
+- The pane was hidden, drawing about twice a second, so first draws took tens of seconds; load times were not measured.
+
+### Not done
+README (out of scope), a picture on the cards, a World card (nothing published there yet), a phone check on a real device.

@@ -1018,3 +1018,8 @@ as over z/x/y. The `pmtiles` library keeps a failed directory read in its cache,
 Opening Sasebo and six jumps 3 s apart, tiles from the origin: with and without the cap of 6 the page fetched the same 71 to 73 tiles
 (65 to 67 MB) and the views were complete about as soon; the page had at most 6 requests at once instead of 29, and a tile took 1.0 s on
 average instead of 2.5 s. stars sends no `Timing-Allow-Origin`: the page cannot read time to first byte or sizes of its tiles.
+
+## 2026-12-04: the entry page and the viewer apart (E054)
+
+The addresses shared so far open the viewer unchanged through the new entry page. Numazu's former default view, the tileset's center
+close in, left its small sample mostly above the screen; it now has its own start view.
