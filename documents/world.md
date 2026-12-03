@@ -24,6 +24,101 @@ Dorayaki is an experiment, not a standard. Every tileset so far comes from Japan
 4. **Shortlist** (reasons below): (1) one AHN tile from GeoTiles, colored, end to end; (2) a parametric Transverse Mercator framer and a `--crs` for
    `build:tiled`; (3) orthophoto colorization on a Swiss land tile, with a check of how walls and undersides get colored; (4) 3DEP EPT with NAIP color.
 
+## Publishing Hong Kong (Central) with Dorayaki: prepared 2026-12-04; nothing uploaded
+
+**Decisions** (hfu, 2026-12-04): hfu read the CEDD terms (the PDF bundled with the download) and **accepts the indemnity in clause 4**. Later the same
+day (given in the orchestration session and relayed here): **prepare to publish Hong Kong as part of Dorayaki, without waiting for a separate Hong
+Kong open-data effort**; this replaces the earlier "publish after that design settles". Each file's upload still needs hfu's go.
+
+### Attribution
+
+> Source: 2020 airborne LiDAR data (points) and its digital terrain model (terrain), [CEDD Spatial Data Portal](https://sdportal.cedd.gov.hk/),
+> Civil Engineering and Development Department, Government of the Hong Kong Special Administrative Region. The Government owns the intellectual
+> property rights in the data and in all copies ([terms](https://sdportal.cedd.gov.hk/templates/terms-and-conditions-of-use/tcu_en.html)) ·
+> reprojected, colored by class and converted to Gaussian splat and terrain tiles by [Dorayaki](https://github.com/dwg7/dorayaki), an experiment,
+> whose own contribution is [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/); that does not extend to the Government's rights
+
+It is in both archives' metadata (as HTML). Checked in the local demo: it shows in the map's attribution when the splat archive is read; a second,
+separate credit from the DEM archive was not seen there, so the one text names both. A page or listing that republishes the files must carry it too.
+
+### Against the terms' wording, and what could not be confirmed
+
+- Clause 4 requires: compliance; the Government identified as the source; **its ownership of the intellectual property acknowledged in the data and
+  all copies, including copies on other websites**; and the indemnity. The text above does the second and third; the indemnity is accepted.
+- **Clause 4 lists "browse, download, distribute, reproduce, hyperlink to and print"; it names no right to modify or adapt.** No wording in the terms
+  permits or forbids derived works (the only "edit" is the Government's own right, clause 9). Our tiles are a transformation of the data
+  (reprojected, merged into splats, recolored; a resampled terrain). Whether that counts as permitted reproduction and distribution is **not
+  confirmed**; asking CEDD (admin_svygis@cedd.gov.hk) would settle it. The same holds for the CC0 on our contribution: it covers only what is ours.
+- The terms may change without notice (clause 7); read here as bundled with the downloads of 2026-11-30 and 12-01.
+
+### How it looks, and the note to publish with it
+
+Checked in the local demo with the upload copies (`/Volumes/dorayaki/data/world/e048/view-publish-copy.jpg`, zoom 14.9): the sheet stands alone on a
+dark, flat plane, with a dashed line around the data's bounds; no basemap shows outside Japan; colors are one per class.
+
+Proposed note:
+
+> Central, Hong Kong: one map sheet (750 x 600 m, 11-SW-8B) of the 2020 airborne LiDAR survey, an experiment. **The colors are placeholders by
+> point class** (ground, vegetation, buildings and unclassified), not photographs. **Outside this sheet there is no data**: the terrain is drawn flat
+> at 0 m, so the hills and city around it are missing; under buildings the ground is interpolated. Heights are shifted to approximately mean sea
+> level. Not for surveying, planning or navigation.
+
+### Files to upload (for たいる)
+
+| path on aalto | bytes | SHA-256 |
+| --- | ---: | --- |
+| `/Volumes/dorayaki/data/world/upload/hongkong/dorayaki-hk-central.pmtiles` (splats: MLT, z6 to z17, 28 tiles) | 5,598,202 | `2d5159270455054abb2cfb7ec02585bf2b528e0e39da2471531fed10baf304bf` |
+| `/Volumes/dorayaki/data/world/upload/hongkong/dorayaki-hk-central-dtm.pmtiles` (terrain: Terrarium PNG, 512 px, z8 to z16, 18 tiles) | 344,479 | `7589780171f429fb799b67871ba309b935982afd53422a1db1b3a86527e96189` |
+
+`SHA256SUMS` beside them. Both are the E048 builds with the attribution in the metadata (and, for the splats, the vertical datum text corrected to say
+the heights were lowered 1.23 m). The client takes both: the splat archive as the tileset and the DEM archive as its terrain (E052, `?dem=`).
+Not checked: reading them from Source Cooperative.
+
+## Publishing Rotterdam: terms, attribution and the file to upload (2026-12-04, prepared; nothing uploaded)
+
+Overseas tilesets are to go to Source Cooperative (`smartmaps/foil4gr1`) as PMTiles read directly by the client, Rotterdam first. Each upload
+needs hfu's go.
+
+### Terms, re-read 2026-12-04
+
+| what | license as stated | where |
+| --- | --- | --- |
+| AHN5 point cloud (original, 2023 and 2024) | the 37HN1 page's table says **"Het Waterschapshuis, CC-BY"**; its footnote says the point cloud is public domain; the AHN registry and DSM/DTM datasets on data.overheid.nl are CC0 | `https://geotiles.citg.tudelft.nl/tiles/html/37HN1.html`; data.overheid.nl package search |
+| aerial photographs (the colors) | CC BY 4.0 (Beeldmateriaal Nederland) | the same page; data.overheid.nl "Luchtfoto Beeldmateriaal … open data" |
+| GeoTiles' colored sub-tiles | "a new product created by GeoTiles"; its "index and derived products (spatial index, colored point clouds, sub-tiles, etc.) are copyright GeoTiles and are distributed under the CC BY 4.0 license"; it asks users to confirm the license with the source | the 37HN1 page and `https://geotiles.citg.tudelft.nl/` |
+
+Not confirmed: a license statement for the AHN5 LAZ on ahn.nl itself (its pages gave none to a script). The statements on the point cloud differ
+(CC BY, public domain, CC0 for derived datasets); **crediting all three under CC BY 4.0 satisfies each of them**. This corrects the "points
+public domain" in the sources table above for AHN5.
+
+### Attribution to display, and the license of the tiles
+
+**hfu's decision (2026-12-04): Dorayaki's tiles are offered under CC0 1.0**, with the sources credited, as hfu has done before with products made
+from CC BY data: this work is an experiment. CC0 waives only our own rights in what we made; it cannot waive the sources' terms, so the credit
+travels with the tiles and the inputs stay under CC BY 4.0.
+
+> Sources: [AHN5](https://www.ahn.nl/), Het Waterschapshuis · colors from [Beeldmateriaal Nederland](https://www.beeldmateriaal.nl/) aerial photos ·
+> colored point cloud by [GeoTiles](https://geotiles.citg.tudelft.nl/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) · cropped,
+> reprojected and converted to Gaussian splat tiles by [Dorayaki](https://github.com/dwg7/dorayaki), an experiment, whose own contribution is
+> [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+
+It is in the upload copy's PMTiles metadata (`attribution`, as HTML). A client reading the archive directly should show it; one with a TileJSON
+or a hand-written source must carry the same text. **Hong Kong the same way** (CC0 for our own work, the source named), when it is published:
+CEDD's terms still require the Government to be identified and its intellectual property acknowledged on every copy, so the credit there says
+that too, and CC0 does not cover the Government's rights.
+
+### Files to upload (for たいる)
+
+| path on aalto | bytes | SHA-256 |
+| --- | ---: | --- |
+| `/Volumes/dorayaki/data/world/upload/rotterdam/dorayaki-ahn-37hn1.pmtiles` | 912,013,215 | `844ffef5234878e2fb3757cfac370bf2dfc10c442ba7ae6a56f79c90db033750` |
+
+MD5 `6354b93f98fdd529617c19b4ebfa875b`; `SHA256SUMS` beside it. PMTiles v3, tile type 6 (MLT), zooms 6 to 17, 1,312 tiles, bounds
+4.4412, 51.8646, 4.5181, 51.9239. It is the E047 sheet build with only the metadata's attribution changed (the tile data checked
+identical). It contains sub-tile 37HN1_09, so the single sub-tile archive is not needed. **No DEM to upload**: on this flat sheet stars'
+DEM or upstream Mapterhorn serves (E048's measurements). Not checked: reading this archive over HTTP ranges and Source Cooperative's CORS
+(E052).
+
 ## Sources
 
 Columns: what Dorayaki needs. "pts/m²" is the source's density, all returns unless noted. The **evidence** column says how each row was established.
@@ -161,7 +256,7 @@ before hosting anything from them:
 ## Hong Kong: CEDD's airborne LiDAR (added 2026-11-30)
 
 hfu asked for Hong Kong to be measured against the same yardstick as AHN, as the point-cloud arm of ghk. ghk itself (a harvester, a catalogue and basemap PMTiles
-for Hong Kong's open data) is a separate track. **Nothing is re-published here.**
+for Hong Kong's open data) is a separate track, paused as of 2026-12-04. **Nothing is published yet** (see "Publishing Hong Kong" above).
 
 What was read (2026-11-30):
 
@@ -233,8 +328,7 @@ class to 0.00 m at the median, as Terrarium tiles for the demo's `?dem=`. Detail
 4. `build:tiled hk-<sheet> utm50n <file>` with the Sasebo recipe; view in the demo at the sheet's centre.
 5. Record density, splats and bytes per km², and how the towers and the underside of an elevated road look, as an experiment in EXPERIMENTS.md.
 
-Decisions for hfu: whether to order a sheet (and which), and whether the ordering portal's terms allow tiles derived from it to be hosted on stars later (only
-after ghk's design settles).
+Decided since (2026-12-04): a sheet was ordered and built (E048), and publication is being prepared ("Publishing Hong Kong" above).
 
 ## Ranked shortlist of next experiments
 

@@ -1,13 +1,15 @@
 /**
  * Demo entry point: wires loading -> decoding -> custom layer.
  */
-import { Map as MapLibreMap, NavigationControl, setWorkerUrl, type ExpressionSpecification, type FilterSpecification, type SymbolLayerSpecification } from "maplibre-gl";
+import { Map as MapLibreMap, NavigationControl, setWorkerUrl, type ExpressionSpecification, type FilterSpecification, type SymbolLayerSpecification, addProtocol } from "maplibre-gl";
 
 import { packSurfelTile } from "./decode-tile.js";
 import type { PackedBlock } from "../../src/surfel-block.js";
 import { tileLatitude, tileLongitude, tileWidthMetres, type TileAddress } from "../../src/tile-geometry.js";
 import { DEMO_TILESETS, isDemoTileset, tilesetTiles, tileUrlPath, type DemoTileset } from "./demo-tile.js";
 import { fetchTilesBytes } from "./load-tile.js";
+import { Protocol } from "pmtiles";
+import { isPmtilesUrl, loadPmtiles, pmtilesHref } from "./pmtiles-source.js";
 import { loadTileJson, tileUrl, type TileSource } from "./tilejson.js";
 import { listIndex, type TileIndex } from "./tile-index.js";
 import { SurfelLayer } from "./surfel-layer.js";
@@ -29,6 +31,8 @@ import { decodeClassPlane, readClassPlane, VEGETATION_CLASSES, CLASS_DERIVED_CAN
 import { extractClassPlanes } from "../../src/mlt-frame.js";
 import { formatMegabytes, formatSplats, formatTiles } from "./status-format.js";
 import { applyLayoutC, type LayoutC } from "./layout-c.js";
+import { mountPlacePanel } from "./place-panel.js";
+import { placeById, tilesetUrls } from "./places.js";
 import { selectBudgetedTiles, selectMixedTiles } from "./mixed-selection.js";
 import { visibleBounds, type View } from "./camera.js";
 import type { LngLatBoundsArray } from "./tile-view.js";
@@ -37,13 +41,10 @@ function tileToLngLat(t: TileAddress, x: number, y: number): [number, number] {
   return [tileLongitude(t, x), tileLatitude(t, y)];
 }
 
-/**
- * Real-data tilesets, each named by a TileJSON URL: the local tilejson.json
- * written by `npm run demo:numazu`, or a server such as Martin on stars that
- * serves the PMTiles archive as z/x/y. The site build sets this list.
- */
-declare const __DORAYAKI_EXTERNAL_TILESETS__: Readonly<Record<string, string>> | undefined;
+/** Defined by the site build (scripts/build-site.ts): the page is the site's viewer, and MapLibre's worker lies beside it. */
+declare const __DORAYAKI_SITE__: boolean | undefined;
 declare const __DORAYAKI_WORKER_URL__: string | undefined;
+const SITE = typeof __DORAYAKI_SITE__ !== "undefined" && __DORAYAKI_SITE__;
 
 /**
  * The single-file site build bundles MapLibre into index.html, so
@@ -55,54 +56,19 @@ if (typeof __DORAYAKI_WORKER_URL__ !== "undefined") {
   setWorkerUrl(new URL(__DORAYAKI_WORKER_URL__, document.baseURI).href);
 }
 
-const EXTERNAL_TILESETS: Readonly<Record<string, string>> =
-  typeof __DORAYAKI_EXTERNAL_TILESETS__ !== "undefined" ? __DORAYAKI_EXTERNAL_TILESETS__ : {
-        numazu: "tiles/numazu/tilejson.json",
-        kawazu: "https://stars.optgeo.org/dorayaki-kawazu?v=20261122a",
-        sasebo: "tiles/sasebo-32q/tilejson.json",
-        "sasebo-stars": "https://stars.optgeo.org/dorayaki-sasebo?v=20261128a",
-        "sasebo-168": "tiles/sasebo-168/tilejson.json",
-        nagasaki: "https://stars.optgeo.org/dorayaki-nagasaki?v=20261202a",
-        "nagasaki-local": "tiles/nagasaki-local/tilejson.json", // a local build of the prefecture tileset (D30 test: z6 to z17)
-        "ahn-rotterdam": "tiles/ahn-rotterdam/tilejson.json", // E047: one AHN5 sub-tile (GeoTiles 37HN1_09, Rotterdam), a local build
-        "ahn-37hn1": "tiles/ahn-37hn1/tilejson.json", // E047: the whole AHN5 sheet 37HN1 (25 GeoTiles sub-tiles, Rotterdam), a local build
-        "hk-central": "tiles/hk-central/tilejson.json", // E048: one CEDD 2020 LiDAR sheet (11-SW-8B, Central, Hong Kong), colored by class, a local build
-      };
+/** The real-data tilesets, from the ledger of places (places.ts, E054): the published ones on the site, all of them on the dev page. */
+const EXTERNAL_TILESETS: Readonly<Record<string, string>> = tilesetUrls(SITE);
 type ExternalTileset = string;
 type Tileset = DemoTileset | ExternalTileset;
 const isExternal = (name: string): name is ExternalTileset => Object.hasOwn(EXTERNAL_TILESETS, name);
 
-/**
- * Per-tileset defaults for the query flags below, overridden by the URL.
- * Kawazu lies 130 to 360 m above sea level, where the camera of a map without
- * terrain is far above the data (NOTES.md), so terrain is on by default; the
- * splat scale 1.3 closes the gaps between neighbours (documents/build.md).
- */
-const TILESET_DEFAULTS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  kawazu: { terrain: "1", extent: "1.3" },
-  // Sasebo as Kawazu (merged splats, hills above the sea), plus tiles of several zooms by distance under a budget (`?mixed=0` switches it off).
-  ...Object.fromEntries(["sasebo", "sasebo-stars", "sasebo-168", "nagasaki", "nagasaki-local", "ahn-rotterdam", "ahn-37hn1"].map((n) => [n, { terrain: "1", extent: "1.3", mixed: "1" }])),
-  // E048: the DEM has nothing deeper than z7 in Hong Kong; its terrain is CEDD's 2020 DTM of the sheet (0.5 m, from the same LiDAR survey),
-  // as local Terrarium tiles (scripts/ground-dem.py). `?dem=tiles/hk-central-dem/{z}/{x}/{y}.png` takes the ground model made from the LiDAR's ground class.
-  "hk-central": { terrain: "1", extent: "1.3", mixed: "1", dem: "tiles/hk-central-dtm/{z}/{x}/{y}.png", demmaxzoom: "16" },
-};
-/** Camera tours offered (shot scripts in demo/shots/, copied to the site's shots/): the control shows a Play button for these tilesets. */
-// The growing prefecture tileset (D26) covers Sasebo, so the Sasebo tour plays on it too.
-// The prefecture tileset plays the shipyards tour (E036, E037; hfu, 2026-11-29): Sasebo shipyard, Huis Ten Bosch, the Hario towers and strait,
-// Oshima. `?shots=sasebo` still plays the short Sasebo tour on it.
-const TOURS: Readonly<Record<string, string>> = { sasebo: "sasebo", "sasebo-168": "sasebo", "sasebo-stars": "sasebo", nagasaki: "shipyards" };
-/** Where a tileset opens when the address has no camera (`#map=`): else the tileset's centre, close in, as before. */
-const START_VIEWS: Readonly<Record<string, { center: [number, number]; zoom: number; bearing: number; pitch: number }>> = {
-  nagasaki: { center: [129.722, 33.152], zoom: 14.25, bearing: 20, pitch: 60 }, // Sasebo harbour from the south, the town and its names behind
-};
 /** A query flag: the URL's value, else the tileset's default. */
 const flag = (name: string, tileset: string): string | null =>
-  new URLSearchParams(location.search).get(name) ?? TILESET_DEFAULTS[tileset]?.[name] ?? null;
+  new URLSearchParams(location.search).get(name) ?? placeById(tileset)?.flags?.[name] ?? null;
 
-/** Tileset from `?fixture=`, defaulting to the bridge. */
 /**
  * Tileset from `?fixture=`. Without one: the growing prefecture tileset `nagasaki` (hfu, 2026-11-29: the site opens on real data), or the
- * synthetic `bridge` where `nagasaki` is not listed (a site built without `DORAYAKI_NAGASAKI_TILEJSON`) or an unknown name is asked for.
+ * synthetic `bridge` where `nagasaki` is not listed. An unknown name, or a place the site does not publish, opens the same.
  */
 const fallback: Tileset = isExternal("nagasaki") ? "nagasaki" : "bridge";
 const requested = new URLSearchParams(location.search).get("fixture") ?? fallback;
@@ -113,8 +79,8 @@ const fixtureEl = document.getElementById("fixture") as HTMLElement;
 let layoutC: LayoutC | undefined;
 fixtureEl.replaceChildren(
   ...[...DEMO_TILESETS, ...Object.keys(EXTERNAL_TILESETS)].flatMap((name, i) => {
-    const node = name === tileset ? Object.assign(document.createElement("strong"), { textContent: name })
-      : Object.assign(document.createElement("a"), { textContent: name, href: `?fixture=${name}` });
+    const node = name === tileset ? Object.assign(document.createElement("strong"), { textContent: placeById(name)?.title ?? name })
+      : Object.assign(document.createElement("a"), { textContent: placeById(name)?.title ?? name, href: `?fixture=${name}` });
     return i === 0 ? [node] : [document.createTextNode(" | "), node];
   }),
 );
@@ -131,7 +97,11 @@ if (RENDER) {
 }
 
 // Layout C, floating, is the default (hfu, 2026-11-29); `?ui=panel` keeps the old floating panel until it is removed.
-if (new URLSearchParams(location.search).get("ui") !== "panel" && !RENDER) layoutC = applyLayoutC(tileset);
+if (new URLSearchParams(location.search).get("ui") !== "panel" && !RENDER) {
+  layoutC = applyLayoutC(placeById(tileset)?.title ?? tileset);
+  const place = placeById(tileset) ?? { title: tileset, summary: "A synthetic test shape, generated from source code.", attribution: "" };
+  mountPlacePanel(document.getElementById("ui-main")!, place, SITE ? { entry: "./" } : {});
+}
 
 // Minimize / restore the info panel (the title stays).
 const panelEl = document.getElementById("panel") as HTMLElement;
@@ -184,7 +154,8 @@ const showQueue = (count: number, oldestMs: number): void => {
 };
 const statusTitle = statusEl.title;
 
-const external: TileSource | undefined = isExternal(tileset) ? await loadTileJson(EXTERNAL_TILESETS[tileset]!, document.baseURI) : undefined;
+/** A tileset's address names a TileJSON, or (E052) a PMTiles archive read with range requests. */
+const external: TileSource | undefined = isExternal(tileset) ? await (isPmtilesUrl(EXTERNAL_TILESETS[tileset]!) ? loadPmtiles : loadTileJson)(EXTERNAL_TILESETS[tileset]!, document.baseURI) : undefined;
 
 /** The synthetic fixtures' tiles (an exact list); an external tileset has no list (D25). */
 const fixtureTiles = external ? [] : tilesetTiles(tileset as DemoTileset);
@@ -207,12 +178,14 @@ const BASEMAP_STYLE: string = Object.hasOwn(BASEMAPS, BASEMAP_PARAM) ? BASEMAPS[
 /** Under a dark basemap the page behind the map is dark too: the basemap is faded and the gaps must not show white. */
 const DARK_BASEMAP = BASEMAP_STYLE === BASEMAPS.nightsky || /night|dark/i.test(BASEMAP_PARAM);
 
+/** The map's credit: the source's own (TileJSON or archive metadata), else the ledger's. */
+const credit = external ? external.attribution || (placeById(tileset)?.attribution ?? "") : "";
 const map = new MapLibreMap({
   container: "map",
-  center: START_VIEWS[tileset]?.center ?? (external ? external.center : tileToLngLat(fixtureTiles[0] as TileAddress, 0.5, 0.5)),
-  zoom: START_VIEWS[tileset]?.zoom ?? (external ? external.maxzoom + 1.5 : 18.3), // numazu: 19 + 1.5 = 20.5
-  pitch: START_VIEWS[tileset]?.pitch ?? 60,
-  bearing: START_VIEWS[tileset]?.bearing ?? -30,
+  center: placeById(tileset)?.startView?.center ?? (external ? external.center : tileToLngLat(fixtureTiles[0] as TileAddress, 0.5, 0.5)),
+  zoom: placeById(tileset)?.startView?.zoom ?? (external ? external.maxzoom + 1.5 : 18.3), // numazu: 19 + 1.5 = 20.5
+  pitch: placeById(tileset)?.startView?.pitch ?? 60,
+  bearing: placeById(tileset)?.startView?.bearing ?? -30,
   maxPitch: 85,
   // Terrain skirts (walls hung from the terrain tiles' edges to hide cracks) carry the faded basemap's texture: where
   // a road or a coastline crosses a tile edge they show as vertical lines below the splats (hfu, 2026-11-29).
@@ -224,11 +197,11 @@ const map = new MapLibreMap({
   hash: "map",
   style: BASEMAP_STYLE,
   // Real-data tilesets name their source next to the basemap's attribution.
-  attributionControl: external?.attribution ? { customAttribution: external.attribution, ...(layoutC ? { compact: true } : {}) } : layoutC ? { compact: true } : {},
+  attributionControl: credit ? { customAttribution: credit, ...(layoutC ? { compact: true } : {}) } : layoutC ? { compact: true } : {},
 });
 map.addControl(new NavigationControl({ visualizePitch: true }));
 layoutC?.attachMap(map);
-if (layoutC) layoutC.setData([external?.attribution ? external.attribution.replace(/<[^>]*>/g, "") : "Synthetic fixture (deterministic, from source code).", ...(external ? [`zoom ${external.minzoom} to ${external.maxzoom}`] : [])]);
+if (layoutC) layoutC.setData([external ? credit.replace(/<[^>]*>/g, "") : "Synthetic fixture (deterministic, from source code).", ...(external ? [`zoom ${external.minzoom} to ${external.maxzoom}`] : [])]);
 if (DARK_BASEMAP) map.getContainer().style.background = "#2f3a30";
 
 /** E028 `?cold=1`: a query that no cache has seen, so every tile comes from the server (a first visit). */
@@ -299,7 +272,7 @@ const e050 = {
   cancelled: { queued: 0, started: 0 },
   /**
    * Resource Timing of each splat tile response (the stars agent's proposal 1, 2026-12-01): start and end (ms since the page started),
-   * time to first byte from the request's start, bytes on the wire (0 when the browser does not tell), and the splat loads started at that moment.
+   * time to first byte from the request's start (-1) and bytes on the wire (0) when the browser does not tell them (another origin without Timing-Allow-Origin, as stars), and the splat loads started at the last 100 ms sample before it was asked.
    */
   timing: [] as Array<{ key: string; startMs: number; endMs: number; ttfbMs: number; bytes: number; startedAtOnce: number }>,
 };
@@ -309,9 +282,9 @@ if (flag("measure", tileset) === "1" && typeof PerformanceObserver !== "undefine
   const pending = new Map<string, number>(); // url -> started loads when its fetch began
   new PerformanceObserver((list) => {
     for (const e of list.getEntries() as PerformanceResourceTiming[]) {
-      const m = /\/(\d+)\/(\d+)\/(\d+)(?:\?|$)/.exec(e.name);
-      if (!m || (e.initiatorType !== "fetch" && e.initiatorType !== "other")) continue;
-      e050.timing.push({ key: `${m[1]}/${m[2]}/${m[3]}`, startMs: Math.round(e.startTime), endMs: Math.round(e.responseEnd), ttfbMs: Math.round(e.responseStart - e.startTime),
+      const m = /\/(\d+)\/(\d+)\/(\d+)(?:\.\w+)?(?:\?|$)/.exec(e.name);
+      if (!m || !pending.has(e.name)) continue; // only the splat tiles asked for here, not the basemap's or the DEM's
+      e050.timing.push({ key: `${m[1]}/${m[2]}/${m[3]}`, startMs: Math.round(e.startTime), endMs: Math.round(e.responseEnd), ttfbMs: e.responseStart > 0 ? Math.round(e.responseStart - e.startTime) : -1,
         bytes: e.transferSize, startedAtOnce: pending.get(e.name) ?? -1 });
       pending.delete(e.name);
     }
@@ -322,7 +295,7 @@ async function loadTile(tile: TileAddress, signal?: AbortSignal): Promise<Loaded
   const t0 = performance.now();
   // Tiles listed from TileJSON bounds may not exist (204/404); those come back as null.
   (e050 as { noteStart?: (url: string) => void }).noteStart?.(urlOf(tile));
-  const [bytes] = await fetchTilesBytes([urlOf(tile)], signal, { allowMissing: external !== undefined });
+  const [bytes] = external?.read ? [await external.read(tile, signal)] : await fetchTilesBytes([urlOf(tile)], signal, { allowMissing: external !== undefined });
   timings.fetchMs += performance.now() - t0;
   e028.fetches.push({ key: sizeKey(tile), startMs: Math.round(t0), endMs: Math.round(performance.now()), bytes: bytes?.byteLength ?? 0 });
   if (!bytes) { external?.index.markMissing(tile); return null; } // D25: the server has no such tile; the selection stops asking for it
@@ -351,7 +324,7 @@ map.on("load", () => {
   // `?softcore=`, `?softscale=`, `?softfalloff=`): one state, applied to the layer by `applyTune`, edited by the sliders.
   const tuneFrom = (useUrl: boolean) => {
     const get = (name: string, fallback: number): number => {
-      const raw = useUrl ? flag(name, tileset) : (TILESET_DEFAULTS[tileset]?.[name] ?? null);
+      const raw = useUrl ? flag(name, tileset) : (placeById(tileset)?.flags?.[name] ?? null);
       const v = raw === null || raw === "" ? NaN : Number(raw);
       return Number.isFinite(v) ? v : fallback;
     };
@@ -421,8 +394,12 @@ map.on("load", () => {
     // (MapLibre computes red*redFactor + green*greenFactor + blue*blueFactor - baseShift).
     const shift = Number(flag("terrainshift", tileset) ?? 2);
     // `?dem=<tile URL template>` (E048): a Terrarium DEM of the tileset's own, relative to the page, up to `?demmaxzoom=`; else stars'.
+    // E052: or a PMTiles archive of such tiles, read with range requests through MapLibre's pmtiles protocol (its zooms from the archive).
     const dem = flag("dem", tileset);
-    const demSource = dem ? { tiles: [new URL(dem, document.baseURI).href.replace(/%7B/g, "{").replace(/%7D/g, "}")], maxzoom: Number(flag("demmaxzoom", tileset) ?? 16) }
+    const demArchive = dem && isPmtilesUrl(dem) ? pmtilesHref(dem, document.baseURI) : undefined;
+    if (demArchive) addProtocol("pmtiles", new Protocol().tile);
+    const demSource = demArchive ? { url: `pmtiles://${demArchive}` }
+      : dem ? { tiles: [new URL(dem, document.baseURI).href.replace(/%7B/g, "{").replace(/%7D/g, "}")], maxzoom: Number(flag("demmaxzoom", tileset) ?? 16) }
       : { url: "https://stars.optgeo.org/mapterhorn-japan-bridge" };
     map.addSource("dem", {
       type: "raster-dem", ...demSource, tileSize: 512,
@@ -536,7 +513,7 @@ map.on("load", () => {
     q.delete("look");
     const { soft: _soft, ...numbers } = tune;
     for (const [k, v] of changedParams(numbers, tuneDefaults)) q.set(k, v);
-    if (tune.soft !== softOf(TILESET_DEFAULTS[tileset]?.look ?? null)) q.set("look", tune.soft ? "soft" : "flat");
+    if (tune.soft !== softOf(placeById(tileset)?.flags?.look ?? null)) q.set("look", tune.soft ? "soft" : "flat");
     const url = `${location.pathname}${q.size ? `?${q}` : ""}${location.hash}`;
     history.replaceState(null, "", url);
     return url;
@@ -564,7 +541,7 @@ map.on("load", () => {
     location.search = q.toString(); // a style swap would drop the custom layer: reload
   });
   (document.getElementById("tune-reset") as HTMLButtonElement).addEventListener("click", () => {
-    Object.assign(tune, tuneDefaults, { soft: softOf(TILESET_DEFAULTS[tileset]?.look ?? null) });
+    Object.assign(tune, tuneDefaults, { soft: softOf(placeById(tileset)?.flags?.look ?? null) });
     softEl.checked = tune.soft;
     for (const k of Object.keys(tuneDefaults)) setSlider(k, tune[k as TuneKey]);
     repaint();
@@ -751,8 +728,8 @@ map.on("load", () => {
   // `?shots=<name or path>`: play a shot script (shot-player.ts, documents/demo.md step 1) once the first
   // tiles are drawn. A bare name is `shots/<name>.json` next to this page. Any pointer, wheel, touch or key input stops
   // it and leaves the camera with the user. Progress goes to the console, one line per shot.
-  // Without `?shots=`, a tileset that has a tour (TOURS) gets the control with a Play button and does not start by itself.
-  const shotsParam = new URLSearchParams(location.search).get("shots") ?? TOURS[tileset];
+  // Without `?shots=`, a place that has a tour (places.ts) gets the control with a Play button and does not start by itself.
+  const shotsParam = new URLSearchParams(location.search).get("shots") ?? placeById(tileset)?.tour;
   const autoplay = new URLSearchParams(location.search).has("shots");
   // The tiles the view would choose at these camera views, fetched ahead (a tour's 1.5 and 3 s ahead; the renderer's next frames).
   const prefetchViews = (views: readonly MapView[], max: number): void => {
