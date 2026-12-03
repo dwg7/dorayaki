@@ -214,6 +214,7 @@ npm run measure:quality -- <tileset dir> <ref zoom> <cand zoom|mixed> [<cand dir
 npm run color:stats -- <index.json> <zips dir> <out.json> [--reference sasebo-si_saza-chou] [--per-project 12] [--extend <table.json>] [--projects a,b] [--min-mb 20] [--max-mb 300]   # E033: per-project Lab statistics by height class from sampled sheets, and the sheet-to-project map: the table DORAYAKI_COLOR_MATCH takes; E045: --extend keeps a table's projects as they are and adds the missing ones (a new stage), --max-mb 500 for the dense 2022 projects (Nagayo, Nagasaki city)
 npm run measure:flight -- <shots.json> [--height px] [--dt s]   # E031: the tour's flight log before it plays: speed, acceleration, jerk, bearing and pitch rates, lowest height, cuts
 npm run serve:throttled -- <archive.pmtiles> [--port 8090] [--mbps 4] [--latency 0.1] [--slots 0] [--log out.jsonl]   # E050: the archive as z/x/y over one slow link shared by the responses in flight (HTTP/1.1, 127.0.0.1 only), for loading tests without the origin; scripts/e050-pan.js holds the measured camera moves
+npm run pack:dem -- <tiles dir> <out.pmtiles> [--attribution "..."]   # E052: ground-dem.py's Terrarium tiles into one PMTiles archive; a tileset or `?dem=` address ending in .pmtiles is read by the page with range requests (serve:throttled answers them at /archive.pmtiles)
 npm run measure:entropy -- <tiles dir of one zoom> [sample]   # E041: bits a splat if entropy coded (deflate, brotli, columns), lossless against version 6
 npm run video:plan -- <shots.json> <out plan.json> [--seconds 60] [--fps 30] [--segments from-to:seconds,...]   # E039: the tour second of each video frame (faster where little happens, slower in turns), whole or in clips
 npm run video:frames -- <out dir> [--port 8010]   # E039: the receiver of the demo's frame renderer (?render=<plan.json>&shots=...); scripts/shots/shipyards-video.py joins the clips (documents/demo.md)
@@ -270,6 +271,7 @@ scripts/dem-terrain.ts       E044: MapLibre's terrain off the browser (the DEM z
 scripts/compile-plan.ts      E044: plan:compile; scripts/measure-tour-demand.ts is lint:tour
 scripts/build-site.ts        builds docs/: single-file index.html (JS+CSS inline), worker, synthetic tiles, shots
 scripts/serve-throttled.ts   E050: a local tile server with a slow shared link; scripts/e050-pan.js the camera moves run in the page
+scripts/pack-pmtiles.ts      E052: pack:dem
 scripts/measure-codec.ts     codec timing in Node
 scripts/measure-quality.ts   E012/E015 quality comparison between tile zooms, tilesets, or the mixed-zoom choice
 demo/index.html              demo page (MapLibre GL JS via import map)

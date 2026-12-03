@@ -9,9 +9,11 @@
  *
  * It speaks HTTP/1.1, so a browser opens at most 6 connections to it and queues the other requests itself; through Cloudflare the origin
  * is reached over HTTP/2, where every request the page starts reaches the server at once.
+ * E052: the archive itself too, with HTTP range requests (`GET /archive.pmtiles`, any name ending in .pmtiles), over the same link.
+ *
  * GET /tilejson.json, GET /{z}/{x}/{y}, GET /stats (the counts so far, as JSON), POST /stats/reset. Listens on 127.0.0.1 only.
  */
-import { createWriteStream, openSync, readSync, type WriteStream } from "node:fs";
+import { createWriteStream, fstatSync, openSync, readSync, type WriteStream } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
 import { PMTiles, type RangeResponse, type Source } from "pmtiles";
 
@@ -32,13 +34,16 @@ class NodeFileSource implements Source {
   private readonly fd: number;
   constructor(private readonly path: string) { this.fd = openSync(path, "r"); }
   getKey(): string { return this.path; }
+  size(): number { return fstatSync(this.fd).size; }
   async getBytes(offset: number, length: number): Promise<RangeResponse> {
     const buf = Buffer.alloc(length);
     readSync(this.fd, buf, 0, length, offset);
     return { data: buf.buffer.slice(buf.byteOffset, buf.byteOffset + length) };
   }
 }
-const pm = new PMTiles(new NodeFileSource(archive));
+const file = new NodeFileSource(archive);
+const fileBytes = file.size();
+const pm = new PMTiles(file);
 const header = await pm.getHeader();
 const log: WriteStream | undefined = logPath ? createWriteStream(logPath, { flags: "a" }) : undefined;
 const t0 = performance.now();
@@ -80,6 +85,9 @@ setInterval(() => {
 
 createServer((req, res) => {
   res.setHeader("access-control-allow-origin", "*");
+  res.setHeader("access-control-allow-headers", "range");
+  res.setHeader("access-control-expose-headers", "content-range, content-length, etag");
+  if (req.method === "OPTIONS") { res.writeHead(204).end(); return; }
   const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
   if (url.pathname === "/tilejson.json") {
     res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({
@@ -94,9 +102,14 @@ createServer((req, res) => {
     return;
   }
   const m = /^\/(\d+)\/(\d+)\/(\d+)$/.exec(url.pathname);
-  if (!m) { res.writeHead(404).end(); return; }
-  const [z, x, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const entry: Entry = { key: `${z}/${x}/${y}`, arriveMs: ms(), bytes: 0, sent: 0, aborted: false };
+  let range: [number, number] | undefined; // E052: first byte and length of a range of the archive
+  if (url.pathname.endsWith(".pmtiles")) {
+    const r = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range ?? "");
+    if (!r || Number(r[1]) >= fileBytes || Number(r[2]) < Number(r[1])) { res.writeHead(416, { "content-range": `bytes */${fileBytes}` }).end(); return; }
+    range = [Number(r[1]), Math.min(Number(r[2]), fileBytes - 1) - Number(r[1]) + 1];
+  } else if (!m) { res.writeHead(404).end(); return; }
+  const [z, x, y] = m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [0, 0, 0];
+  const entry: Entry = { key: range ? `bytes ${range[0]}+${range[1]}` : `${z}/${x}/${y}`, arriveMs: ms(), bytes: 0, sent: 0, aborted: false };
   stats.requests++; stats.open++; stats.maxOpen = Math.max(stats.maxOpen, stats.open);
   let gone = false, sending: Sending | undefined;
   res.on("close", () => {
@@ -106,14 +119,15 @@ createServer((req, res) => {
   });
   const begin = (): void => {
     if (gone) { waiting.shift()?.(); return; }
-    void pm.getZxy(z, x, y).then((r) => {
+    void (range ? file.getBytes(range[0], range[1]) : pm.getZxy(z, x, y)).then((r) => {
       if (gone) { waiting.shift()?.(); return; }
       if (!r || r.data.byteLength === 0) { gone = true; entry.endMs = ms(); stats.completed++; log?.write(JSON.stringify(entry) + "\n"); res.writeHead(204).end(); waiting.shift()?.(); return; }
       const body = new Uint8Array(r.data);
       entry.bytes = body.byteLength;
       const headers: Record<string, string> = { "content-type": "application/octet-stream", "content-length": String(body.byteLength), "cache-control": "no-store" };
-      if (header.tileCompression === 2) headers["content-encoding"] = "gzip";
-      res.writeHead(200, headers);
+      if (range) Object.assign(headers, { "content-range": `bytes ${range[0]}-${range[0] + range[1] - 1}/${fileBytes}`, "accept-ranges": "bytes" });
+      else if (header.tileCompression === 2) headers["content-encoding"] = "gzip";
+      res.writeHead(range ? 206 : 200, headers);
       sending = { res, body, sent: 0, entry };
       active.push(sending);
     });

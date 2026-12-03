@@ -17,6 +17,8 @@ export interface TileSource {
   maxzoom: number;
   center: [number, number];
   attribution: string;
+  /** E052: reads a tile's bytes itself (a PMTiles archive, pmtiles-source.ts); without it `template` is fetched. Null: no such tile. */
+  read?: (tile: TileAddress, signal?: AbortSignal) => Promise<Uint8Array | null>;
 }
 
 interface TileJson {
