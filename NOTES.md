@@ -1006,3 +1006,9 @@ Not looked at on the other 40 mixed 2 km blocks.
 
 25 sub-tiles of AHN5 37HN1 (739 M points, 31 km²) built in 13 minutes into 912 MB: 29 MB/km² for all zooms, z17 tiles 0.79 MB on average
 inside the sheet, 14 at the 2.0 MB cap. Download 6.1 GB in about an hour, PDAL conversion 20 minutes.
+
+## 2026-12-04: PMTiles read straight by the page (E052)
+
+Source Cooperative answered a browser's range requests with CORS (206, readable `content-range` and `etag`), without a cache at the edge
+(`no-cache`, `DYNAMIC`). Splat tiles read from a local archive were byte for byte the built tiles, and E050's cap and cancelling behaved
+as over z/x/y. The `pmtiles` library keeps a failed directory read in its cache, so a retry needs a fresh instance.

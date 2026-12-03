@@ -112,6 +112,7 @@ Kept separate as AGENTS.md requires.
 | `gpu-surfels.ts` | shader decoding the 12-byte version 6 records, buffer upload, instanced draw |
 | `surfel-layer.ts` | MapLibre `CustomLayerInterface` lifecycle; `setTiles` swaps the tile set |
 | `tile-view.ts` | which tiles of a zoom intersect the view (nearest first, at most 9) |
+| `pmtiles-source.ts` | E052: a tileset whose address names a `.pmtiles` archive, read with range requests (the `pmtiles` library); a `?dem=` archive goes through MapLibre's pmtiles protocol |
 | `tile-streamer.ts` | loads the in-view tiles of the selected zoom and hands the whole set over when complete; E050: a cap on loads at once, a queue by need, cancellation of loads nobody wants |
 | `main.ts` | map setup and wiring |
 | `demo-tile.ts` | demo tile address and deterministic tile bytes |

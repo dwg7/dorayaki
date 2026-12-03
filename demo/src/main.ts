@@ -1,13 +1,15 @@
 /**
  * Demo entry point: wires loading -> decoding -> custom layer.
  */
-import { Map as MapLibreMap, NavigationControl, setWorkerUrl, type ExpressionSpecification, type FilterSpecification, type SymbolLayerSpecification } from "maplibre-gl";
+import { Map as MapLibreMap, NavigationControl, setWorkerUrl, type ExpressionSpecification, type FilterSpecification, type SymbolLayerSpecification, addProtocol } from "maplibre-gl";
 
 import { packSurfelTile } from "./decode-tile.js";
 import type { PackedBlock } from "../../src/surfel-block.js";
 import { tileLatitude, tileLongitude, tileWidthMetres, type TileAddress } from "../../src/tile-geometry.js";
 import { DEMO_TILESETS, isDemoTileset, tilesetTiles, tileUrlPath, type DemoTileset } from "./demo-tile.js";
 import { fetchTilesBytes } from "./load-tile.js";
+import { Protocol } from "pmtiles";
+import { isPmtilesUrl, loadPmtiles, pmtilesHref } from "./pmtiles-source.js";
 import { loadTileJson, tileUrl, type TileSource } from "./tilejson.js";
 import { listIndex, type TileIndex } from "./tile-index.js";
 import { SurfelLayer } from "./surfel-layer.js";
@@ -67,6 +69,10 @@ const EXTERNAL_TILESETS: Readonly<Record<string, string>> =
         "ahn-rotterdam": "tiles/ahn-rotterdam/tilejson.json", // E047: one AHN5 sub-tile (GeoTiles 37HN1_09, Rotterdam), a local build
         "ahn-37hn1": "tiles/ahn-37hn1/tilejson.json", // E047: the whole AHN5 sheet 37HN1 (25 GeoTiles sub-tiles, Rotterdam), a local build
         "hk-central": "tiles/hk-central/tilejson.json", // E048: one CEDD 2020 LiDAR sheet (11-SW-8B, Central, Hong Kong), colored by class, a local build
+        // E052: the same local builds read straight from their PMTiles archives (put or link them under demo/tiles/).
+        "ahn-37hn1-pmtiles": "tiles/dorayaki-ahn-37hn1.pmtiles",
+        "hk-central-pmtiles": "tiles/dorayaki-hk-central.pmtiles",
+        "pmtiles-local": "http://127.0.0.1:8090/archive.pmtiles", // `npm run serve:throttled`: whatever archive it serves
       };
 type ExternalTileset = string;
 type Tileset = DemoTileset | ExternalTileset;
@@ -81,10 +87,11 @@ const isExternal = (name: string): name is ExternalTileset => Object.hasOwn(EXTE
 const TILESET_DEFAULTS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   kawazu: { terrain: "1", extent: "1.3" },
   // Sasebo as Kawazu (merged splats, hills above the sea), plus tiles of several zooms by distance under a budget (`?mixed=0` switches it off).
-  ...Object.fromEntries(["sasebo", "sasebo-stars", "sasebo-168", "nagasaki", "nagasaki-local", "ahn-rotterdam", "ahn-37hn1"].map((n) => [n, { terrain: "1", extent: "1.3", mixed: "1" }])),
+  ...Object.fromEntries(["sasebo", "sasebo-stars", "sasebo-168", "nagasaki", "nagasaki-local", "ahn-rotterdam", "ahn-37hn1", "ahn-37hn1-pmtiles", "pmtiles-local"].map((n) => [n, { terrain: "1", extent: "1.3", mixed: "1" }])),
   // E048: the DEM has nothing deeper than z7 in Hong Kong; its terrain is CEDD's 2020 DTM of the sheet (0.5 m, from the same LiDAR survey),
   // as local Terrarium tiles (scripts/ground-dem.py). `?dem=tiles/hk-central-dem/{z}/{x}/{y}.png` takes the ground model made from the LiDAR's ground class.
   "hk-central": { terrain: "1", extent: "1.3", mixed: "1", dem: "tiles/hk-central-dtm/{z}/{x}/{y}.png", demmaxzoom: "16" },
+  "hk-central-pmtiles": { terrain: "1", extent: "1.3", mixed: "1", dem: "tiles/dorayaki-hk-central-dtm.pmtiles" },
 };
 /** Camera tours offered (shot scripts in demo/shots/, copied to the site's shots/): the control shows a Play button for these tilesets. */
 // The growing prefecture tileset (D26) covers Sasebo, so the Sasebo tour plays on it too.
@@ -184,7 +191,8 @@ const showQueue = (count: number, oldestMs: number): void => {
 };
 const statusTitle = statusEl.title;
 
-const external: TileSource | undefined = isExternal(tileset) ? await loadTileJson(EXTERNAL_TILESETS[tileset]!, document.baseURI) : undefined;
+/** A tileset's address names a TileJSON, or (E052) a PMTiles archive read with range requests. */
+const external: TileSource | undefined = isExternal(tileset) ? await (isPmtilesUrl(EXTERNAL_TILESETS[tileset]!) ? loadPmtiles : loadTileJson)(EXTERNAL_TILESETS[tileset]!, document.baseURI) : undefined;
 
 /** The synthetic fixtures' tiles (an exact list); an external tileset has no list (D25). */
 const fixtureTiles = external ? [] : tilesetTiles(tileset as DemoTileset);
@@ -322,7 +330,7 @@ async function loadTile(tile: TileAddress, signal?: AbortSignal): Promise<Loaded
   const t0 = performance.now();
   // Tiles listed from TileJSON bounds may not exist (204/404); those come back as null.
   (e050 as { noteStart?: (url: string) => void }).noteStart?.(urlOf(tile));
-  const [bytes] = await fetchTilesBytes([urlOf(tile)], signal, { allowMissing: external !== undefined });
+  const [bytes] = external?.read ? [await external.read(tile, signal)] : await fetchTilesBytes([urlOf(tile)], signal, { allowMissing: external !== undefined });
   timings.fetchMs += performance.now() - t0;
   e028.fetches.push({ key: sizeKey(tile), startMs: Math.round(t0), endMs: Math.round(performance.now()), bytes: bytes?.byteLength ?? 0 });
   if (!bytes) { external?.index.markMissing(tile); return null; } // D25: the server has no such tile; the selection stops asking for it
@@ -421,8 +429,12 @@ map.on("load", () => {
     // (MapLibre computes red*redFactor + green*greenFactor + blue*blueFactor - baseShift).
     const shift = Number(flag("terrainshift", tileset) ?? 2);
     // `?dem=<tile URL template>` (E048): a Terrarium DEM of the tileset's own, relative to the page, up to `?demmaxzoom=`; else stars'.
+    // E052: or a PMTiles archive of such tiles, read with range requests through MapLibre's pmtiles protocol (its zooms from the archive).
     const dem = flag("dem", tileset);
-    const demSource = dem ? { tiles: [new URL(dem, document.baseURI).href.replace(/%7B/g, "{").replace(/%7D/g, "}")], maxzoom: Number(flag("demmaxzoom", tileset) ?? 16) }
+    const demArchive = dem && isPmtilesUrl(dem) ? pmtilesHref(dem, document.baseURI) : undefined;
+    if (demArchive) addProtocol("pmtiles", new Protocol().tile);
+    const demSource = demArchive ? { url: `pmtiles://${demArchive}` }
+      : dem ? { tiles: [new URL(dem, document.baseURI).href.replace(/%7B/g, "{").replace(/%7D/g, "}")], maxzoom: Number(flag("demmaxzoom", tileset) ?? 16) }
       : { url: "https://stars.optgeo.org/mapterhorn-japan-bridge" };
     map.addSource("dem", {
       type: "raster-dem", ...demSource, tileSize: 512,

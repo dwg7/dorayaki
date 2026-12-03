@@ -3038,3 +3038,54 @@ sooner when the link is not the limit) is open: one ordinary viewing session the
 Added after the measurement (2026-12-01, the stars agent's proposal 1): with `?measure=1`, `dorayaki.e050.timing` holds each splat
 tile's Resource Timing (start, end, time to first byte, bytes on the wire) and the splat loads started when it was asked for, beside the
 cancel counts, so a before/after over stars can be stated as simultaneous requests per client against response time. Not yet run.
+
+## E052: splat tiles and a DEM read straight from PMTiles with range requests (2026-12-04)
+
+### Question
+Overseas tilesets and their DEM are to go to static storage (Source Cooperative, `smartmaps/foil4gr1`; agreed 2026-12-01) as PMTiles read
+by the page, without a tile server. Does that storage answer a browser's range requests, and does the demo read splat tiles and a DEM
+from an archive with the same decoder and E050's cap and cancelling?
+
+### Source Cooperative (read only, 2026-12-04)
+On a published archive, `data.source.coop/smartmaps/foil4gr1/fabdem-fiji.pmtiles` (57.9 MB), a few small ranges with curl and from a page
+on localhost in the app's browser pane:
+- preflight: 204, `access-control-allow-origin: *`, allow-headers `*`, expose-headers `*`;
+- ranges: 206 with `content-range` and a strong `etag`, both readable from the page; a range past the end: 416;
+- `cache-control: no-cache`, `cf-cache-status: DYNAMIC` on these requests (no cache at the edge);
+- from the pane, one range took 0.47 to 0.86 s (16 KiB to 600 kB), six of 64 KiB at once 1.57 s together. A few requests, not a measurement
+  of the service.
+
+### Change
+- `demo/src/pmtiles-source.ts`: a tileset address that names a `.pmtiles` archive becomes the same tile source as a TileJSON (bounds, zooms
+  and center from the header, attribution from the metadata), with its own `read(tile, signal)` through the `pmtiles` library (4.5.0). The
+  bytes go to the same MLT frame and Surfel Block decoder. The signal is E050's: the cap, the queue and cancelling apply unchanged; one
+  load is the shared directory reads and one range for the tile.
+- The library keeps a failed read of the header or a directory in its cache, so every later try of a tile under it would fail too (read in
+  its source; the test fails a read and tries again). After a failed, not aborted, read the demo starts the archive over with an empty cache.
+- DEM: `?dem=<…>.pmtiles` (or a tileset default) goes through MapLibre's `pmtiles` protocol; its zooms come from the archive. Its loads are
+  MapLibre's own and not under E050's cap. `npm run pack:dem` packs `ground-dem.py`'s Terrarium tiles into an archive.
+- `serve:throttled` also answers range requests of the archive itself (`/archive.pmtiles`), over the same shared link.
+- Local tileset names (dev page only; the site lists none yet): `ahn-37hn1-pmtiles`, `hk-central-pmtiles`, `pmtiles-local`.
+
+### Measurement
+- Bytes: Hong Kong, all 28 tiles read from the archive equal the built tile files; Rotterdam (sheet 37HN1), 219 of 1,312 tiles sampled
+  evenly, all equal.
+- Browser, over the dev server's ranges: `hk-central-pmtiles` and `hk-central` (TileJSON, PNG DEM) at the same view: 13 tile loads,
+  4,041,669 B, 264,243 splats and the same terrain height at the center in both, 8 of 8 tiles of the view; the DEM came from
+  `dorayaki-hk-central-dtm.pmtiles` (18 tiles, z8 to z16, 343,703 B). `ahn-37hn1-pmtiles`: 9 of 9 tiles of the start view, 659,805 splats,
+  at most 6 loads started.
+- E050's moves (`scripts/e050-pan.js`) over `serve:throttled` at 4 MB/s and 0.1 s, the local `nagasaki-d27` archive (41.5 GB, the build of
+  2026-12-02, so not the archive of E050's table), one run each, the same server:
+
+| path | tile loads, MB | never shown | most started | complete after the moves | dropped from the queue, aborted | MB sent by the server |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| z/x/y | 38, 29.5 | 5.4 MB | 6 | 4.6 s | 93, 47 | 53.4 |
+| PMTiles ranges | 39, 30.0 | 3.2 MB | 6 | 4.0 s | 92, 47 | 57.4 |
+
+### Not measured
+Reading Dorayaki's own archives from Source Cooperative (nothing was uploaded); a first visit's cost of the header and directory reads
+over a slow origin; HTTP/2. Rotterdam has no DEM archive of its own: it still takes stars' DEM. With `?measure=1`, `dorayaki.e050.timing`
+does not record range requests.
+
+### Decision
+Keep. Overseas tilesets can be listed by their archive's address once uploaded; the site build is not changed until then.
