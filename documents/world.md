@@ -24,6 +24,45 @@ Dorayaki is an experiment, not a standard. Every tileset so far comes from Japan
 4. **Shortlist** (reasons below): (1) one AHN tile from GeoTiles, colored, end to end; (2) a parametric Transverse Mercator framer and a `--crs` for
    `build:tiled`; (3) orthophoto colorization on a Swiss land tile, with a check of how walls and undersides get colored; (4) 3DEP EPT with NAIP color.
 
+## Publishing Rotterdam: terms, attribution and the file to upload (2026-12-04, prepared; nothing uploaded)
+
+Overseas tilesets are to go to Source Cooperative (`smartmaps/foil4gr1`) as PMTiles read directly by the client, Rotterdam first. Each upload
+needs hfu's go.
+
+### Terms, re-read 2026-12-04
+
+| what | license as stated | where |
+| --- | --- | --- |
+| AHN5 point cloud (original, 2023 and 2024) | the 37HN1 page's table says **"Het Waterschapshuis, CC-BY"**; its footnote says the point cloud is public domain; the AHN registry and DSM/DTM datasets on data.overheid.nl are CC0 | `https://geotiles.citg.tudelft.nl/tiles/html/37HN1.html`; data.overheid.nl package search |
+| aerial photographs (the colors) | CC BY 4.0 (Beeldmateriaal Nederland) | the same page; data.overheid.nl "Luchtfoto Beeldmateriaal … open data" |
+| GeoTiles' colored sub-tiles | "a new product created by GeoTiles"; its "index and derived products (spatial index, colored point clouds, sub-tiles, etc.) are copyright GeoTiles and are distributed under the CC BY 4.0 license"; it asks users to confirm the license with the source | the 37HN1 page and `https://geotiles.citg.tudelft.nl/` |
+
+Not confirmed: a license statement for the AHN5 LAZ on ahn.nl itself (its pages gave none to a script). The statements on the point cloud differ
+(CC BY, public domain, CC0 for derived datasets); **crediting all three under CC BY 4.0 satisfies each of them**. This corrects the "points
+public domain" in the sources table above for AHN5.
+
+### Attribution to display
+
+> Point cloud: [AHN5](https://www.ahn.nl/), Het Waterschapshuis · colors from [Beeldmateriaal Nederland](https://www.beeldmateriaal.nl/) aerial
+> photos · colored point cloud by [GeoTiles](https://geotiles.citg.tudelft.nl/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) ·
+> modified: cropped, reprojected and converted to Gaussian splat tiles by [Dorayaki](https://github.com/dwg7/dorayaki)
+
+It is in the upload copy's PMTiles metadata (`attribution`, as HTML). A client reading the archive directly should show it; one with a TileJSON
+or a hand-written source must carry the same text. Which license Dorayaki's derived tiles are offered under on Source Cooperative is hfu's to
+say (CC BY 4.0 would match the inputs).
+
+### Files to upload (for たいる)
+
+| path on aalto | bytes | SHA-256 |
+| --- | ---: | --- |
+| `/Volumes/dorayaki/data/world/upload/rotterdam/dorayaki-ahn-37hn1.pmtiles` | 912,013,161 | `394d78a46232db954ec719fd60578184e787199c6c00d1352516ea36c222d4a2` |
+
+MD5 `0043ac4f36f00b0c4ef5a8d8f56d7f0d`; `SHA256SUMS` beside it. PMTiles v3, tile type 6 (MLT), zooms 6 to 17, 1,312 tiles, bounds
+4.4412, 51.8646, 4.5181, 51.9239. It is the E047 sheet build with only the metadata's attribution changed (the tile data checked
+identical). It contains sub-tile 37HN1_09, so the single sub-tile archive is not needed. **No DEM to upload**: on this flat sheet stars'
+DEM or upstream Mapterhorn serves (E048's measurements). Not checked: reading this archive over HTTP ranges and Source Cooperative's CORS
+(E052).
+
 ## Sources
 
 Columns: what Dorayaki needs. "pts/m²" is the source's density, all returns unless noted. The **evidence** column says how each row was established.
