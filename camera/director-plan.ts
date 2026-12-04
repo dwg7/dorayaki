@@ -20,11 +20,14 @@
  *   for the fill, and kept when the ground under the camera is sea; the best is the one whose line of sight to the subject crosses the
  *   most sea, the middle of the run of bearings that tie. `from: { bearing_deg }` fixes the bearing instead.
  *
+ * - `follow` (E057): along a line (`lines`) at a height and a pitch, see `PlanMotion`.
+ *
  * One subject seen `from` one side keeps one bearing for the whole plan (a later beat does not swing round), and a dolly keeps the
  * bearing and pitch of the beat before it (it moves along the view axis). Diagnostics name the plan's layer they concern.
  */
 import { cameraModel, distanceForZoom, mercator, zoomForDistance, type View } from "./camera.js";
 import type { LngLat, Shot } from "./shot-player.js";
+import { arcLengths } from "./track-motion.js";
 
 export type PlanFrom = "sea" | { bearing_deg: number };
 /**
@@ -58,6 +61,9 @@ export interface PlanPlace { name: string; at: [number, number]; alt_m?: number 
  */
 export interface PlanVia { place: string; height_m?: number; /** E053: instead of `height_m`, the camera at `height_share` of the standing subject `of` (0: its foot, 1: its top). */ of?: string; height_share?: number; max_ground_flow?: number; round?: { radius_m: number; sweep_deg: number } }
 
+/** E057: a line on the ground to fly along (a waterfront, a railway, a list of places), [lng, lat] in the order flown. */
+export interface PlanLine { name: string; path: Array<[number, number]> }
+
 export type PlanMotion =
   | { type: "hold" }
   | { type: "dolly" }
@@ -66,14 +72,22 @@ export type PlanMotion =
   /** E046: from the beat before's subject to the next beat's, through `via`, looking ahead along the way (and at `look_on_the_way` as they pass). */
   | { type: "travel"; via: PlanVia[]; look_on_the_way?: string[]; /** E053: this travel's least height over the ground (default `defaults.clearance_m`). */ clearance_m?: number }
   /** E046: rise (or sink) above the subject to the framing's `height_m`. */
-  | { type: "crane" };
+  | { type: "crane" }
+  /**
+   * E057 (proposed): along `line`, from a cut to a cut, at the framing's `height_m` and `pitch_deg`: the gaze runs the whole line, the
+   * camera behind it on the same line. `speed_mps`: a ceiling on the speed (else the ground-flow limit alone).
+   */
+  | { type: "follow"; line: string; speed_mps?: number };
 
 export interface PlanBeat {
   /** Why the beat is there, in words (copied to the shot's `intent`). */
   purpose: string;
   /** The subject (a travel's is the route's name: it goes from the beat before's subject to the next beat's). */
   subject: string;
-  /** `height_m` (E046): the camera's height above the subject's ground (orbit, crane). A travel has no framing. */
+  /**
+   * `height_m` (E046): the camera's height above the subject's ground (orbit, crane); a follow's (E057): above the highest ground from
+   * under the camera to where it looks. A travel has no framing.
+   */
   framing?: { fill?: number; fill_by?: FillBy; pitch_deg?: number; from?: PlanFrom; height_m?: number };
   motion: PlanMotion;
   /** E053: `pace` scales the beat's planned speed (1: as planned; 0.7: slower): an orbit's turn rate, a travel's, dolly's and crane's ground flow; a hold lasts 1/pace as long. */
@@ -85,6 +99,7 @@ export interface DirectorPlan {
   intent?: string;
   subjects: Record<string, PlanSubject>;
   places?: Record<string, PlanPlace>;
+  lines?: Record<string, PlanLine>;
   /**
    * `clearance_m` (E046): a travel's least height over the ground (default 100); `max_bearing_rate_dps` (E046): an orbit's turn rate
    * (default 3 degrees per second, a slow look; director.md's comfort limit is 15).
@@ -125,9 +140,9 @@ export interface BeatReport {
   fill: number | null;
   /** Seconds; for an orbit and a travel the planned flight's (E031), filled in by the caller from the parsed shot (null until then). */
   duration_s: number | null;
-  /** E046: the path's length (orbit, travel), metres. */
+  /** E046: the path's length (orbit, travel, follow), metres. */
   length_m?: number;
-  /** E046: a travel's lowest planned camera height over the ground at its points, metres. */
+  /** E046: a travel's (E057: a follow's) lowest planned camera height over the ground at its points, metres. */
   min_clearance_m?: number;
   /** E053: the standing subjects a travel gazes at or passes by, with the heights used (metres above sea level). */
   structures?: Array<{ name: string; foot_m: number; top_m: number }>;
@@ -336,6 +351,62 @@ export const DEFAULT_CLEARANCE_M = 100;
 export const STRUCTURE_FAR = 12;
 export const STRUCTURE_NEAR = 6;
 export const DEFAULT_MAX_BEARING_RATE_DPS = 3;
+/** E057: a follow's path points, metres apart. */
+export const FOLLOW_STEP_M = 5;
+/** E057: the half width of a follow's height envelope, and the width of the box means that smooth its line and heights, metres. */
+export const FOLLOW_SMOOTH_M = 200;
+/** E057: the steepest climb or descent of a follow's camera, metres per metre of line. */
+export const FOLLOW_MAX_GRADIENT = 0.15;
+
+/**
+ * E057: a line made ready to fly. In metres around its first point: run back `lead` before its start (so the gaze starts there), sampled
+ * every `FOLLOW_STEP_M`, and the samples smoothed twice by a box mean of `FOLLOW_SMOOTH_M` (corners cut by some tens of metres; the ends,
+ * mirrored through their points, stay). Corners rounded into a few straight pieces, as the player's `round_m` does, gave the camera a
+ * kink at each. The camera's height at each sample: the highest ground from there to `lead` ahead (and `FOLLOW_SMOOTH_M` either way)
+ * plus `height`, climbing and sinking no steeper than `FOLLOW_MAX_GRADIENT`, then smoothed likewise; smoothing a height raised over that
+ * window leaves it no lower than the ground under the line of sight needs.
+ */
+function followPath(line: ReadonlyArray<[number, number]>, height: number, lead: number, ctx: CompileContext): { at: Array<[number, number]>; camera: number[]; clearance: number[]; length: number } {
+  const o = { lng: line[0]![0], lat: line[0]![1] };
+  const xy = line.map((p) => local(o, p)).filter((p, i, a) => i === 0 || Math.hypot(p[0] - a[i - 1]![0], p[1] - a[i - 1]![1]) > 0.5);
+  const [a, b] = [xy[0]!, xy[1]!], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  xy.unshift([a[0] - ((b[0] - a[0]) / d) * lead, a[1] - ((b[1] - a[1]) / d) * lead]);
+  const arc = arcLengths(xy);
+  const total = arc[arc.length - 1]!;
+  const n = Math.max(2, Math.ceil(total / FOLLOW_STEP_M) + 1), ds = total / (n - 1);
+  let j = 1;
+  const sampled = Array.from({ length: n }, (_, i): [number, number] => {
+    const s = i * ds;
+    while (j < arc.length - 1 && arc[j]! < s) j++;
+    const f = arc[j]! > arc[j - 1]! ? Math.min(1, (s - arc[j - 1]!) / (arc[j]! - arc[j - 1]!)) : 0;
+    const p = xy[j - 1]!, q = xy[j]!;
+    return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
+  });
+  const w = Math.ceil(FOLLOW_SMOOTH_M / ds), half = Math.floor(w / 2);
+  /** A box mean over ±`half` samples, the values mirrored through each end (a straight run stays what it is, the ends stay). */
+  const mean = (v: number[]): number[] => {
+    const at = (k: number): number => (k < 0 ? 2 * v[0]! - v[Math.min(n - 1, -k)]! : k > n - 1 ? 2 * v[n - 1]! - v[Math.max(0, 2 * (n - 1) - k)]! : v[k]!);
+    return v.map((_, i) => {
+      let sum = 0;
+      for (let k = i - half; k <= i + half; k++) sum += at(k);
+      return sum / (2 * half + 1);
+    });
+  };
+  const x = mean(mean(sampled.map((p) => p[0]))), y = mean(mean(sampled.map((p) => p[1])));
+  const length = arcLengths(x.map((e, i): [number, number] => [e, y[i]!])).at(-1)!;
+  const at = x.map((e, i): [number, number] => { const [lng, lat] = unlocal(o, e, y[i]!); return [+lng.toFixed(7), +lat.toFixed(7)]; });
+  const ground = at.map((p) => ctx.ground(p[0], p[1]) ?? 0);
+  const ahead = Math.ceil(lead / ds);
+  const top = ground.map((_, i) => {
+    let t = -Infinity;
+    for (let k = Math.max(0, i - w); k <= Math.min(n - 1, i + ahead + w); k++) t = Math.max(t, ground[k]!);
+    return t + height;
+  });
+  for (let i = 1; i < n; i++) top[i] = Math.max(top[i]!, top[i - 1]! - FOLLOW_MAX_GRADIENT * ds);
+  for (let i = n - 2; i >= 0; i--) top[i] = Math.max(top[i]!, top[i + 1]! - FOLLOW_MAX_GRADIENT * ds);
+  const camera = mean(mean(top));
+  return { at, camera, clearance: camera.map((c, i) => c - ground[i]!), length };
+}
 
 export function compilePlan(plan: DirectorPlan, ctx: CompileContext): CompileResult {
   const diagnostics: PlanDiagnostic[] = [];
@@ -445,6 +516,37 @@ export function compilePlan(plan: DirectorPlan, ctx: CompileContext): CompileRes
     const flowLimit = maxGroundFlow * pace;
     // A paced flight is the same flight stretched in time: speeds and rates times `pace`, accelerations times its square.
     const pace2 = (a: number): number => Math.round(a * pace * pace * 1000) / 1000;
+    if (m.type === "follow") {
+      prev = null; // a follow ends where its line does; the beat after it starts afresh
+      const line = plan.lines?.[m.line];
+      if (!line) { err("motion", i, `unknown line "${m.line}" (the plan names ${Object.keys(plan.lines ?? {}).join(", ") || "none"})`); return; }
+      if (line.path.length < 2 || distanceTo(line.path[0]!, line.path[1]!) < 0.5) { err("motion", i, `line "${m.line}" needs at least two points apart`); return; }
+      const h = beat.framing?.height_m;
+      if (!(h !== undefined && h > 0)) { err("framing", i, "a follow needs framing.height_m"); return; }
+      const pitch = beat.framing?.pitch_deg ?? plan.defaults?.pitch_deg ?? DEFAULT_PITCH_DEG;
+      if (!(pitch > 0 && pitch < 85)) { err("framing", i, "a follow needs framing.pitch_deg between 0 and 85"); return; }
+      if (m.speed_mps !== undefined && !(m.speed_mps > 0)) { err("motion", i, "speed_mps must be positive"); return; }
+      if (beat.timing?.duration_s !== undefined) warn("timing", i, "a follow's seconds come from its speed; duration_s is not used (pace, speed_mps)");
+      const lead = h * Math.tan(pitch * DEG);
+      const f = followPath(line.path, h, lead, ctx);
+      const cap = m.speed_mps !== undefined ? m.speed_mps * pace : Infinity;
+      const speeds = f.clearance.map((c) => Math.max(5, Math.round(Math.min(cap, flowLimit * c))));
+      shots.push({
+        type: "track", subject: beat.subject, intent: beat.purpose, path: f.at.map((p, k): [number, number, number] => [p[0], p[1], +(f.camera[k]! - h).toFixed(3)]),
+        speeds_mps: speeds, offset_m: 0, alt_m: Math.round(h * 10) / 10, lead_m: Math.round(lead), level_gaze: true,
+        motion: { cruise_mps: Math.max(...speeds), lateral_accel_mps2: pace2(3), accel_mps2: pace2(2.5), heading_dps: round1(10 * pace), round_m: 0, time_scale: 1 },
+      } as unknown as Shot);
+      const end = f.at[f.at.length - 1]!;
+      // Where the camera comes to rest: `lead` of line before the end.
+      const k = Math.max(0, Math.min(f.at.length - 1, Math.round(((f.length - lead) / f.length) * (f.at.length - 1))));
+      const bearing = bearingTo(f.at[k]!, end);
+      reports.push({
+        beat: i, motion: "follow", look_at: end, bearing: Math.round(bearing), pitch: round1(pitch), range_m: Math.round(h / Math.cos(pitch * DEG)), height_m: h,
+        camera_at: [+f.at[k]![0].toFixed(5), +f.at[k]![1].toFixed(5)], camera_over_sea: ctx.isSea(f.at[k]![0], f.at[k]![1]), sea_share: +sightOf({ lng: end[0], lat: end[1] }, bearing, lead, ctx).seaShare.toFixed(2),
+        fill: null, duration_s: null, length_m: Math.round(f.length - lead), min_clearance_m: Math.round(Math.min(...f.clearance.slice(0, k + 1))),
+      });
+      return;
+    }
     if (m.type === "travel") {
       const clearance = m.clearance_m ?? plan.defaults?.clearance_m ?? DEFAULT_CLEARANCE_M;
       const a = frameOf(i - 1), b = frameOf(i + 1);

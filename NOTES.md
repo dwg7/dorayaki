@@ -1050,3 +1050,9 @@ to 130 MB, 32 MB by 20 to 35 MB. Quick moves back and forth abort tiles that are
 
 On the Inasa and Sotome test build the single-sheet dark and purple blocks are gone. Over all sheets the 95th percentile of the color
 step across sheet edges falls by about a quarter only, and the mean ground lightness drops by 2 L.
+
+## 2026-12-05: a line flown from its own corners kinks the camera (E057)
+
+With the look-at point several hundred meters ahead on the same line, every corner of a polyline shows as a step in the camera's velocity:
+rounded corners of 8 straight pieces gave 40 m/s² at 45 m/s, a line smoothed continuously and sampled every 5 m 21 m/s², the rest of that
+at the track's start and end (6.9 m/s² in between).

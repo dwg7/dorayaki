@@ -36,9 +36,12 @@ export function parseRevisions(text: string): Revision[] {
   });
 }
 
+/** A travel and a follow are no part of a run on one subject. */
+const alone = (b: PlanBeat): boolean => b.motion.type === "travel" || b.motion.type === "follow";
+
 /** The first beat (0-based) of the run on one subject that beat `i` continues. */
 function runHead(beats: readonly PlanBeat[], i: number): number {
-  while (i > 0 && beats[i]!.motion.type !== "travel" && beats[i - 1]!.motion.type !== "travel" && beats[i - 1]!.subject === beats[i]!.subject) i--;
+  while (i > 0 && !alone(beats[i]!) && !alone(beats[i - 1]!) && beats[i - 1]!.subject === beats[i]!.subject) i--;
   return i;
 }
 
@@ -67,6 +70,7 @@ export function revisePlan(plan: DirectorPlan, revisions: readonly Revision[], r
         set(i, timing, "timing.pace", "pace", round2((timing.pace ?? 1) * (word === "slower" ? PACE_STEP : 1 / PACE_STEP)));
         continue;
       }
+      if (b.motion.type === "follow" && word !== "lower" && word !== "higher") { refuse("a follow flies its line; only its height and pace are revised"); continue; }
       if (b.motion.type === "travel") {
         if (word !== "lower" && word !== "higher") { refuse("a travel has no framing; revise the beats at its ends"); continue; }
         const k = down ? HEIGHT_STEP : 1 / HEIGHT_STEP;

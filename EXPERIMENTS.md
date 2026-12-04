@@ -3379,3 +3379,42 @@ views in the demo, and a view outside the test area. Nothing was uploaded.
 
 ### Decision
 Open: waiting for hfu's look at the test build (gate 2). A full rebuild and an upload each need hfu's go.
+
+## E057: follow, a flight along a line (2026-12-05, proposed)
+
+### Question
+Can a director plan say "fly along this line", and how does it fly on the route of hfu/murorantiles' scenic tour
+(documents/camera-api.md)?
+
+### Method
+- New motion `follow`: a line (`lines` in the plan), `framing.height_m` and `framing.pitch_deg`, optional `speed_mps`. It compiles into
+  one planned track: the line run back by the look-ahead (height x tan pitch), so the gaze starts at its start and ends at its end; the
+  camera on the same line behind; sampled every 5 m and smoothed by two 200 m box means. Camera height at each sample: the highest ground
+  from there to the look-ahead (and 200 m either way) plus the height, climbing at most 0.15, smoothed likewise. A new track field,
+  `level_gaze`, keeps the pitch while the camera climbs and sinks.
+- Case: the nine places of murorantiles' scenic tour (`demo/plans/muroran-scenic.json`), at the framing of its middle (530 m, 52 degrees:
+  zoom 16.3 on an 800 px canvas), `speed_mps` 45. `plan:compile` and `measure:flight` over the DEM (`--dem-cache data/dem`, 800 px).
+
+### Measurements
+
+| | duration | camera speed max | acceleration max | jerk max | bearing max | look-at speed max |
+| --- | --- | --- | --- | --- | --- | --- |
+| theirs (re-implemented 12-04, no terrain, no clearance loop) | 180 s | 233 m/s | 873 m/s² | 12,347 m/s³ | 19.0 deg/s | 45 m/s |
+| `follow` | 222 s | 45.5 m/s | 14.5 m/s² | 145 m/s³ | 8.2 deg/s | 45 m/s |
+
+- Without the first and last 5 s: horizontal acceleration at most 6.9 m/s² (99th percentile over all samples 5.8), vertical 2.4 m/s².
+  The larger figures lie at the start and the end of the track.
+- The camera stays at least 529 m over the ground under it (asked: 530 m); its height runs from 529 to 640 m above sea level.
+- The line passes 0 to 53 m from the nine places (1, 6, 37, 53, 36, 20, 16, 41, 0 m): the smoothing cuts corners. Look-at path 7.7 km.
+- Corners rounded as the player's `round_m` does (8 straight pieces), line sampled every 20 m: acceleration 40 m/s², jerk 403 (450 m,
+  55 degrees). Box means instead: 25 and 252; sampled every 5 m: 21 and 213.
+- Played in the viewer over the basemap and terrain at Muroran (no splats or buildings there); looked at near 0:15, 1:37 and 3:07; no
+  console errors.
+
+### Not checked
+The whole tour by eye; Muroran's buildings or any splats under it; the linter's data edge (no tileset); their railway and City Hall
+scenes; a line with a hairpin or one that crosses itself. Their figures are without terrain, ours with: the comparison is not of equal
+framing at every waypoint.
+
+### Decision
+Proposed: keep `follow` and `level_gaze`. Open: hfu's look at the motion; per-waypoint framing next if the fixed height is not enough.
