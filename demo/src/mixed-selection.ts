@@ -9,7 +9,7 @@
  * its children have none). Otherwise the finer tiles replace it. The result is a partition: no tile covers another.
  */
 import { tileLatitude, tileLongitude, type TileAddress } from "../../src/tile-geometry.js";
-import { cameraModel, effectiveZoom, mercator, type CameraModel, type V3, type View } from "./camera.js";
+import { cameraModel, effectiveZoom, mercator, type CameraModel, type V3, type View } from "../../camera/index.js";
 import type { LngLatBoundsArray } from "./tile-view.js";
 import { asIndex, type TileIndex } from "./tile-index.js";
 

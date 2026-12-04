@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { compilePlan, distanceForFill, dollyDuration, fillOf, type CompileContext, type DirectorPlan } from "../demo/src/director-plan.js";
-import { zoomForDistance } from "../demo/src/camera.js";
-import { buildTimeline, cameraOfMapView, parseShotScript, sampleTimeline } from "../demo/src/shot-player.js";
+import { compilePlan, distanceForFill, dollyDuration, fillOf, type CompileContext, type DirectorPlan } from "../camera/index.js";
+import { zoomForDistance } from "../camera/index.js";
+import { buildTimeline, cameraOfMapView, parseShotScript, sampleTimeline } from "../camera/index.js";
 
 const W = 1280, H = 800;
 const square: Array<[number, number]> = [[129.71, 33.15], [129.73, 33.15], [129.73, 33.165], [129.71, 33.165]];

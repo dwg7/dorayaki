@@ -10,9 +10,9 @@
  */
 import { readFileSync } from "node:fs";
 
-import { cameraModel, mercator, type View } from "../demo/src/camera.js";
-import { groundOf } from "../demo/src/ground.js";
-import { buildTimeline, cameraOfMapView, mapViewOf, parseShotScript, sampleTimeline } from "../demo/src/shot-player.js";
+import { cameraModel, mercator, type View } from "../camera/index.js";
+import { groundOf } from "../camera/index.js";
+import { buildTimeline, cameraOfMapView, mapViewOf, parseShotScript, sampleTimeline } from "../camera/index.js";
 import { DemTerrain } from "./dem-terrain.js";
 import { heightsNear } from "./tile-tops.js";
 

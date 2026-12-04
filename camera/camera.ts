@@ -3,7 +3,8 @@
  * view centre on the ground at height 0 and whose scale is Mercator at the view's latitude. Shared by the software
  * renderer (cpu-render.ts) and the choice of tiles by distance (mixed-selection.ts). No DOM or WebGL here.
  */
-import { EARTH_CIRCUMFERENCE_METRES } from "../../src/tile-geometry.js";
+/** Spherical Web Mercator circumference (EPSG:3857), metres (as src/tile-geometry.ts; the camera core imports nothing outside camera/). */
+export const EARTH_CIRCUMFERENCE_METRES = 2 * Math.PI * 6378137;
 
 export interface View {
   lng: number;

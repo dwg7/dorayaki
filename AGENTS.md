@@ -202,7 +202,7 @@ Current working commands (Node.js 22 or later):
 
 ```sh
 npm install
-npm run typecheck   # tsc --noEmit over src/, test/, scripts/, demo/src/
+npm run typecheck   # tsc --noEmit over src/, camera/, test/, scripts/, demo/src/
 npm test            # tsc into build-test/, then node --test
 npm run build       # tsc src/ into dist/
 npm run demo:tile   # write demo tiles (demo/tiles/{bridge,overhang,boundary,toy-gs}/18/x/y.mlt)
@@ -261,6 +261,7 @@ src/geodesy/transverse-mercator.ts  Transverse Mercator inverse (GRS80) with par
 src/geodesy/jprcs.ts         JGD2011 plane rectangular -> latitude/longitude (a preset of transverse-mercator.ts)
 src/geodesy/tile-frame.ts    TileFramer: plane point -> z17 tile and tile-local metres (E022)
 src/index.ts                 package entry point
+camera/                      the camera core (documents/camera-api.md, step 1; proposed): index.ts is the only import from outside, nothing in it imports outside (test/camera-core.test.ts); tour.ts the facade (compileTour, check, reviseTour); camera.ts the camera model; shot-player.ts and track-motion.ts; shot-control.ts the MapLibre control; director-plan.ts and plan-revise.ts; flight-log.ts and tour-lint.ts the checks; ground.ts (D32)
 test/*.test.ts               node:test test suites
 scripts/generate-demo-tile.ts  writes one demo tile per synthetic tileset
 scripts/build-tiled.ts       the builder: scatter, tile jobs, gather, archive
@@ -273,7 +274,7 @@ scripts/ground-dem.py        E048: a ground raster (EPSG:3857) -> Terrarium PNG 
 scripts/dem-terrain.ts       E044: MapLibre's terrain off the browser (the DEM zoom of a map zoom, bilinear, lowered 2 m) for the linter and the plan compiler; scripts/dem-decode.py decodes a Terrarium WebP tile
 scripts/compile-plan.ts      E044: plan:compile; scripts/measure-tour-demand.ts is lint:tour
 scripts/tile-tops.ts         E053: the ground and top of what stands near a point, from a tile directory (plan:compile --tiles)
-scripts/measure-framing.ts   E053: measure:framing; scripts/revise-plan.ts: plan:revise (demo/src/plan-revise.ts)
+scripts/measure-framing.ts   E053: measure:framing; scripts/revise-plan.ts: plan:revise (camera/plan-revise.ts)
 scripts/build-site.ts        builds docs/: single-file index.html (JS+CSS inline), worker, synthetic tiles, shots
 scripts/serve-throttled.ts   E050: a local tile server with a slow shared link; scripts/e050-pan.js the camera moves run in the page
 scripts/pack-pmtiles.ts      E052: pack:dem
@@ -281,7 +282,7 @@ scripts/measure-codec.ts     codec timing in Node
 scripts/e055-reload.js, e055-run.mjs, e055-webkit.swift   E055: fetch and upload counts of camera moves, in headless Brave or WKWebView
 scripts/measure-quality.ts   E012/E015 quality comparison between tile zooms, tilesets, or the mixed-zoom choice
 demo/index.html              demo page (MapLibre GL JS via import map)
-demo/src/                    demo modules (retained.ts: E055, GPU buffers kept after leaving the drawn set; ground.ts: D32, the one ground; terrain-lift.ts: E042, the lift in pixels; tile-index.ts: D25, the tiles a view may need from the TileJSON's bounds, no list; tour-plan.ts: E029, a tour's tiles planned and fetched in deadline order; frame-render.ts: E039, a tour rendered frame by frame with every tile; tour-lint.ts: E044, the linter's frame checks; director-plan.ts: E044, E046, the director plan and its compiler): load, TileJSON, decode, tile streaming and selection (mixed-selection.ts: E024 budget), placement, GPU (gpu-surfels.ts decodes v6 records in the vertex shader), layer, camera helpers, look controls, shot player and tour control; cpu-render.ts and image-metrics.ts serve measure:quality (documents/demo.md lists them)
+demo/src/                    demo modules (retained.ts: E055, GPU buffers kept after leaving the drawn set; terrain-lift.ts: E042, the lift in pixels; tile-index.ts: D25, the tiles a view may need from the TileJSON's bounds, no list; tour-plan.ts: E029, a tour's tiles planned and fetched in deadline order; frame-render.ts: E039, a tour rendered frame by frame with every tile): load, TileJSON, decode, tile streaming and selection (mixed-selection.ts: E024 budget), placement, GPU (gpu-surfels.ts decodes v6 records in the vertex shader), layer, camera helpers, look controls and tour control (the shot player and the director are in camera/); cpu-render.ts and image-metrics.ts serve measure:quality (documents/demo.md lists them)
 demo/shots/                  shot scripts (pure JSON data; copied to docs/shots/ by npm run site); sasebo.json is the worked example; shipyards.json (E036, E037) is nagasaki's tour, sasebo-pois.json the E037 benchmark; sasebo-harbour.json and shipyards-plan.json (E046) are compiled from demo/plans/ (do not edit)
 demo/plans/                  director plans (E044, pure JSON data): sasebo-harbour.json, the first case; shipyards.json (E046), the shipyards tour as a plan
 demo/og.jpg                  the link preview's image (og:image), copied to docs/og.jpg by npm run site
