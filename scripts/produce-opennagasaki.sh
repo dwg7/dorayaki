@@ -9,7 +9,8 @@
 # disk on the build machine). Nothing is uploaded.
 #
 # Environment (defaults for the build machine): ON_DIR=/Volumes/dorayaki/opennagasaki, LAS_DIR=/Volumes/dorayaki/data/nagasaki/las,
-# WORKERS=3, CENTRE=129.7198,33.1790, REMOVE_LAS=0 (1: remove the LAS unzipped by this run once the archive is written), INCREMENTAL=0 (1: see 2a), LANES=3.
+# WORKERS=3, CENTRE=129.7198,33.1790, REMOVE_LAS=0 (1: remove the LAS unzipped by this run once the archive is written), INCREMENTAL=0 (1: see 2a), LANES=3,
+# SCATTER_ONLY=0 (1, with INCREMENTAL=1: stop after the scatter, e.g. to compute the E051 color offsets from the shards before the tile jobs).
 set -euo pipefail
 name=${1:?name}; sel=${2:?count or codes file}
 ON_DIR=${ON_DIR:-/Volumes/dorayaki/opennagasaki}
@@ -65,6 +66,7 @@ if [ "${INCREMENTAL:-0}" = 1 ]; then
   for k in $(seq 0 $((LANES - 1))); do lane "$k" & pids+=($!); done
   for p in "${pids[@]}"; do wait "$p" || { say "a scatter lane failed"; exit 1; }; done
   say "scatter: $(( $(date +%s) - t0 )) s for $n sheets"
+  if [ "${SCATTER_ONLY:-0}" = 1 ]; then say "scatter only: stopping before the tile jobs"; exit 0; fi
   files=(); for c in $codes; do files+=("$LAS_DIR/$c.las"); done
   fresh=()
 else
