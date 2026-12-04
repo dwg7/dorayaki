@@ -220,8 +220,8 @@ interface LoadedTile {
   byteLength: number;
   count: number;
   levels: number[];
-  /** Until the layer has taken it: the block's 12-byte records, uploaded as they are. */
-  packed: PackedBlock | undefined;
+  /** The block's 12-byte records, uploaded as they are; kept for a tile handed to the layer again (the streamer's cache). */
+  packed: PackedBlock;
   /** Class codes handed over with the records: the guess of vegetation.ts (64 vegetation, 1 other) for a tile without a class plane. */
   classes: Uint8Array | undefined;
   /** The tile's class plane (src/class-plane.ts), still compressed; kept for later decoding. */
@@ -644,8 +644,9 @@ map.on("load", () => {
       : selectBudgetedTiles(tiles, b, currentView(), { maxBytes: budgetMB * 1e6, maxSplats: budgetSplats, knownBytes: (t) => tileSizes.get(sizeKey(t)), priorBytes: guessTileBytes, ...(maxZoom !== undefined ? { maxZoom } : {}) }) } : {}),
     staged: flag("staged", tileset) !== "0", // show the next coarser zoom while the first set loads (`?staged=0` switches it off)
     // With `?mixed=1`: show tiles as they arrive (a moving camera otherwise waits for complete sets that keep being replaced)
-    // and keep the last 64 tiles, for a camera coming back and for the tour's prefetch.
-    ...(mixed ? { ...(RENDER ? {} : { progressive: 250 }), cache: RENDER ? 400 : 64 } : {}),
+    // and keep the last 64 tiles, for a camera coming back and for the tour's prefetch. Without it (nine tiles of one zoom a view)
+    // the last 32, for a camera coming back (E055).
+    ...(mixed ? { ...(RENDER ? {} : { progressive: 250 }), cache: RENDER ? 400 : 64 } : { cache: 32 }),
     load: loadTile,
     // E050: at most `?inflight=` loads at once (default 6 with `?mixed=1`, 0: no limit), the view's set first, and started loads nobody
     // wants any more aborted while the view's tiles wait (`?cancel=0` keeps them). Not for the frame renderer (`?render=`), unchanged.
@@ -662,10 +663,8 @@ map.on("load", () => {
       deliveries.push({ ms: Math.round(performance.now()), zoom, tiles: set.length, bytes: set.reduce((n, x) => n + x.data.byteLength, 0) });
       loaded = set.map((x) => x.data);
       for (const t of loaded) e050.shown.add(sizeKey(t.tile));
-      layer.setTiles(loaded.map((t) => ({ tile: t.tile, ...(t.packed ? { packed: t.packed } : {}), ...(t.classes ? { classes: t.classes } : {}), levels: t.levels })));
-      // The layer owns the data now; drop the second copy. Not with `?mixed=1`: there a tile may be handed over again after the
-      // layer let it go (progressive sets, the cache), and it must still carry its data.
-      if (!mixed) for (const t of loaded) { t.packed = undefined; t.classes = undefined; }
+      layer.setTiles(loaded.map((t) => ({ tile: t.tile, packed: t.packed, ...(t.classes ? { classes: t.classes } : {}), levels: t.levels })));
+      // The tiles keep their data: the cache may hand one over again after the layer has freed its buffers (E055).
       const bytes = loaded.reduce((n, t) => n + t.byteLength, 0);
       const count = loaded.reduce((n, t) => n + t.count, 0);
       void ensureClasses();

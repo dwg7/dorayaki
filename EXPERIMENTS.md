@@ -3253,6 +3253,21 @@ total peaks did not move (1,112 to 1,126 MB with either budget). 32 MB holds the
 WKWebView's animation frames came about every 220 ms in every run, before and after, for a reason not found; no frame times are taken
 from it.
 
+### Change 2: a cache for the single-zoom streamer
+Without `?mixed=1` the streamer keeps the last 32 tiles that left the set (a view wants at most 9, and a view with the one before it at
+most 18), and tiles keep their records after the layer has taken them, so one the layer has since freed can be uploaded again.
+
+| single zoom, round trip | uploads (re-uploads), MB | fetches (again), MB fetched | tiles without data |
+| --- | --- | --- | ---: |
+| before change 1 | 30 (25), 27.9 | 30 (25), 27.9 | 0 |
+| change 1 | 5 (0), 6.7 | 30 (25), 27.9 | 0 |
+| changes 1 and 2 | 5 (0), 6.7 | 5 (0), 6.7 | 0 |
+| changes 1 and 2, `?gpucache=0` | 30 (25), 27.9 | 5 (0), 6.7 | 0 |
+
+Cost, WKWebView, ten views in single zoom, two runs each: WebContent peak 1,078 and 1,089 MB with change 1, 1,123 and 1,126 MB with
+change 2 (about 40 MB more: the records of up to 41 tiles stay in the page); WebContent + GPU process 1,310 and 1,396 MB against 1,445
+and 1,457 MB.
+
 ### Change 3 (`gl.finish()` only when measuring): not made
 Item 4 leaves nothing to move on this machine in either engine. Other GPUs and drivers were not measured.
 
