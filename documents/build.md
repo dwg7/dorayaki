@@ -399,3 +399,13 @@ first for its local ground (`GroundGrid`, 1 m cells), then to scatter, bringing 
 statistics of its class (Reinhard's transfer in Lab; classes with fewer than 1,000 points use the whole project). The reference
 project's sheets and sheets missing from the table are left as they are. The shard format is unchanged; only the colors written
 differ, so a work area must be built with one table throughout. Measurements and the choice among four corrections: EXPERIMENTS.md E033.
+
+## Sheet offsets and a regional field (E051, 2026-12-04; not in the served tiles)
+
+A second correction on top of the project match, taken from the shards, so no LAS is read again. `scripts/color-seams/` computes
+per-sheet Lab offsets for ground, middle and raised points from the colors across sheet edges (`p0.py`, `p1.py`) and a smooth
+regional field (`export.py [strength]`), and writes `color-offsets.json` with `color-field.i8` beside it; `measure.py` and
+`gamut.py` check the tables. With `DORAYAKI_COLOR_OFFSETS=<color-offsets.json>` the tile job reads each tile's shards twice, first
+for its local ground, then adding the sheet's offset and the field to every point. Sheets are addressed by their shard index, so a
+table belongs to one codes list; clear `done/` to rebuild a work area with it. The scripts' paths are those of the 2026-12 work
+area. Measurements: EXPERIMENTS.md E051.

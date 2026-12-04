@@ -33,6 +33,7 @@ import { writePmtilesFile } from "../src/pmtiles-file.js";
 import { PLANE_CLASS_SLOTS, planeClassSlot, planeOpacityOf, planeSlotToCode } from "../src/pointcloud/class-slots.js";
 import { forEachLasRecord, parseLasHeader } from "../src/pointcloud/las.js";
 import { colorMatcher, GroundGrid, sheetProject, type ColorMatchTable } from "../src/pointcloud/color-match.js";
+import { colorOffsetter, type ColorOffsetTable } from "../src/pointcloud/color-offsets.js";
 import { isStale, piecePaths } from "../src/pointcloud/tile-ledger.js";
 import { parseLasSpec } from "../src/pointcloud/las-spec.js";
 import { buildTilePieces, type TileBuildConfig } from "../src/pointcloud/tile-build.js";
@@ -62,6 +63,12 @@ const MIN_ZOOM = PYRAMID_ZOOMS.length > 0 ? PYRAMID_ZOOMS[PYRAMID_ZOOMS.length -
 const classPlane = process.env.DORAYAKI_CLASS_PLANE === "1";
 /** E033: a color-match table (`npm run color:stats`); each sheet's colors are brought to the reference project's as they are scattered. */
 const colorMatchTable: ColorMatchTable | undefined = process.env.DORAYAKI_COLOR_MATCH ? JSON.parse(readFileSync(process.env.DORAYAKI_COLOR_MATCH, "utf8")) as ColorMatchTable : undefined;
+/** E051: per-sheet and regional color offsets (scripts/color-seams), applied by the tile job to the colors in the shards. */
+const colorOffsets: { table: ColorOffsetTable; field: Int8Array } | undefined = process.env.DORAYAKI_COLOR_OFFSETS ? ((path) => {
+  const table = JSON.parse(readFileSync(path, "utf8")) as ColorOffsetTable;
+  const bytes = readFileSync(`${path.replace(/[^/]*$/, "")}${table.field.file}`);
+  return { table, field: new Int8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength) };
+})(process.env.DORAYAKI_COLOR_OFFSETS.includes("/") ? process.env.DORAYAKI_COLOR_OFFSETS : `./${process.env.DORAYAKI_COLOR_OFFSETS}`) : undefined;
 
 /** `16:2,15:1.5`: a number by zoom. */
 function parseZoomNumbers(name: string, spec: string): Record<number, number> {
@@ -219,9 +226,11 @@ function tileJob([work, x, y]: string[]): void {
   const buf = new Uint8Array(CHUNK * SHARD_RECORD_BYTES);
   // The same bound again on reading: shards written by a run before that fix hold values rounded up to the width.
   const hi = tileWidthMetres(tile) - 1e-4;
-  const pieces = buildTilePieces((feedPoint) => {
-    const add = (e: number, s: number, u: number, r: number, g: number, b: number, slot: number): void => feedPoint(Math.min(e, hi), Math.min(s, hi), u, r, g, b, slot);
+  /** Every record of the tile's shards, in sheet order, with the shard's index. */
+  const readShards = (fn: (sheet: number, e: number, s: number, u: number, r: number, g: number, b: number, slot: number) => void): void => {
     for (const f of files) {
+      const sheet = parseInt(f);
+      const each = (e: number, s: number, u: number, r: number, g: number, b: number, slot: number): void => fn(sheet, Math.min(e, hi), Math.min(s, hi), u, r, g, b, slot);
       const fd = openSync(`${dir}/${f}`, "r");
       const total = statSync(`${dir}/${f}`).size / SHARD_RECORD_BYTES;
       if (!Number.isInteger(total)) throw new Error(`${dir}/${f}: size is not a whole number of records`);
@@ -229,11 +238,28 @@ function tileJob([work, x, y]: string[]): void {
         const n = Math.min(CHUNK, total - done), want = n * SHARD_RECORD_BYTES;
         let got = 0;
         while (got < want) { const r = readSync(fd, buf, got, want - got, done * SHARD_RECORD_BYTES + got); if (r === 0) throw new Error(`${dir}/${f}: short read`); got += r; }
-        forEachShardRecord(buf, n, add);
+        forEachShardRecord(buf, n, each);
         done += n;
       }
       closeSync(fd);
     }
+  };
+  // E051: the height class of a point comes from the local ground of the tile's own points, so the shards are read twice.
+  let correct: ReturnType<typeof colorOffsetter> | undefined;
+  let ground: GroundGrid | undefined;
+  if (colorOffsets) {
+    const width = tileWidthMetres(tile);
+    correct = colorOffsetter(colorOffsets.table, colorOffsets.field, tile.x, tile.y, width);
+    ground = new GroundGrid(0, 0, width, width);
+    readShards((_sheet, e, s, u) => ground!.add(e, s, u));
+    ground.finish();
+  }
+  const pieces = buildTilePieces((feedPoint) => {
+    readShards((sheet, e, s, u, r, g, b, slot) => {
+      if (!correct) { feedPoint(e, s, u, r, g, b, slot); return; }
+      const c = correct(sheet, e, s, ground!.above(e, s, u), Math.round(r * 255), Math.round(g * 255), Math.round(b * 255));
+      feedPoint(e, s, u, c[0] / 255, c[1] / 255, c[2] / 255, slot);
+    });
   }, tile, recipe());
   const out = process.env.DORAYAKI_TILED_OUT!;
   // `sources`: the shard files this build read (D26: a later sheet that adds one makes the tile stale).
