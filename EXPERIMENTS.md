@@ -3142,6 +3142,57 @@ does not record range requests.
 ### Decision
 Keep. Overseas tilesets can be listed by their archive's address once uploaded; the site build is not changed until then.
 
+## E053: standing structures framed from their heights in the data; revisions in words (2026-12-04)
+
+### Question
+E046 left two weak moments in the compiled shipyards tour: between the Hario radio towers, which are not in the DEM (heights given by
+hand), and the arrival at Oshima, where the cranes came in at the frame's top edge. Can both become framing rules? And can a revision
+said in words ("lower", "slower", "from the other side") become changes of plan fields, recompiled and checked (director.md step 3)?
+
+### What was added
+- `subjects.*.structure` (`radius_m`, or `top_m`): the subject stands up from its ground. Its top is measured in the tiles
+  (`scripts/tile-tops.ts`: the 20th highest splat within the radius; `plan:compile --tiles`, default the linted tileset). The Hario
+  towers: 50 to 189 m; the Oshima cranes: -12 to 114 m.
+- A `travel` gazes at the middle of a standing subject, at its destination and at those in `look_on_the_way`, from 12 times its height
+  away, fully within 6 times (a track point `[lng, lat, alt, near_m, far_m]`). Such a gaze is never flatter than 83 degrees (the look-at
+  height lowers, the camera stays) and lets the point go sooner as it goes aside (gone at 101 degrees off ahead, not 155).
+- A travel's place may be passed at a share of a structure's height (`of`, `height_share`): the Hario gap at 0.5, no hand height.
+- `npm run measure:framing`: while near a standing target, where its middle, foot and top are in the frame. "Well framed": the middle
+  between 0.2 and 0.8 of the height, foot and top inside, the middle inside the width. No occlusion.
+- `npm run plan:revise -- <plan> "<beat|all> <word>; ..."` (`demo/src/plan-revise.ts`): `lower`, `higher`, `slower`, `faster`,
+  `closer`, `farther`, `other-side`; what changed in real values, and a warning when the turning passes 15 degrees per second. New plan
+  fields for it: `timing.pace` (the same flight stretched in time) and a travel's `clearance_m`.
+
+### Measurements
+Shipyards plan, local tileset, 1280x800; before is the E046 script, after the recompiled one (data in `data/e053/`).
+
+| | Before | After |
+| --- | --- | --- |
+| Hario towers within 1.5 km: well framed (of 135 to 137 s) | 0 s (middle at 0.03 of the height) | 47.5 s (0.37) |
+| Oshima cranes on the arrival (43 s within 1.5 km): well framed | 11 s (0.14) | 37 s (0.44) |
+| Oshima orbit and crane | well framed | unchanged |
+| Linter | 0 errors, 0 warnings, lowest 54.4 m | the same |
+| Tiles wanted | 3,572 (3,660 MB) | 3,657 (3,722 MB) |
+| Flight over the ground: acceleration, jerk, bearing rate max | 48.6 m/s², 934 m/s³, 14.0 deg/s | the same |
+| Pitch rate max in the second travel, flattest pitch | 2.0 deg/s, 76.3 deg | 4.3 deg/s, 83 deg |
+
+- A first version looked back at the towers after passing them, over land without data (1 linter error, 772 to 774 s); the sooner
+  release of points with their own reach removed it.
+- The flight log without ground reported 185 m/s² for a camera that had not moved: it does not keep the look-at height.
+  `measure:flight --dem-cache` plays over the D32 ground. One change made for that false jump was taken back.
+- Revisions on the shipyards plan, "3 slower; 6 lower; 7 other-side": the Sasebo orbit 134 to 178 s; the second travel's lowest planned
+  clearance 66 to 42 m; the Oshima orbit started from the other side makes the travel swing round to reach it (32.9 degrees per second,
+  warned). This revised plan was not linted and is not kept.
+
+### What it shows
+- Heights read from the splats are enough to frame towers and cranes without hand heights, at 62 MB more tiles for the flatter views.
+- A word is only a field change; whether the result flies well is the checks' to say, and `other-side` after a travel often will not.
+- Not seen on screen: the new tour was not rendered; occlusion and what the splats look like at these views are not measured.
+
+### Decision
+Proposed: the structure rules and the recompiled `demo/shots/shipyards-plan.json` are kept; the hand tour stays the default until hfu
+has seen both. Next: look at the two moments on screen; then the camera API (`documents/camera-api.md`).
+
 ## E054: a ledger of places, an entry page, and the viewer apart (2026-12-04)
 
 ### Question

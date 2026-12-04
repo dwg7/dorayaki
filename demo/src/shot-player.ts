@@ -99,7 +99,12 @@ export interface TrackShot extends ShotBase {
    * then turns back to the path as it leaves; one track can so visit several places without a cut. `[lng, lat, alt]`: the gaze goes to
    * that height above sea level (a tower's middle, say) instead of the ground.
    */
-  pois?: Array<LngLat & { alt?: number }>;
+  pois?: Array<LngLat & { alt?: number; near_m?: number; far_m?: number }>;
+  /**
+   * E053: `[lng, lat, alt, near_m, far_m]` gives a point its own reach instead of `pois_near_m` and `pois_far_m` (a tower is looked at
+   * from farther than a house front). Turned to points of interest, the gaze is never flatter than `POI_MAX_PITCH_DEG` (a point at the
+   * camera's height): the look-at height is lowered along it, the camera where it was. Such a point is let go sooner behind (`OWN_REACH_RELEASE`).
+   */
   pois_near_m?: number;
   pois_far_m?: number;
 }
@@ -206,9 +211,9 @@ export function parseShotScript(json: unknown): ShotScript {
           shot.look_at = alt === undefined ? poi : { ...poi, alt };
         }
         if (raw.pois !== undefined) {
-          if (!Array.isArray(raw.pois) || !raw.pois.every((q) => Array.isArray(q) && (q.length === 2 || q.length === 3) && q.every(finite))) throw new Error(`${where}: pois must be [lng, lat] or [lng, lat, alt] points`);
+          if (!Array.isArray(raw.pois) || !raw.pois.every((q) => Array.isArray(q) && (q.length === 2 || q.length === 3 || (q.length === 5 && (q[4] as number) > (q[3] as number) && (q[3] as number) >= 0)) && q.every(finite))) throw new Error(`${where}: pois must be [lng, lat], [lng, lat, alt] or [lng, lat, alt, near_m, far_m] (far_m larger) points`);
           if (poi) warnings.push(`${where}: pois are not used with look_at`);
-          shot.pois = (raw.pois as number[][]).map(([lng, lat, alt]) => ({ lng: lng!, lat: lat!, ...(alt !== undefined ? { alt } : {}) }));
+          shot.pois = (raw.pois as number[][]).map(([lng, lat, alt, near_m, far_m]) => ({ lng: lng!, lat: lat!, ...(alt !== undefined ? { alt } : {}), ...(far_m !== undefined ? { near_m: near_m!, far_m } : {}) }));
           shot.pois_near_m = num(raw, "pois_near_m") ?? 300;
           shot.pois_far_m = num(raw, "pois_far_m") ?? 700;
           if (!(shot.pois_far_m > shot.pois_near_m && shot.pois_near_m >= 0)) throw new Error(`${where}: pois_far_m must be larger than pois_near_m`);
@@ -288,6 +293,13 @@ export const TRACK_TANGENT_HALF_WIDTH_M = 25;
 export const POI_SMOOTH_S = 3;
 /** E039: the step (seconds) at which that offset is computed in advance. */
 export const POI_SMOOTH_DT_S = 0.25;
+/** E053: the flattest gaze at points of interest, degrees from straight down (the map shows at most 85). */
+export const POI_MAX_PITCH_DEG = 83;
+/**
+ * E053: a point with its own reach is let go sooner as it goes aside (full until 60 degrees off ahead, gone at 101, against 100 and 155):
+ * seen from far, it stays in reach long after the pass, and the gaze went back to it over land without data.
+ */
+export const OWN_REACH_RELEASE = 0.2;
 /** The smallest height of a track's camera above its look-at point (metres), so it never looks up or sideways along a slope. */
 export const TRACK_MIN_HEIGHT_M = 1;
 /** E032: a track's steepest view toward a point of interest when the script gives none (hfu chose 70 with 0.9 by eye, 2026-11-28). */
@@ -429,8 +441,7 @@ function trackCamera(shot: TrackShot, groundAt: GroundAt | undefined, e: (u: num
   // A point of interest (E031): fixed, at its ground height when known.
   const poi = shot.look_at ? { x: (shot.look_at.lng - p.lng0) * p.kx, y: (shot.look_at.lat - p.lat0) * p.ky, v: shot.look_at.alt ?? groundAt?.(shot.look_at.lng, shot.look_at.lat) ?? 0 } : undefined;
   // E037: points of interest on the way, at their ground height when known.
-  const pois = (shot.pois ?? []).map((q) => ({ x: (q.lng - p.lng0) * p.kx, y: (q.lat - p.lat0) * p.ky, v: q.alt ?? groundAt?.(q.lng, q.lat) ?? 0 }));
-  const near = shot.pois_near_m ?? 300, far = shot.pois_far_m ?? 700;
+  const pois = (shot.pois ?? []).map((q) => ({ x: (q.lng - p.lng0) * p.kx, y: (q.lat - p.lat0) * p.ky, v: q.alt ?? groundAt?.(q.lng, q.lat) ?? 0, near: q.near_m ?? shot.pois_near_m ?? 300, far: q.far_m ?? shot.pois_far_m ?? 700, own: q.far_m !== undefined }));
   /** The camera's place, the gaze along the path and the direction of travel at arc length s. */
   const frame = (s: number) => {
     const base = alongPath(p, heights, s);
@@ -461,7 +472,7 @@ function trackCamera(shot: TrackShot, groundAt: GroundAt | undefined, e: (u: num
     for (const q of pois) {
       const d = Math.hypot(q.x - cx, q.y - cy), ahead = d > 0 ? ((q.x - cx) * tx + (q.y - cy) * ty) / (d * tn) : 1;
       const gaze = d > 0 && ln > 0 ? ((q.x - cx) * (look.x - cx) + (q.y - cy) * (look.y - cy)) / (d * ln) : 1;
-      const k = smooth((far - d) / (far - near)) * smooth((ahead + 0.9) / 0.7) * smooth((gaze - GAZE_NONE) / (GAZE_FULL - GAZE_NONE));
+      const k = smooth((q.far - d) / (q.far - q.near)) * smooth((ahead + (q.own ? OWN_REACH_RELEASE : 0.9)) / 0.7) * smooth((gaze - GAZE_NONE) / (GAZE_FULL - GAZE_NONE));
       if (k <= 0) continue;
       pull = Math.max(pull, k); wsum += k; gx += k * q.x; gy += k * q.y; gv += k * q.v;
     }
@@ -516,6 +527,13 @@ function trackCamera(shot: TrackShot, groundAt: GroundAt | undefined, e: (u: num
     let aim = look;
     let dx = look.x - cx, dy = look.y - cy, h = Math.hypot(dx, dy);
     let camera = base.v + shot.alt_m; // the camera's height (same datum as the ground heights)
+    // E053: turned to points of interest, the gaze stays at POI_MAX_PITCH_DEG or steeper (or as the path's own gaze, if flatter):
+    // the look-at height is lowered along the line of sight's direction, so the camera does not move.
+    if (!poi && look !== f.look && h > 0) {
+      const own = Math.atan2(Math.hypot(f.look.x - cx, f.look.y - cy), Math.max(TRACK_MIN_HEIGHT_M, camera - f.look.v));
+      const cap = Math.max(POI_MAX_PITCH_DEG * DEG, own);
+      if (Math.atan2(h, Math.max(TRACK_MIN_HEIGHT_M, camera - aim.v)) > cap) aim = { ...aim, v: camera - h / Math.tan(cap) };
+    }
     if (poi) {
       // E032: the point's angle from straight down may be at most the pitch limit plus its place in the frame; above that the camera
       // rises. Then, past the pitch limit, the centre moves toward the camera along the line to the point (the point stays in frame).

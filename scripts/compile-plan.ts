@@ -3,7 +3,7 @@
  * found it (scripts/dem-terrain.ts). With `--lint <tileset dir>`, the compiled script goes through the tour linter (scripts/measure-tour-
  * demand.ts) and is written only when the linter passes: a plan that fails the linter is not shipped (D33, proposed).
  *
- *   npm run plan:compile -- <plan.json> <out shots.json> [--size 1280x800] [--dem-cache data/dem] [--lint <tileset dir>] [--json report.json]
+ *   npm run plan:compile -- <plan.json> <out shots.json> [--size 1280x800] [--dem-cache data/dem] [--lint <tileset dir>] [--tiles <tileset dir>] [--json report.json]
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
@@ -14,6 +14,7 @@ import { compilePlan, shotScriptOf, zoomOfRange, type DirectorPlan } from "../de
 import { groundOf } from "../demo/src/ground.js";
 import { buildTimeline, cameraOfMapView, mapViewOf, parseShotScript, sampleTimeline, type Shot } from "../demo/src/shot-player.js";
 import { DemTerrain } from "./dem-terrain.js";
+import { heightsNear } from "./tile-tops.js";
 
 const args = process.argv.slice(2);
 const opt = (name: string, fallback: string): string => {
@@ -25,6 +26,8 @@ const opt = (name: string, fallback: string): string => {
 const [W, H] = opt("--size", "1280x800").split("x").map(Number) as [number, number];
 const demCache = opt("--dem-cache", "data/dem");
 const lintDir = opt("--lint", "");
+// E053: the tiles standing subjects are measured in (default: the tileset linted against).
+const tilesDir = opt("--tiles", lintDir);
 const jsonOut = opt("--json", "");
 const [planPath, outPath] = args;
 if (!planPath || !outPath) {
@@ -38,7 +41,7 @@ const dem = new DemTerrain(demCache);
 dem.zoom = 17;
 const ground = groundOf(dem);
 const isSea = (lng: number, lat: number): boolean => { const g = ground(lng, lat); return g !== null && g + dem.shiftM <= 0.5; };
-const result = compilePlan(plan, { width: W, height: H, ground, isSea });
+const result = compilePlan(plan, { width: W, height: H, ground, isSea, ...(tilesDir ? { top: (lng: number, lat: number, r: number) => heightsNear(tilesDir, lng, lat, r)?.top_m ?? null } : {}) });
 
 // E046: an orbit's and a travel's seconds come from their planned flight (E031), which the player computes when it reads the shot.
 let parsed: Shot[] = [];
@@ -48,6 +51,7 @@ for (const r of result.reports) if (r.duration_s === null) r.duration_s = +(shot
 console.log(`${planPath}: "${plan.title}", ${plan.beats.length} beats -> ${result.shots.length} shots, ${parsed.reduce((n, s) => n + s.duration_s, 0).toFixed(1)} s`);
 for (const r of result.reports) {
   const extra = (r.sweep_deg !== undefined ? `, sweep ${r.sweep_deg} deg` : "") + (r.length_m !== undefined ? `, path ${r.length_m} m${r.min_clearance_m !== undefined ? `, lowest ${r.min_clearance_m} m over the ground` : ""}` : "");
+  for (const s of r.structures ?? []) console.log(`  beat ${r.beat + 1} stands: ${s.name} from ${s.foot_m} to ${s.top_m} m`);
   console.log(`  beat ${r.beat + 1} ${r.motion.padEnd(6)} fill ${r.fill ?? "-"}: ends bearing ${r.bearing}, pitch ${r.pitch}, range ${r.range_m} m, height ${r.height_m} m, camera at ${r.camera_at.join(", ")} (${r.camera_over_sea ? "sea" : "land"}; line of sight ${(r.sea_share * 100).toFixed(0)} % sea)${extra}, ${r.duration_s} s`);
 }
 for (const d of result.diagnostics) console.log(`  ${d.severity.padEnd(7)} ${d.layer}${d.beat === null ? "" : `, beat ${d.beat + 1}`}: ${d.message}`);
