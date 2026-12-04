@@ -3208,7 +3208,9 @@ without flattening real differences?
 
 ### Test build
 The 3,210 z17 tiles of 129.70 to 129.87 E, 32.74 to 32.92 N (Inasa and Sotome), shards linked from the production work area:
-6,810 s with 3 workers on aalto (the machine was also downloading). z17 4,718 MB against 4,719 MB for the same tiles now served.
+6,810 s with 3 workers on aalto (the machine was also downloading). At that rate the whole
+prefecture work area (26,560 z17 tiles) would take about 15 h of tile jobs, more than the 8.5 h estimated in the plan
+(extrapolated, not measured). z17 4,718 MB against 4,719 MB for the same tiles now served.
 Compared in the app's browser pane from the same cameras: the dark squares on Inasa and the pink-purple sheet in Sotome are gone, and
 the purple-gray zone north of it is greener. A small dark spot at the west edge of that former sheet remains (not examined).
 
