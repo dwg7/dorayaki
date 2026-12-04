@@ -1,7 +1,6 @@
 """E051: share of shard points whose corrected color falls outside sRGB and is clipped (sample: every 20th z17 tile, every 20th record)."""
 import os, json, numpy as np
 from lib import *
-E='/Volumes/dorayaki/data/e051'
 J=json.load(open(f'{E}/color-offsets.json')); F=J['field']
 offs=np.load(f'{E}/offsets.npy')
 field=np.fromfile(f'{E}/color-field.i8',np.int8).reshape(F['height'],F['width'],3).astype(np.float32)*F['unit']

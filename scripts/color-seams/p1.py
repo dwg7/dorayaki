@@ -1,13 +1,14 @@
 """E051 P1: per-sheet Lab offsets by height class from the colors of neighboring 50 m cells of different sheets (least squares)."""
-import os, json, numpy as np
-E='/Volumes/dorayaki/data/e051'
-codes=[l.strip() for l in open('/Volumes/dorayaki/data/d27/nagasaki-s4.codes') if l.strip()]
+import os, sys, json, numpy as np
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+from lib import E, CODES, SHEETS
+codes=[l.strip() for l in open(CODES) if l.strip()]
 idx=json.load(open('/Volumes/dorayaki/opennagasaki/index.json'))['result']
 proj=[c.split('-',1)[1] if '-' in c else idx[c]['path'].split('/')[2] for c in codes]
-N=len(codes)
+N=len(codes); assert N<=SHEETS
 parts=[np.load(f'{E}/parts/{f}') for f in sorted(os.listdir(f'{E}/parts')) if f.endswith('.npz') and 'tmp' not in f]
 key=np.concatenate([p['key'] for p in parts]); n=np.concatenate([p['n'] for p in parts]); s=np.concatenate([p['s'] for p in parts])
-cls=key%4; k=key//4; sheet=k%4096; k//=4096; cy=k%(1<<20); cx=k>>20
+cls=key%4; k=key//4; sheet=k%SHEETS; k//=SHEETS; cy=k%(1<<20); cx=k>>20
 np.savez(f'{E}/cells.npz',cx=cx,cy=cy,sheet=sheet,cls=cls,n=n,s=s)
 def solve(c):
     m=(cls==c)&(n>=10); X,Y,S,W=cx[m],cy[m],sheet[m],n[m]; M=s[m]/W[:,None]
@@ -21,14 +22,14 @@ def solve(c):
         I.append(i[keep]); J.append(j[keep])
     I=np.concatenate(I); J=np.concatenate(J)
     sw=S[I]>S[J]; I,J=np.where(sw,J,I),np.where(sw,I,J)
-    pk=S[I]*4096+S[J]; d=M[I]-M[J]; w=np.minimum(W[I],W[J])
+    pk=S[I]*SHEETS+S[J]; d=M[I]-M[J]; w=np.minimum(W[I],W[J])
     o=np.argsort(pk,kind='stable'); pk,d,w=pk[o],d[o],w[o]
     u,start=np.unique(pk,return_index=True); end=np.append(start[1:],len(pk))
     ei=[];ej=[];ed=[];ew=[]
     for key_,a,b in zip(u,start,end):
         tot=w[a:b].sum()
         if b-a<3 or tot<200: continue
-        ei.append(key_//4096); ej.append(key_%4096); ed.append(np.median(d[a:b],0)); ew.append(min(tot,3000))
+        ei.append(key_//SHEETS); ej.append(key_%SHEETS); ed.append(np.median(d[a:b],0)); ew.append(min(tot,3000))
     ei=np.array(ei);ej=np.array(ej);ed=np.array(ed);ew=np.array(ew,float)
     deg=np.bincount(ei,ew,N)+np.bincount(ej,ew,N); base=0.05*np.median(deg[deg>0])
     lam=np.array([base*(5 if p=='sasebo-si_saza-chou' else 1) for p in proj])

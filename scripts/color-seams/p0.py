@@ -3,14 +3,14 @@ import os, sys, time, numpy as np
 from multiprocessing import Pool
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from lib import *
-OUT='/Volumes/dorayaki/data/e051/parts'
+OUT=f'{E}/parts'
 def tile(t):
     x,y=t; w=tile_width(y)
     a,ids=load_tile(x,y,every=2)
     cls=classes(above_ground(a,w))
     a,ids,cls=a[::5],ids[::5],cls[::5]
     cx=x*5+np.clip((a['e']/w*5).astype(np.int64),0,4); cy=y*5+np.clip((a['s']/w*5).astype(np.int64),0,4)
-    key=((cx*(1<<20)+cy)*4096+ids)*4+cls
+    key=((cx*(1<<20)+cy)*SHEETS+ids)*4+cls
     u,inv=np.unique(key,return_inverse=True)
     L=lab(a['r'],a['g'],a['b'])
     n=np.bincount(inv)
@@ -23,6 +23,7 @@ def chunk(args):
     np.savez(path+'.tmp.npz',key=np.concatenate([q[0] for q in r]),n=np.concatenate([q[1] for q in r]),s=np.concatenate([q[2] for q in r]))
     os.rename(path+'.tmp.npz',path); return len(tiles)
 if __name__=='__main__':
+    os.makedirs(OUT,exist_ok=True)
     tiles=sorted(tuple(map(int,d.split('_'))) for d in os.listdir(SHARDS))
     chunks=[(k,tiles[i:i+200]) for k,i in enumerate(range(0,len(tiles),200))]
     t0=time.time(); done=0

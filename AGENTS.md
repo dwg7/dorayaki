@@ -256,7 +256,7 @@ src/pointcloud/class-slots.ts class slots of the builder for the class plane (E0
 src/pointcloud/color-match.ts E033: Lab conversion, per-project color statistics by height class, the local ground grid, the matcher
 scripts/color-stats.ts       E033: the color-match table from an Open Nagasaki index and its zips
 src/pointcloud/color-offsets.ts  E051: per-sheet offsets by height class and a regional field, applied by the tile job (DORAYAKI_COLOR_OFFSETS)
-scripts/color-seams/         E051: p0.py statistics of the shards, p1.py sheet offsets, preview.py, export.py writes the builder's tables (python3 with numpy; paths fixed to the 2026-12 work area)
+scripts/color-seams/         E051: p0.py statistics of the shards, p1.py sheet offsets, preview.py, export.py writes the builder's tables (python3 with numpy; E051_DIR, E051_SHARDS, E051_CODES, defaults the first run; up to 8,192 sheets)
 src/geodesy/transverse-mercator.ts  Transverse Mercator inverse (GRS80) with parameters; zones: JPRCS 1 to 19 and UTM utm<N>n/s (E047)
 src/geodesy/jprcs.ts         JGD2011 plane rectangular -> latitude/longitude (a preset of transverse-mercator.ts)
 src/geodesy/tile-frame.ts    TileFramer: plane point -> z17 tile and tile-local metres (E022)
