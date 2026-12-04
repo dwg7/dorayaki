@@ -1034,6 +1034,12 @@ from page start (13 tile loads, 11 MB), in a hidden browser pane.
 Splats and terrain both read from Source Cooperative archives, no tile server. At zoom 16 the sheet stands alone on a flat dark plane with
 Two IFC upright; the credit and the note take about a third of an 800 px wide window while the panel is open.
 
+## 2026-12-04: tiles that come back (E055)
+
+With the streamer's cache the mixed view did not fetch a tile again on the way back, but uploaded every one again. `gl.finish()` took no
+measurable time in headless Brave or in WKWebView on an Apple M1. Keeping 64 MB of buffers raised WKWebView's WebContent footprint by 50
+to 130 MB, 32 MB by 20 to 35 MB. Quick moves back and forth abort tiles that are asked for again moments later (38 of 44 aborts).
+
 ## 2026-12-04: sheet color offsets remove the standing-out sheets, not every edge step (E051)
 
 On the Inasa and Sotome test build the single-sheet dark and purple blocks are gone. Over all sheets the 95th percentile of the color
