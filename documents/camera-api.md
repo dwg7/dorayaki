@@ -121,7 +121,8 @@ Yes, as a facade first; no rewrite.
 | `play` | `playShots` | none |
 | `World` | `CompileContext`, `LintOptions`, `GroundAt` | one type |
 | `follow` | `follow` motion of a plan (E057, 2026-12-05, proposed) | done |
-| per-waypoint framing, `eye` | not there | new, one experiment each |
+| per-waypoint framing | `framing_at` of a follow (E058, 2026-12-05, proposed); not on other motions | done for lines |
+| `eye` | not there | new, one experiment |
 
 **Step 1 and the facade, done on 2026-12-04** (hfu: "Yes, do step 1"): the core is `camera/`, imported only through `camera/index.ts`;
 `test/camera-core.test.ts` fails when the core imports anything outside itself or something outside imports past the index; the one

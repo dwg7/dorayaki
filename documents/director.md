@@ -80,7 +80,7 @@ Translation:
    (annotations, buildings, road centre lines, coastline) joined with splat statistics, built offline.
 3. **Revisions in words** ("lower", "slower", "from the other side") as changes to plan fields, recompiled and re-checked.
    E057 (2026-12-05, proposed): `follow`, a flight along a given line, outside the orbit and travel chain; first case the nine places of
-   murorantiles' scenic tour (`demo/plans/muroran-scenic.json`).
+   murorantiles' scenic tour (`demo/plans/muroran-scenic.json`). E058: its framing may change from place to place (`framing_at`).
    E053 (2026-12-04, proposed): `npm run plan:revise` with seven words; and standing structures framed from their heights in the tiles
    (the two weak moments of E046). The camera as a thing of its own: [camera-api.md](camera-api.md).
 4. **The language model last**, for words into a plan only.

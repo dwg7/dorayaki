@@ -87,6 +87,13 @@ export interface TrackShot extends ShotBase {
    * the same angle while it climbs and sinks along a path whose heights follow the ground.
    */
   level_gaze?: boolean;
+  /**
+   * E058 (proposed): framing that changes along the track, one value per path point, taken where the camera's base is: `leads_m`, how far
+   * ahead the look-at point runs (in place of `lead_m` and `lead_end_m`; it may not shrink as fast as the path runs, the gaze only goes
+   * forward), and `drops_m`, the camera's height above the look-at point, whose height the path under it then does not give.
+   */
+  leads_m?: number[];
+  drops_m?: number[];
   /** E031 (proposed): a point of interest the camera keeps looking at while it flies along the path (else the path `lead_m` ahead). */
   look_at?: LngLat & { alt?: number };
   /**
@@ -211,6 +218,27 @@ export function parseShotScript(json: unknown): ShotScript {
           if (lead_end_m < 0) throw new Error(`${where}: lead_end_m must not be negative`);
           shot.lead_end_m = lead_end_m;
         }
+        // E058: values per path point.
+        const perPoint = (k: "leads_m" | "drops_m"): number[] | undefined => {
+          const v = raw[k];
+          if (v === undefined) return undefined;
+          if (!(Array.isArray(v) && v.length === points.length && v.every((x) => finite(x) && x >= 0))) throw new Error(`${where}: ${k} must give a number of 0 or more for each path point`);
+          return v as number[];
+        };
+        const leads = perPoint("leads_m"), drops = perPoint("drops_m");
+        if (leads) shot.leads_m = leads;
+        if (drops) shot.drops_m = drops;
+        /** E058: with `leads_m`, the lead where the camera's base comes to rest (its look-at point at the path's end) is `lead_end_m`. */
+        const endLead = (): void => {
+          if (!shot.leads_m) return;
+          const lp = localPath(shot.path), v = shot.leads_m;
+          for (let i = 1; i < v.length; i++) if (v[i - 1]! - v[i]! > lp.arc[i]! - lp.arc[i - 1]! + 1e-6) throw new Error(`${where}: leads_m shrinks faster than the path runs at point ${i + 1}: the gaze would go back`);
+          let lo = 0, hi = lp.length;
+          for (let k = 0; k < 60; k++) { const mid = (lo + hi) / 2; if (mid + alongPath(lp, v, mid).v < lp.length) lo = mid; else hi = mid; }
+          shot.lead_m = v[0]!;
+          shot.lead_end_m = lp.length - (lo + hi) / 2;
+        };
+        if (raw.motion === undefined) endLead();
         const poi = point("look_at", false);
         if (poi) {
           // E046: `look_at.alt`, the point's height above sea level, when the script gives it (a compiled plan does, so the heights of the
@@ -256,8 +284,11 @@ export function parseShotScript(json: unknown): ShotScript {
           if (speeds !== undefined && !(Array.isArray(speeds) && speeds.length === points.length && speeds.every((v) => finite(v) && v > 0))) throw new Error(`${where}: speeds_mps must give a positive speed for each path point`);
           const caps = speeds === undefined ? undefined : roundCorners(lp.xy, speeds as number[], motion.radius).extra;
           shot.path = r.xy.map(([x, y], i): PathPoint => (withAlt ? [lp.lng0 + x / lp.kx, lp.lat0 + y / lp.ky, r.extra[i]!] : [lp.lng0 + x / lp.kx, lp.lat0 + y / lp.ky]));
+          if (shot.leads_m) shot.leads_m = roundCorners(lp.xy, shot.leads_m, motion.radius).extra;
+          if (shot.drops_m) shot.drops_m = roundCorners(lp.xy, shot.drops_m, motion.radius).extra;
+          endLead();
           const rounded = localPath(shot.path);
-          const timing = speedProfile(rounded.xy, 0, Math.max(0, rounded.length - Math.min(shot.lead_end_m ?? lead_m, rounded.length)), motion, 2, 25, caps);
+          const timing = speedProfile(rounded.xy, 0, Math.max(0, rounded.length - Math.min(shot.lead_end_m ?? shot.lead_m, rounded.length)), motion, 2, 25, caps);
           shot.motion = motion;
           shot.timing = timing;
           // The planned flight's seconds, shown `timeScale` times faster (the shape of the motion is kept).
@@ -446,7 +477,8 @@ function trackCamera(shot: TrackShot, groundAt: GroundAt | undefined, e: (u: num
   // E046: the lead goes from `lead_m` at the start to `lead_end_m` at the end, linearly with the camera's arc length.
   const lead = Math.min(shot.lead_m, p.length), leadEnd = Math.min(shot.lead_end_m ?? shot.lead_m, p.length), w = TRACK_TANGENT_HALF_WIDTH_M;
   const sEnd = p.length - leadEnd;
-  const leadAt = (s: number): number => lead + (leadEnd - lead) * (sEnd > 0 ? Math.min(1, Math.max(0, s / sEnd)) : 1);
+  const { leads_m: leads, drops_m: drops } = shot;
+  const leadAt = (s: number): number => (leads ? alongPath(p, leads, s).v : lead + (leadEnd - lead) * (sEnd > 0 ? Math.min(1, Math.max(0, s / sEnd)) : 1));
   // A point of interest (E031): fixed, at its ground height when known.
   const poi = shot.look_at ? { x: (shot.look_at.lng - p.lng0) * p.kx, y: (shot.look_at.lat - p.lat0) * p.ky, v: shot.look_at.alt ?? groundAt?.(shot.look_at.lng, shot.look_at.lat) ?? 0 } : undefined;
   // E037: points of interest on the way, at their ground height when known.
@@ -524,7 +556,7 @@ function trackCamera(shot: TrackShot, groundAt: GroundAt | undefined, e: (u: num
     const s = shot.timing ? arcAt(shot.timing, time) : e(u) * sEnd;
     const f = frame(s);
     const { base, cx, cy, tx, ty } = f;
-    const own = shot.level_gaze && !poi ? { ...f.look, v: base.v } : f.look;
+    const own = poi ? f.look : drops ? { ...f.look, v: base.v + shot.alt_m - alongPath(p, drops, s).v } : shot.level_gaze ? { ...f.look, v: base.v } : f.look;
     let look = own;
     if (pois.length > 0) {
       const off = offsetAt ? offsetAt(time) : poiOffset(f);

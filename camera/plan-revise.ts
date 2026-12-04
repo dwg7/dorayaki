@@ -71,6 +71,11 @@ export function revisePlan(plan: DirectorPlan, revisions: readonly Revision[], r
         continue;
       }
       if (b.motion.type === "follow" && word !== "lower" && word !== "higher") { refuse("a follow flies its line; only its height and pace are revised"); continue; }
+      if (b.motion.type === "follow") {
+        // E058: the heights given along the line go with the beat's.
+        const k = word === "lower" ? HEIGHT_STEP : 1 / HEIGHT_STEP;
+        b.motion.framing_at?.forEach((v, n) => { if (v.height_m !== undefined) set(i, v, `motion.framing_at[${n}].height_m`, "height_m", Math.round(v.height_m * k)); });
+      }
       if (b.motion.type === "travel") {
         if (word !== "lower" && word !== "higher") { refuse("a travel has no framing; revise the beats at its ends"); continue; }
         const k = down ? HEIGHT_STEP : 1 / HEIGHT_STEP;
