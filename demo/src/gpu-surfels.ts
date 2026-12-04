@@ -252,6 +252,11 @@ export interface SurfelBuffers {
   z: { origin: number; step: number; scaleBase: number };
 }
 
+/** An upper bound on the data in a tile's buffers: 12 bytes of record a splat, 1 of class code (counted even before it arrives), the corners (E055). */
+export function surfelBufferBytes(b: Pick<SurfelBuffers, "count">): number {
+  return b.count * 13 + 32;
+}
+
 function normalize3(x: number, y: number, z: number): [number, number, number] {
   const l = Math.hypot(x, y, z);
   return [x / l, y / l, z / l];

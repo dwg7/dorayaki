@@ -12,7 +12,7 @@ import { Protocol } from "pmtiles";
 import { isPmtilesUrl, loadPmtiles, pmtilesHref } from "./pmtiles-source.js";
 import { loadTileJson, tileUrl, type TileSource } from "./tilejson.js";
 import { listIndex, type TileIndex } from "./tile-index.js";
-import { SurfelLayer } from "./surfel-layer.js";
+import { RETAIN, SurfelLayer } from "./surfel-layer.js";
 import { TileStreamer } from "./tile-streamer.js";
 import { keepZoomAcrossPans } from "./pan-zoom-keeper.js";
 import { LIFT_PX, terrainLift } from "./terrain-lift.js";
@@ -451,8 +451,13 @@ map.on("load", () => {
     l.softScale = tune.softscale;
     l.softFalloff = tune.softfalloff;
   };
+  // E055: GPU buffers of tiles that have left the set are kept, so that a camera coming back draws them without an upload:
+  // `?gpucache=<MB>` of buffer data (default 32, 0: none, as before E055), at most 128 tiles. None for the frame renderer.
+  const gpuCache = flag("gpucache", tileset);
+  const gpuCacheMB = RENDER ? 0 : gpuCache !== null && Number.isFinite(Number(gpuCache)) && gpuCache !== "" ? Math.max(0, Number(gpuCache)) : RETAIN.bytes / 1e6;
+  const retain = { bytes: gpuCacheMB * 1e6, tiles: RETAIN.tiles };
   const makeLayer = (): SurfelLayer => {
-    const l = new SurfelLayer("surfels");
+    const l = new SurfelLayer("surfels", [], retain);
     if (lod > 0) l.zoomOverride = lod; // debug: pick tiles and levels as if the map were at this zoom
     applyTune(l);
     if (mixed) l.drawAllTiles = true; // the streamer chose tiles of several zooms by distance
@@ -557,7 +562,7 @@ map.on("load", () => {
     layer.setHideClasses(hideCodes());
     layer.setClassColor(colorEl.value === "class");
     layer.setTiltColor(tiltMode());
-    if (classesNeeded() && loaded.some((t) => !t.classPlane && !t.guessed && t.count > 0)) { streamer.reset(); refresh(); } else void ensureClasses();
+    if (classesNeeded() && loaded.some((t) => !t.classPlane && !t.guessed && t.count > 0)) { layer.dropRetained(); streamer.reset(); refresh(); } else void ensureClasses();
   };
   hideVegEl.addEventListener("change", onClassFeature);
   colorEl.addEventListener("change", onClassFeature);

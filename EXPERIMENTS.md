@@ -3196,3 +3196,75 @@ The built site from a local server, browser pane hidden, two openings: at z18.5 
 parts from the first). The credit, with "may not be re-sold", showed once on the map and in the panel; the note in the panel; no console
 errors. The live site (before this change) opened `?fixture=ahn-37hn1` through the entry page into the viewer: Rotterdam's view complete
 5.1 s, 13 loads, 11 MB, 659,805 splats.
+
+## E055: what the viewer fetches and uploads again when the camera comes back (2026-12-04)
+
+### Question
+Issue 106: a tile that leaves the drawn set loses its GPU buffers at once; in single-zoom mode the streamer keeps no cache either; and
+every application of a set ends in `gl.finish()`. What does each cost, and which change moves it?
+
+### Setup
+`npm run serve:throttled -- dorayaki-nagasaki-d27.pmtiles --mbps 4 --latency 0.1`, the demo as `?fixture=nagasaki-local&measure=1`
+(mixed zoom) and with `&mixed=0` (single zoom), 1024 x 768, Apple M1 with 8 GB. The camera scripts are `scripts/e055-reload.js`; they
+wrap the layer's `applyPending` and its WebGL context from outside, so the same script measures every version of the page.
+`scripts/e055-run.mjs` runs one in headless Brave with an empty profile; `scripts/e055-webkit.swift` runs one in a WKWebView window
+(the engine of Safari, not Safari itself and not iOS) and samples the physical footprint of its WebContent and GPU processes every
+0.5 s. The server answers `cache-control: no-store`, so a tile fetched again goes over the link again; behind an HTTP cache it may not.
+
+"Round trip": A (Sasebo harbour, z15, pitch 60) to B (about 1.5 km north-east) and back, three times, each view complete before the next
+move; sums of the six moves.
+
+### Baseline (main at f823fc8)
+
+1. Round trip. Mixed: no tile was fetched again, but every tile that came back was uploaded again (105 uploads, 88 of them
+   re-uploads, 89.3 MB). Single zoom: fetched again and uploaded again (30 fetches, 25 re-fetches of 21.3 MB, 25 re-uploads).
+2. Set sizes, ten views of Sasebo and Nagasaki at pitch 60 (`sizes`). Mixed: 16 to 32 tiles, 7.7 to 29.1 MB; a view together with the one
+   before it at most 57 tiles and 49.5 MB, so the streamer's cache of 64 tiles holds both; the tiles of the view before that leave were at
+   most 25.2 MB. Single zoom: 8 or 9 tiles, 2.1 to 10.6 MB; with the view before at most 18 tiles, 20.6 MB.
+3. A still camera (`still`, two views, 30 s each after the view was complete): no set applied, no tile entered or left. No churn.
+4. `gl.finish()`: 0.1 ms at most in total over any run, in headless Brave and in WKWebView; `applyPending` took at most 9 ms (a whole set
+   of re-uploads), under 1 ms for a progressive hand-over's usual set.
+5. WebKit memory: see the table below. Total (WebContent + GPU process) peaks: round trip 1,196 and 1,118 MB; ten views 1,533 and
+   1,368 MB.
+6. Quick A and B (12 jumps 0.7 s apart, mixed): 78 requests, 34 completed, 44 aborted by the page (E050's cancelling), 13.7 MB of
+   44.2 MB sent were abandoned. In the server's log 38 of the aborted requests were for a tile asked for again later (11.5 MB of the
+   abandoned bytes), one tile up to five times. Not changed here.
+
+### Change 1: keep the GPU buffers of tiles that leave the set
+`demo/src/retained.ts`: a least-recently-left list bounded by bytes and count. The layer puts a leaving tile's buffers there and takes
+them back without an upload; the budget is 32 MB of buffer data (13 bytes a splat, with the class byte) and 128 tiles besides the drawn
+set, `?gpucache=<MB>` (0: as before), none for the frame renderer. A reload for class features drops them.
+
+| round trip | uploads (re-uploads), MB | fetches (again) | `applyPending`, total ms |
+| --- | --- | --- | ---: |
+| mixed, before | 105 (88), 89.3 | 17 (0) | 35.2 |
+| mixed, 64 MB | 17 (0), 18.2 | 17 (0) | 3.7 |
+| mixed, 32 MB | 17 (0), 18.2 | 17 (0) | 4.5 |
+| single zoom, before | 30 (25), 27.9 | 30 (25) | 5.1 |
+| single zoom, 32 MB | 5 (0), 6.7 | 30 (25) | 2.1 |
+
+The 17 uploads left are B's first arrival. In WKWebView the mixed round trip's `applyPending` went from 25 and 40 ms to 5 to 7 ms. In the
+quick A and B run re-uploads went from 13 to 0 and the aborts did not change. Frame gaps in Brave did not change beyond their spread
+(95th percentile 16.8 ms before and after; at most 5 gaps over 50 ms a run).
+
+| WKWebView, ten views: peak MB | runs | WebContent | WebContent + GPU process |
+| --- | ---: | --- | --- |
+| before | 2 | 1,140 to 1,163 | 1,368 to 1,533 |
+| `?gpucache=0` | 3 | 1,113 to 1,131 | 1,461 to 1,503 |
+| 32 MB (the default) | 2 | 1,148 | 1,498 to 1,513 |
+| 64 MB | 4 | 1,178 to 1,242 | 1,547 to 1,606 |
+
+(`?gpucache=0` and 32 MB with the class byte counted; 64 MB was the first default tried.) The GPU process's peak varies from run to run
+(229 to 372 MB), so the WebContent column is the steadier one: over `?gpucache=0`, 32 MB adds about 20 to 35 MB, 64 MB about 50 to 130 MB. The round trip's
+total peaks did not move (1,112 to 1,126 MB with either budget). 32 MB holds the largest set of leaving tiles measured in item 2
+(25.2 MB of records, about 27 MB with the class byte), so 64 MB buys only older views.
+
+WKWebView's animation frames came about every 220 ms in every run, before and after, for a reason not found; no frame times are taken
+from it.
+
+### Change 3 (`gl.finish()` only when measuring): not made
+Item 4 leaves nothing to move on this machine in either engine. Other GPUs and drivers were not measured.
+
+### Not measured
+Safari itself and a phone (the memory limit of a tab on iOS is the open question; it needs a device in hand), Windows or Android
+drivers, a lost WebGL context, tours.
