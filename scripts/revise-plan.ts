@@ -1,16 +1,16 @@
 /**
- * E053: revisions in words (demo/src/plan-revise.ts) on a director plan: change its fields, compile before and after, and show what
+ * E053: revisions in words (camera/plan-revise.ts) on a director plan: change its fields, compile before and after, and show what
  * changed in real values. Writes the revised plan; check it with `npm run plan:compile -- <revised.json> <shots.json> --lint <tiles>`.
  *
  *   npm run plan:revise -- <plan.json> "<beat|all> <word>; ..." <revised plan.json> [--tiles <tileset dir>] [--size WxH] [--dem-cache data/dem]
  */
 import { readFileSync, writeFileSync } from "node:fs";
 
-import { flightStats, sampleFlight } from "../demo/src/flight-log.js";
-import { compilePlan, type CompileResult, type DirectorPlan } from "../demo/src/director-plan.js";
-import { groundOf } from "../demo/src/ground.js";
-import { parseRevisions, revisePlan } from "../demo/src/plan-revise.js";
-import { buildTimeline, cameraOfMapView, parseShotScript, type Shot } from "../demo/src/shot-player.js";
+import { flightStats, sampleFlight } from "../camera/index.js";
+import { compilePlan, type CompileResult, type DirectorPlan } from "../camera/index.js";
+import { groundOf } from "../camera/index.js";
+import { parseRevisions, revisePlan } from "../camera/index.js";
+import { buildTimeline, cameraOfMapView, parseShotScript, type Shot } from "../camera/index.js";
 import { DemTerrain } from "./dem-terrain.js";
 import { heightsNear } from "./tile-tops.js";
 

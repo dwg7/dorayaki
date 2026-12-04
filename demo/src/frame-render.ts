@@ -4,7 +4,7 @@
  * tiles loaded), lets two frames draw, and sends the canvas as a JPEG to a local receiver (`scripts/video-frames.ts`). The plan comes
  * from `npm run video:plan`. The demo opens it with `?render=<plan.json>&shots=<script>`; documents/demo.md has the recipe.
  */
-import { mapViewOf, sampleTimeline, timelineOnMap, type GroundAt, type MapView, type PlayerMap, type ShotScript } from "./shot-player.js";
+import { mapViewOf, sampleTimeline, timelineOnMap, type GroundAt, type MapView, type PlayerMap, type ShotScript } from "../../camera/index.js";
 
 export interface RenderPlan { fps: number; clips: Array<{ from: number; to: number; times: number[] }> }
 

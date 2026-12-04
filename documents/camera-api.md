@@ -5,7 +5,7 @@ hfu asked whether Dorayaki's camera can stand on its own and be used elsewhere, 
 
 ## What we have now
 
-All in this repository, imported by relative path:
+As read before step 1 (below), when all of it lay in `demo/src/`, imported file by file by relative path:
 
 | Layer | Files (`demo/src/`) | What it does | Needs |
 | --- | --- | --- | --- |
@@ -121,6 +121,14 @@ Yes, as a facade first; no rewrite.
 | `play` | `playShots` | none |
 | `World` | `CompileContext`, `LintOptions`, `GroundAt` | one type |
 | `follow`, per-waypoint framing, `eye` | not there | new, one experiment each |
+
+**Step 1 and the facade, done on 2026-12-04** (hfu: "Yes, do step 1"): the core is `camera/`, imported only through `camera/index.ts`;
+`test/camera-core.test.ts` fails when the core imports anything outside itself or something outside imports past the index; the one
+outside constant (the Web Mercator circumference) is repeated there and tested against the tiles'. `camera/tour.ts` gives `compileTour`
+(a plan or a shot script, a `World` of optional functions), `tour.sample`, `tour.check` (flight always; clearance and data edge as far as
+the world is known, the rest listed in `notChecked`) and `reviseTour`; playing is still `playShots(map, tour.script)`. Both committed plans
+compiled to the same bytes as before the move. Not done: JSON Schemas, one place for all limits (the facade names the turning limit
+only), the command-line tools on the facade, `follow`, per-waypoint framing, `eye`.
 
 Suggested steps:
 

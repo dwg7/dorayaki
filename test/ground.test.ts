@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { groundOf } from "../demo/src/ground.js";
+import { groundOf } from "../camera/index.js";
 
 test("D32: the ground is the terrain where the map has terrain", () => {
   const g = groundOf({ getTerrain: () => ({}), queryTerrainElevation: ({ lng }) => lng * 2 });

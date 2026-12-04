@@ -12,9 +12,9 @@
  * axes are in metres (see splat-instances.ts).
  */
 import type { TileAddress } from "../../src/tile-geometry.js";
-import { cameraModel, dot, type V3, type View } from "./camera.js";
+import { cameraModel, dot, type V3, type View } from "../../camera/index.js";
 
-export type { View } from "./camera.js";
+export type { View } from "../../camera/index.js";
 import type { SplatInstances } from "./splat-instances.js";
 
 export interface TileInstances {

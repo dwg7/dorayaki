@@ -13,7 +13,7 @@
  *
  * E044 makes it the whole tour linter (documents/director.md, Translation step 1). The ground is the demo's (`groundOf`, ground.ts, D32)
  * over MapLibre's terrain as E042 found it (scripts/dem-terrain.ts): the timeline sets look-at heights from it as the player does (D18),
- * and the selection measures each tile at it (E034, E039), as in the demo. Then every 0.1 s of the tour is checked (demo/src/tour-lint.ts):
+ * and the selection measures each tile at it (E034, E039), as in the demo. Then every 0.1 s of the tour is checked (camera/tour-lint.ts):
  * the camera's clearance above the ground, and the data edge (the look-at point without data, the frame's ground mostly without data).
  * `--ground none` keeps the old flat ground (height 0). `--json <file>` writes the numbers. The exit code is 1 when a check fails hard.
  *
@@ -24,11 +24,11 @@
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { cameraModel, effectiveZoom, mercator, visibleBounds, type View } from "../demo/src/camera.js";
+import { cameraModel, effectiveZoom, mercator, visibleBounds, type View } from "../camera/index.js";
 import { selectBudgetedTiles } from "../demo/src/mixed-selection.js";
-import { groundOf } from "../demo/src/ground.js";
-import { buildTimeline, cameraOfMapView, mapViewOf, parseShotScript, sampleTimeline } from "../demo/src/shot-player.js";
-import { lintTimeline } from "../demo/src/tour-lint.js";
+import { groundOf } from "../camera/index.js";
+import { buildTimeline, cameraOfMapView, mapViewOf, parseShotScript, sampleTimeline } from "../camera/index.js";
+import { lintTimeline } from "../camera/index.js";
 import { DemTerrain } from "./dem-terrain.js";
 import type { TileAddress } from "../src/tile-geometry.js";
 

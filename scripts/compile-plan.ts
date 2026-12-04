@@ -1,5 +1,5 @@
 /**
- * E044: compile a director plan (demo/src/director-plan.ts) into a shot script, over the demo's ground (D32) on MapLibre's terrain as E042
+ * E044: compile a director plan (camera/director-plan.ts) into a shot script, over the demo's ground (D32) on MapLibre's terrain as E042
  * found it (scripts/dem-terrain.ts). With `--lint <tileset dir>`, the compiled script goes through the tour linter (scripts/measure-tour-
  * demand.ts) and is written only when the linter passes: a plan that fails the linter is not shipped (D33, proposed).
  *
@@ -10,9 +10,9 @@ import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { compilePlan, shotScriptOf, zoomOfRange, type DirectorPlan } from "../demo/src/director-plan.js";
-import { groundOf } from "../demo/src/ground.js";
-import { buildTimeline, cameraOfMapView, mapViewOf, parseShotScript, sampleTimeline, type Shot } from "../demo/src/shot-player.js";
+import { compilePlan, shotScriptOf, zoomOfRange, type DirectorPlan } from "../camera/index.js";
+import { groundOf } from "../camera/index.js";
+import { buildTimeline, cameraOfMapView, mapViewOf, parseShotScript, sampleTimeline, type Shot } from "../camera/index.js";
 import { DemTerrain } from "./dem-terrain.js";
 import { heightsNear } from "./tile-tops.js";
 

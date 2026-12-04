@@ -1,5 +1,5 @@
 /**
- * E044: MapLibre's terrain, off the browser, for the tour linter. The demo's ground is `groundOf(map)` (demo/src/ground.ts, D32); this
+ * E044: MapLibre's terrain, off the browser, for the tour linter. The demo's ground is `groundOf(map)` (camera/ground.ts, D32); this
  * is the `map` it reads, as E042 found MapLibre GL JS 6.16 builds the terrain for the demo's DEM source: at map zoom Z the terrain is the
  * DEM tile of zoom min(16, floor(Z) - 1), read bilinearly, lowered by the demo's 2 m. Set `zoom` before asking, as the map's zoom.
  *
@@ -11,7 +11,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { GroundMap } from "../demo/src/ground.js";
+import type { GroundMap } from "../camera/index.js";
 
 export const DEM_URL = "https://stars.optgeo.org/mapterhorn-japan-bridge";
 export const DEM_MAX_ZOOM = 16;

@@ -652,7 +652,7 @@ export function compilePlan(plan: DirectorPlan, ctx: CompileContext): CompileRes
 /** The compiled shots as a shot script (the JSON the player and the linter read). */
 export function shotScriptOf(plan: DirectorPlan, result: CompileResult, source: string): Record<string, unknown> {
   return {
-    _note: `Compiled from the director plan ${source} (E044, demo/src/director-plan.ts): edit the plan, not this file. ${plan.intent ?? ""}`.trim(),
+    _note: `Compiled from the director plan ${source} (E044, camera/director-plan.ts): edit the plan, not this file. ${plan.intent ?? ""}`.trim(),
     _plan: source,
     shots: result.shots,
   };
