@@ -493,6 +493,9 @@ E059 (2026-12-05, proposed): an `eye` shot states the camera by where it stands:
 pitch}, "to": {...}, "rise_m": 16, "duration_s": 12, "easing": "easeInOut"}` (`from` may be left out). A plan's `eye` motion compiles to
 it (`demo/plans/muroran-cityhall.json`, `?shots=muroran-cityhall`). While such a tour plays, the demo's camera clearance is off.
 
+JSON Schemas of both files (2026-12-05): `camera/schema/shot-script.schema.json` and `director-plan.schema.json`. The reader ignores keys it does
+not know; the schemas refuse them (except those starting with `_`, and `$schema`), so that a mistyped one is seen. `test/schema.test.ts` holds them to the committed files and to the types.
+
 A planned track may also carry `speeds_mps` (2026-11-29): one speed limit per path point, in m/s, interpolated along the path and carried
 through the corner rounding like the heights; the cruise speed still bounds it. One track can then fly fast and high in one part and slow
 and low in another. `?fixture=nagasaki&shots=shipyards` (E036) is the worked example: three planned tracks joined without cuts (at each

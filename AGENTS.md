@@ -263,6 +263,7 @@ src/geodesy/transverse-mercator.ts  Transverse Mercator inverse (GRS80) with par
 src/geodesy/jprcs.ts         JGD2011 plane rectangular -> latitude/longitude (a preset of transverse-mercator.ts)
 src/geodesy/tile-frame.ts    TileFramer: plane point -> z17 tile and tile-local metres (E022)
 src/index.ts                 package entry point
+camera/schema/               JSON Schemas of the shot script and the director plan (test/schema.test.ts holds them to the types and the files)
 camera/                      the camera core (documents/camera-api.md, step 1; proposed): index.ts is the only import from outside, nothing in it imports outside (test/camera-core.test.ts); tour.ts the facade (compileTour, check, reviseTour); camera.ts the camera model; shot-player.ts and track-motion.ts; shot-control.ts the MapLibre control; director-plan.ts and plan-revise.ts; flight-log.ts and tour-lint.ts the checks; ground.ts (D32)
 test/*.test.ts               node:test test suites
 scripts/generate-demo-tile.ts  writes one demo tile per synthetic tileset
