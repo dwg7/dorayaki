@@ -322,6 +322,9 @@ async function loadTile(tile: TileAddress, signal?: AbortSignal): Promise<Loaded
 map.on("load", () => {
   // The look parameters (the panel's sliders and the flags `?vivid=`, `?shade=`, `?extent=`, `?clearance=`, `?look=soft`,
   // `?softcore=`, `?softscale=`, `?softfalloff=`): one state, applied to the layer by `applyTune`, edited by the sliders.
+  // E059: set while a tour with an `eye` shot plays: such a camera stands where the tour says, metres over a square, and the demo's
+  // camera clearance (for hand moves) must not lift it.
+  let eyeTourPlaying = false;
   const tuneFrom = (useUrl: boolean) => {
     const get = (name: string, fallback: number): number => {
       const raw = useUrl ? flag(name, tileset) : (placeById(tileset)?.flags?.[name] ?? null);
@@ -414,7 +417,7 @@ map.on("load", () => {
     }
     // `?clearance=<metres>`: lower the pitch just enough to keep the camera that high above the ground under it
     // (camera-clearance.ts); 15 m by default with terrain on, `?clearance=0` leaves the map as MapLibre moves it.
-    keepCameraClearance(map, () => tune.clearance, ground);
+    keepCameraClearance(map, () => (eyeTourPlaying ? 0 : tune.clearance), ground);
   }
   // Debug overlay on top of the basemap: the demo tile's boundary.
   map.addSource("tile-outline", {
@@ -810,6 +813,7 @@ map.on("load", () => {
         };
         const start = (): void => {
           console.info(`shots: playing ${script.shots.length} shot(s) from ${url}`);
+          eyeTourPlaying = script.shots.some((s) => s.type === "eye");
           stop = playShots(map, script, {
             ...(terrain > 0 ? { groundAt: ground } : {}), // D32: the one ground
             // Load the tiles the camera will need 1.5 and 3 s from now (with `?mixed=1`, as the view would choose them there).
@@ -824,6 +828,7 @@ map.on("load", () => {
             },
             onEnd: (reason) => {
               stop = undefined;
+              eyeTourPlaying = false;
               endRoute();
               console.info(`shots: ${reason === "done" ? "finished" : reason === "user" ? "stopped by user input" : "stopped"}`);
               control.show(reason === "done" ? { kind: "done", duration } : { kind: reason, time, duration });

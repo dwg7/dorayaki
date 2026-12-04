@@ -1,0 +1,12 @@
+{
+  "title": "Muroran City Hall: roof and plaza",
+  "intent": "E059: the City Hall scene of hfu/murorantiles (docs/citywide.html) as eyes. The roof's height (17.882 m) and the eyes' places are theirs.",
+  "subjects": {},
+  "beats": [
+    { "purpose": "Over the street, looking at City Hall", "subject": "Muroran City Hall", "framing": { "pitch_deg": 52 }, "motion": { "type": "eye", "at": [140.9737643, 42.31568], "alt_m": 52.9, "bearing_deg": 180 }, "timing": { "duration_s": 3 } },
+    { "purpose": "Down to just above the roof, looking straight down", "subject": "Muroran City Hall", "framing": { "pitch_deg": 0 }, "motion": { "type": "eye", "at": [140.9737643, 42.3152062], "alt_m": 19.9, "bearing_deg": 180 } },
+    { "purpose": "On the roof", "subject": "Muroran City Hall", "framing": { "pitch_deg": 0 }, "motion": { "type": "eye", "at": [140.9737643, 42.3152062], "alt_m": 19.9, "bearing_deg": 180 }, "timing": { "duration_s": 2 } },
+    { "purpose": "Over the parapet and down to the plaza", "subject": "Muroran City Hall", "framing": { "pitch_deg": 18, "height_m": 2 }, "motion": { "type": "eye", "at": [140.97385, 42.31458], "bearing_deg": 180, "rise_m": 16 } },
+    { "purpose": "In the plaza", "subject": "Muroran City Hall", "framing": { "pitch_deg": 18, "height_m": 2 }, "motion": { "type": "eye", "at": [140.97385, 42.31458], "bearing_deg": 180 }, "timing": { "duration_s": 3 } }
+  ]
+}

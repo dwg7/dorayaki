@@ -3,7 +3,7 @@
  * found it (scripts/dem-terrain.ts). With `--lint <tileset dir>`, the compiled script goes through the tour linter (scripts/measure-tour-
  * demand.ts) and is written only when the linter passes: a plan that fails the linter is not shipped (D33, proposed).
  *
- *   npm run plan:compile -- <plan.json> <out shots.json> [--size 1280x800] [--dem-cache data/dem] [--lint <tileset dir>] [--tiles <tileset dir>] [--json report.json]
+ *   npm run plan:compile -- <plan.json> <out shots.json> [--size 1280x800] [--dem-cache data/dem] [--dem-shift 2] [--lint <tileset dir>] [--tiles <tileset dir>] [--json report.json]
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { compilePlan, shotScriptOf, zoomOfRange, type DirectorPlan } from "../camera/index.js";
 import { groundOf } from "../camera/index.js";
 import { buildTimeline, cameraOfMapView, mapViewOf, parseShotScript, sampleTimeline, type Shot } from "../camera/index.js";
-import { DemTerrain } from "./dem-terrain.js";
+import { DEM_URL, DemTerrain } from "./dem-terrain.js";
 import { heightsNear } from "./tile-tops.js";
 
 const args = process.argv.slice(2);
@@ -25,6 +25,8 @@ const opt = (name: string, fallback: string): string => {
 };
 const [W, H] = opt("--size", "1280x800").split("x").map(Number) as [number, number];
 const demCache = opt("--dem-cache", "data/dem");
+// E059: how far the DEM is lowered, as the page that plays the tour lowers its terrain (the demo: 2 m; a map that does not: 0).
+const demShift = Number(opt("--dem-shift", "2"));
 const lintDir = opt("--lint", "");
 // E053: the tiles standing subjects are measured in (default: the tileset linted against).
 const tilesDir = opt("--tiles", lintDir);
@@ -37,7 +39,7 @@ if (!planPath || !outPath) {
 
 const plan = JSON.parse(readFileSync(planPath, "utf8")) as DirectorPlan;
 // The finest terrain (map zoom 17, DEM zoom 16): the plan is solved once, not per frame; the linter then reads each frame at its zoom.
-const dem = new DemTerrain(demCache);
+const dem = new DemTerrain(demCache, DEM_URL, demShift);
 dem.zoom = 17;
 const ground = groundOf(dem);
 const isSea = (lng: number, lat: number): boolean => { const g = ground(lng, lat); return g !== null && g + dem.shiftM <= 0.5; };

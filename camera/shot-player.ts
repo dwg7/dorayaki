@@ -26,6 +26,7 @@
  *   when the player owns the height.
  * - Without terrain, a caller can still own the height: `PlayOptions.groundAt` (for example from the data's own heights) makes
  *   the player set `elevation` as with terrain.
+ * - `eye` (E059) states the camera by where it stands instead (see `EyeShot`).
  * - A shot that does not give a quantity keeps the one the camera already has (the end of the previous shot, or the
  *   map's view when playing starts). A shot whose look-at point differs from where the camera is pointed starts with a
  *   cut, except `traverse`, which travels.
@@ -120,7 +121,40 @@ export interface TrackShot extends ShotBase {
   pois_near_m?: number;
   pois_far_m?: number;
 }
-export type Shot = HoldShot | CraneShot | TraverseShot | OrbitShot | DollyShot | TrackShot;
+/** E059: a camera stated by where it stands: its place, its height above sea level, and the way it looks (`pitch` from straight down). */
+export interface EyePose { lng: number; lat: number; alt: number; bearing: number; pitch: number }
+/**
+ * E059 (proposed): the camera moved by its own place instead of a look-at point (a roof's edge, a square seen from a window): from `from`
+ * (default: where the camera is) to `to`, the place and height in a straight line with the shot's easing, the bearing the short way round;
+ * `rise_m` lifts the way by a parabola, highest in the middle (over a parapet between the two).
+ */
+export interface EyeShot extends ShotBase { type: "eye"; from?: EyePose; to: EyePose; rise_m?: number }
+export type Shot = HoldShot | CraneShot | TraverseShot | OrbitShot | DollyShot | TrackShot | EyeShot;
+
+/** E059: how far along its view the look-at point of an eye camera is put: where it meets the ground's level under the eye, within these. */
+export const EYE_LOOK_M: readonly [number, number] = [100, 5000];
+
+/** E059: where a camera stands. */
+export function eyeOf(c: CameraState): EyePose {
+  const h = c.distance * Math.sin(c.pitch * DEG);
+  const lat = c.lat - (h * Math.cos(c.bearing * DEG)) / (EARTH_RADIUS_M * DEG);
+  const lng = c.lng - (h * Math.sin(c.bearing * DEG)) / (EARTH_RADIUS_M * DEG * Math.cos(lat * DEG));
+  return { lng, lat, alt: (c.elevation ?? 0) + c.distance * Math.cos(c.pitch * DEG), bearing: c.bearing, pitch: c.pitch };
+}
+
+/**
+ * E059: the camera standing at `eye`, as the player moves cameras: a look-at point on its view, where the view meets the level of the
+ * ground under the eye (`ground`, metres above sea level), no nearer than `EYE_LOOK_M[0]`: a nearer one would ask the map for a zoom
+ * past what it draws, and the view is the same wherever on it the point is put (it may lie under the ground).
+ */
+export function cameraAtEye(eye: EyePose, ground = 0): CameraState {
+  const p = eye.pitch * DEG;
+  const distance = Math.min(EYE_LOOK_M[1], Math.max(EYE_LOOK_M[0], (eye.alt - ground) / Math.max(Math.cos(p), 0.5)));
+  const h = distance * Math.sin(p);
+  const lat = eye.lat + (h * Math.cos(eye.bearing * DEG)) / (EARTH_RADIUS_M * DEG);
+  const lng = eye.lng + (h * Math.sin(eye.bearing * DEG)) / (EARTH_RADIUS_M * DEG * Math.cos(eye.lat * DEG));
+  return { lng, lat, distance, pitch: eye.pitch, bearing: eye.bearing, elevation: eye.alt - distance * Math.cos(p) };
+}
 
 export interface ShotScript { shots: Shot[]; warnings: string[] }
 
@@ -193,6 +227,18 @@ export function parseShotScript(json: unknown): ShotScript {
         const to = spec("to");
         if (to.range_m === undefined || !(to.range_m > 0)) throw new Error(`${where}: dolly needs a positive to.range_m`);
         return { ...base, type: "dolly", look_at: point("look_at", true)!, to: { range_m: to.range_m } };
+      }
+      case "eye": {
+        const pose = (k: "from" | "to", required: boolean): EyePose | undefined => {
+          const v = raw[k];
+          if (v === undefined && !required) return undefined;
+          if (!isObject(v) || !finite(v.lng) || !finite(v.lat) || !finite(v.alt) || !finite(v.bearing) || !finite(v.pitch)) throw new Error(`${where}: ${k} must be { lng, lat, alt, bearing, pitch }`);
+          if (!(v.pitch >= 0 && v.pitch <= 85)) throw new Error(`${where}: ${k}.pitch must be between 0 and 85`);
+          return { lng: v.lng, lat: v.lat, alt: v.alt, bearing: v.bearing, pitch: v.pitch };
+        };
+        const from = pose("from", false), rise_m = num(raw, "rise_m");
+        if (rise_m !== undefined && !(rise_m >= 0)) throw new Error(`${where}: rise_m must not be negative`);
+        return { ...base, type: "eye", ...(from ? { from } : {}), to: pose("to", true)!, ...(rise_m !== undefined ? { rise_m } : {}) };
       }
       case "track": {
         const path = raw.path;
@@ -298,7 +344,7 @@ export function parseShotScript(json: unknown): ShotScript {
         return shot;
       }
       default:
-        throw new Error(`${where}: type ${JSON.stringify(raw.type)} is not played (hold, crane, traverse, orbit, dolly and track are)`);
+        throw new Error(`${where}: type ${JSON.stringify(raw.type)} is not played (hold, crane, traverse, orbit, dolly, track and eye are)`);
     }
   });
   return { shots, warnings };
@@ -439,6 +485,18 @@ export function buildTimeline(shots: readonly Shot[], start: CameraState, height
         at = trackCamera(shot, groundAt, e);
         break;
       }
+      case "eye": {
+        const a = shot.from ?? eyeOf(prev), b = shot.to;
+        at = (u) => {
+          const k = e(u);
+          const eye: EyePose = {
+            lng: lerp(a.lng, b.lng, k), lat: lerp(a.lat, b.lat, k), alt: lerp(a.alt, b.alt, k) + (shot.rise_m ?? 0) * 4 * k * (1 - k),
+            bearing: lerpBearing(a.bearing, b.bearing, k), pitch: lerp(a.pitch, b.pitch, k),
+          };
+          return cameraAtEye(eye, groundAt?.(eye.lng, eye.lat) ?? 0);
+        };
+        break;
+      }
       case "dolly": {
         // Along the view axis: pitch and bearing stay, the distance goes to range_m.
         const { distance: d0, pitch, bearing } = prev; // copied now: `prev` moves on to the next shot
@@ -446,7 +504,7 @@ export function buildTimeline(shots: readonly Shot[], start: CameraState, height
         break;
       }
     }
-    if (groundAt && shot.type !== "track") { // a track sets its own heights
+    if (groundAt && shot.type !== "track" && shot.type !== "eye") { // a track and an eye set their own heights
       const flat = at;
       const a = flat(0), b = flat(1);
       const sameAsBefore = a.lng === prev.lng && a.lat === prev.lat;
@@ -721,10 +779,12 @@ export function timelineOnMap(map: PlayerMap, script: ShotScript, groundAtOption
   const c = map.getCenter();
   const heightPx = map.getCanvas().clientHeight;
   const terrain = !!map.getTerrain?.() && !!map.queryTerrainElevation && !!map.getCenterElevation;
-  const ownsHeight = (terrain || !!groundAtOption) && !!map.setCenterClampedToGround;
+  // E059: an eye's height is its look-at point's, so a script with one owns the height also on a map without terrain.
+  const eyes = script.shots.some((s) => s.type === "eye");
+  const ownsHeight = (terrain || !!groundAtOption || eyes) && !!map.setCenterClampedToGround;
   const wasClamped = map.getCenterClampedToGround?.() ?? true;
-  const groundAt: GroundAt | undefined = !ownsHeight ? undefined : groundAtOption ?? ((lng, lat) => map.queryTerrainElevation!({ lng, lat }));
-  const startElevation = !ownsHeight ? undefined : groundAtOption ? groundAtOption(c.lng, c.lat) ?? map.getCenterElevation?.() ?? 0 : map.getCenterElevation!();
+  const groundAt: GroundAt | undefined = !ownsHeight ? undefined : groundAtOption ?? (terrain ? (lng, lat) => map.queryTerrainElevation!({ lng, lat }) : () => 0);
+  const startElevation = !ownsHeight ? undefined : groundAtOption ? groundAtOption(c.lng, c.lat) ?? map.getCenterElevation?.() ?? 0 : map.getCenterElevation?.() ?? 0;
   const view = { lng: c.lng, lat: c.lat, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(), ...(startElevation !== undefined ? { elevation: startElevation } : {}) };
   const timeline = buildTimeline(script.shots, cameraOfMapView(view, heightPx), heightPx, groundAt);
   if (ownsHeight) map.setCenterClampedToGround!(false);
