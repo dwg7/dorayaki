@@ -70,3 +70,46 @@ test("E057: a follow without its line or height does not compile; level_gaze mus
   const shot = { type: "track", path: [[10, 50], [10, 50.01]], offset_m: 0, alt_m: 10, lead_m: 5, duration_s: 1, level_gaze: 1 };
   assert.throws(() => parseShotScript({ shots: [shot] }), /level_gaze/);
 });
+
+/** A line due north through four points, 2 km apart. */
+const places = (): DirectorPlan => ({
+  title: "t", subjects: {},
+  lines: { road: { name: "road", path: [0, 2000, 4000, 6000].map((m): [number, number] => [10, 50 + m / M_PER_DEG]) } },
+  beats: [{ purpose: "past the places", subject: "road", framing: { height_m: 400, pitch_deg: 50 }, motion: { type: "follow", line: "road", framing_at: [{ point: 2, height_m: 200, pitch_deg: 65 }, { point: 3, height_m: 300 }] } }],
+});
+
+test("E058: a follow takes the framing given at a point as the gaze reaches it, the beat's elsewhere, the gaze only going forward", () => {
+  const tour = compileTour(places(), { viewport, world: { ground: () => 0 } });
+  const seen: Array<{ n: number; up: number; pitch: number }> = [];
+  for (let t = 0; t <= tour.duration; t += 0.1) { const c = tour.sample(t).camera; seen.push({ n: north(c.lat), up: eye(c).up, pitch: c.pitch }); }
+  const at = (n: number) => seen.reduce((a, b) => (Math.abs(b.n - n) < Math.abs(a.n - n) ? b : a));
+  for (const [n, h, p] of [[0, 400, 50], [2000, 200, 65], [4000, 300, 50], [6000, 400, 50]] as const) {
+    const v = at(n);
+    assert.ok(Math.abs(v.n - n) < 10 && Math.abs(v.up - h) < 12 && Math.abs(v.pitch - p) < 1, `at ${n}: ${v.n.toFixed(0)} ${v.up.toFixed(0)} ${v.pitch.toFixed(1)}`);
+  }
+  for (let i = 1; i < seen.length; i++) assert.ok(seen[i]!.n >= seen[i - 1]!.n - 0.01);
+  assert.ok(Math.abs(seen.at(-1)!.n - 6000) < 10);
+  assert.deepEqual(tour.reports[0]!.framed!.map((f) => [f.point, f.height_m, f.pitch_deg]), [[1, 400, 50], [2, 200, 65], [3, 300, 50], [4, 400, 50]]);
+});
+
+test("E058: a framing that changes too fast, or names no point of the line, does not compile; heights along the line are revised too", () => {
+  const p = places();
+  const m = p.beats[0]!.motion as { framing_at: Array<{ point: number; height_m?: number; pitch_deg?: number }> };
+  const tour = compileTour(p, { viewport });
+  const lower = reviseTour(p, [{ beat: 1, word: "lower" }], tour);
+  assert.deepEqual(lower.changes.map((c) => c.field), ["motion.framing_at[0].height_m", "motion.framing_at[1].height_m", "framing.height_m"]);
+  m.framing_at = [{ point: 2, height_m: 2000, pitch_deg: 80 }];
+  assert.throws(() => compileTour(p, { viewport }), /changes too fast between points/);
+  m.framing_at = [{ point: 5, height_m: 200 }];
+  assert.throws(() => compileTour(p, { viewport }), /points 1 to 4/);
+});
+
+test("E058: leads_m and drops_m are read per path point; a lead shrinking faster than the path runs is refused", () => {
+  const shot = { type: "track", path: [[10, 50], [10, 50 + 1000 / M_PER_DEG]], offset_m: 0, alt_m: 100, duration_s: 1, easing: "linear", leads_m: [100, 300], drops_m: [100, 100] };
+  const s = parseShotScript({ shots: [shot] }).shots[0] as { lead_m: number; lead_end_m?: number };
+  assert.equal(s.lead_m, 100);
+  // The base at b looks 100 + 0.2 b ahead; its gaze reaches the end where b + that = 1000: b = 750, the lead there 250.
+  assert.ok(Math.abs(s.lead_end_m! - 250) < 1, `${s.lead_end_m}`);
+  assert.throws(() => parseShotScript({ shots: [{ ...shot, leads_m: [1500, 100] }] }), /gaze would go back/);
+  assert.throws(() => parseShotScript({ shots: [{ ...shot, drops_m: [100] }] }), /each path point/);
+});

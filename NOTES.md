@@ -1056,3 +1056,8 @@ step across sheet edges falls by about a quarter only, and the mean ground light
 With the look-at point several hundred meters ahead on the same line, every corner of a polyline shows as a step in the camera's velocity:
 rounded corners of 8 straight pieces gave 40 m/s² at 45 m/s, a line smoothed continuously and sampled every 5 m 21 m/s², the rest of that
 at the track's start and end (6.9 m/s² in between).
+
+## 2026-12-05: easing to rest at every waypoint bends a camera's path (E058)
+
+Height and look-ahead eased with a smoothstep between waypoints stop changing at each one; with pieces of line about 400 m long at 45 m/s
+that gave 5.8 to 6.9 m/s² vertically. Smoothing the two along the line gave 3.4, the places still within a few meters of what was asked.

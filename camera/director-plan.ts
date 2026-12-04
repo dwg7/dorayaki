@@ -64,6 +64,12 @@ export interface PlanVia { place: string; height_m?: number; /** E053: instead o
 /** E057: a line on the ground to fly along (a waterfront, a railway, a list of places), [lng, lat] in the order flown. */
 export interface PlanLine { name: string; path: Array<[number, number]> }
 
+/**
+ * E058: the framing as a follow's gaze reaches the line's point `point` (1 is the first): its height and pitch there, either left out being
+ * the beat's. Between two such points they ease from one to the other; the line's ends, when not listed, have the beat's.
+ */
+export interface PlanFramingAt { point: number; height_m?: number; pitch_deg?: number }
+
 export type PlanMotion =
   | { type: "hold" }
   | { type: "dolly" }
@@ -77,7 +83,7 @@ export type PlanMotion =
    * E057 (proposed): along `line`, from a cut to a cut, at the framing's `height_m` and `pitch_deg`: the gaze runs the whole line, the
    * camera behind it on the same line. `speed_mps`: a ceiling on the speed (else the ground-flow limit alone).
    */
-  | { type: "follow"; line: string; speed_mps?: number };
+  | { type: "follow"; line: string; speed_mps?: number; framing_at?: PlanFramingAt[] };
 
 export interface PlanBeat {
   /** Why the beat is there, in words (copied to the shot's `intent`). */
@@ -144,6 +150,8 @@ export interface BeatReport {
   length_m?: number;
   /** E046: a travel's (E057: a follow's) lowest planned camera height over the ground at its points, metres. */
   min_clearance_m?: number;
+  /** E058: a follow's framing at the points of its line that give one (and at its ends): where the gaze is, how high, how steep, how far ahead. */
+  framed?: Array<{ point: number; height_m: number; pitch_deg: number; lead_m: number }>;
   /** E053: the standing subjects a travel gazes at or passes by, with the heights used (metres above sea level). */
   structures?: Array<{ name: string; foot_m: number; top_m: number }>;
   /** E046: the sweep an orbit flies (the plan's, adjusted to end facing the way out when a travel follows). */
@@ -357,20 +365,38 @@ export const FOLLOW_STEP_M = 5;
 export const FOLLOW_SMOOTH_M = 200;
 /** E057: the steepest climb or descent of a follow's camera, metres per metre of line. */
 export const FOLLOW_MAX_GRADIENT = 0.15;
+/** E058: the largest vertical acceleration a follow's speed allows where its path bends up or down, m/s². */
+export const FOLLOW_VERTICAL_ACCEL = 2.5;
+/** E058: how far a follow's camera may move per metre the gaze moves while its framing changes (1: the lead holds). */
+export const FOLLOW_CAMERA_ADVANCE: readonly [number, number] = [0.3, 1.7];
+
+/** E058: a framing key: metres along the line from its start, the camera's height and pitch there, the line's point. */
+interface FollowKey { a: number; h: number; p: number; point: number }
+/** The framing at `a` metres along the line: eased between the keys either side (smoothstep), the ends' beyond them. */
+function framingAlong(keys: readonly FollowKey[], a: number): { h: number; p: number; lead: number; after: number } {
+  let i = 1;
+  while (i < keys.length - 1 && keys[i]!.a < a) i++;
+  const k0 = keys[i - 1]!, k1 = keys[i]!;
+  const u = k1.a > k0.a ? Math.min(1, Math.max(0, (a - k0.a) / (k1.a - k0.a))) : 1, e = u * u * (3 - 2 * u);
+  const h = k0.h + (k1.h - k0.h) * e, p = k0.p + (k1.p - k0.p) * e;
+  return { h, p, lead: h * Math.tan(p * DEG), after: i };
+}
 
 /**
- * E057: a line made ready to fly. In metres around its first point: run back `lead` before its start (so the gaze starts there), sampled
- * every `FOLLOW_STEP_M`, and the samples smoothed twice by a box mean of `FOLLOW_SMOOTH_M` (corners cut by some tens of metres; the ends,
- * mirrored through their points, stay). Corners rounded into a few straight pieces, as the player's `round_m` does, gave the camera a
- * kink at each. The camera's height at each sample: the highest ground from there to `lead` ahead (and `FOLLOW_SMOOTH_M` either way)
- * plus `height`, climbing and sinking no steeper than `FOLLOW_MAX_GRADIENT`, then smoothed likewise; smoothing a height raised over that
- * window leaves it no lower than the ground under the line of sight needs.
+ * E057: a line made ready to fly. In metres around its first point: run back before its start by the first lead (so the gaze starts there),
+ * sampled every `FOLLOW_STEP_M`, and the samples smoothed twice by a box mean of `FOLLOW_SMOOTH_M` (corners cut by some tens of metres;
+ * the ends, mirrored through their points, stay). Corners rounded into a few straight pieces, as the player's `round_m` does, gave the
+ * camera a kink at each. E058: the framing is given along the line as the gaze meets it, so each sample's lead and height are those of the
+ * gaze it looks to. The camera's height at each sample: the highest ground from there to its gaze (and `FOLLOW_SMOOTH_M` either way),
+ * climbing and sinking no steeper than `FOLLOW_MAX_GRADIENT`, then smoothed likewise, plus the framing's height; smoothing a height raised
+ * over that window leaves it no lower than the ground under the line of sight needs.
  */
-function followPath(line: ReadonlyArray<[number, number]>, height: number, lead: number, ctx: CompileContext): { at: Array<[number, number]>; camera: number[]; clearance: number[]; length: number } {
+function followPath(line: ReadonlyArray<[number, number]>, keys: readonly FollowKey[], ctx: CompileContext): { at: Array<[number, number]>; camera: number[]; clearance: number[]; leads: number[]; drops: number[]; length: number; error?: string } {
   const o = { lng: line[0]![0], lat: line[0]![1] };
   const xy = line.map((p) => local(o, p)).filter((p, i, a) => i === 0 || Math.hypot(p[0] - a[i - 1]![0], p[1] - a[i - 1]![1]) > 0.5);
+  const back = framingAlong(keys, 0).lead;
   const [a, b] = [xy[0]!, xy[1]!], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  xy.unshift([a[0] - ((b[0] - a[0]) / d) * lead, a[1] - ((b[1] - a[1]) / d) * lead]);
+  xy.unshift([a[0] - ((b[0] - a[0]) / d) * back, a[1] - ((b[1] - a[1]) / d) * back]);
   const arc = arcLengths(xy);
   const total = arc[arc.length - 1]!;
   const n = Math.max(2, Math.ceil(total / FOLLOW_STEP_M) + 1), ds = total / (n - 1);
@@ -393,19 +419,46 @@ function followPath(line: ReadonlyArray<[number, number]>, height: number, lead:
     });
   };
   const x = mean(mean(sampled.map((p) => p[0]))), y = mean(mean(sampled.map((p) => p[1])));
-  const length = arcLengths(x.map((e, i): [number, number] => [e, y[i]!])).at(-1)!;
+  const arcS = arcLengths(x.map((e, i): [number, number] => [e, y[i]!]));
+  const length = arcS[n - 1]!;
   const at = x.map((e, i): [number, number] => { const [lng, lat] = unlocal(o, e, y[i]!); return [+lng.toFixed(7), +lat.toFixed(7)]; });
+  // Each gaze sample from the line's start on, and where along the path the camera's base is for it.
+  const gaze: Array<{ s: number; lead: number; h: number }> = [];
+  let error: string | undefined;
+  for (let i = 0; i < n; i++) {
+    const along = i * ds - back;
+    if (along < -ds) continue;
+    const f = framingAlong(keys, along);
+    const s = arcS[i]! - f.lead, before = gaze[gaze.length - 1];
+    if (before && along > 0 && !error) {
+      const advance = (s - before.s) / (arcS[i]! - (before.s + before.lead));
+      if (advance < FOLLOW_CAMERA_ADVANCE[0] || advance > FOLLOW_CAMERA_ADVANCE[1]) error = `the framing changes too fast between points ${keys[f.after - 1]!.point} and ${keys[f.after]!.point} (the look-ahead goes from ${Math.round(keys[f.after - 1]!.h * Math.tan(keys[f.after - 1]!.p * DEG))} to ${Math.round(keys[f.after]!.h * Math.tan(keys[f.after]!.p * DEG))} m over ${Math.round(keys[f.after]!.a - keys[f.after - 1]!.a)} m of line)`;
+    }
+    gaze.push({ s, lead: f.lead, h: f.h });
+  }
+  // The same, at the camera's samples.
+  let g = 1;
+  const eased = arcS.map((s) => {
+    while (g < gaze.length - 1 && gaze[g]!.s < s) g++;
+    const p = gaze[g - 1]!, q = gaze[g]!;
+    const f = q.s > p.s ? Math.min(1, Math.max(0, (s - p.s) / (q.s - p.s))) : 1;
+    return { lead: p.lead + (q.lead - p.lead) * f, h: p.h + (q.h - p.h) * f };
+  });
+  // Smoothed as the line is: easing to rest at each key and off again, over short pieces of line, bent the camera's path sharply there.
+  const leads = mean(mean(eased.map((v) => v.lead))), drops = mean(mean(eased.map((v) => v.h)));
+  const here = leads.map((lead, i) => ({ lead, h: drops[i]! }));
   const ground = at.map((p) => ctx.ground(p[0], p[1]) ?? 0);
-  const ahead = Math.ceil(lead / ds);
+  let seen = 0;
   const top = ground.map((_, i) => {
+    while (seen < n - 1 && arcS[seen]! < arcS[i]! + here[i]!.lead) seen++;
     let t = -Infinity;
-    for (let k = Math.max(0, i - w); k <= Math.min(n - 1, i + ahead + w); k++) t = Math.max(t, ground[k]!);
-    return t + height;
+    for (let k = Math.max(0, i - w); k <= Math.min(n - 1, seen + w); k++) t = Math.max(t, ground[k]!);
+    return t;
   });
   for (let i = 1; i < n; i++) top[i] = Math.max(top[i]!, top[i - 1]! - FOLLOW_MAX_GRADIENT * ds);
   for (let i = n - 2; i >= 0; i--) top[i] = Math.max(top[i]!, top[i + 1]! - FOLLOW_MAX_GRADIENT * ds);
-  const camera = mean(mean(top));
-  return { at, camera, clearance: camera.map((c, i) => c - ground[i]!), length };
+  const camera = mean(mean(top)).map((c, i) => c + here[i]!.h);
+  return { at, camera, clearance: camera.map((c, i) => c - ground[i]!), leads: here.map((v) => v.lead), drops: here.map((v) => v.h), length, ...(error ? { error } : {}) };
 }
 
 export function compilePlan(plan: DirectorPlan, ctx: CompileContext): CompileResult {
@@ -527,22 +580,43 @@ export function compilePlan(plan: DirectorPlan, ctx: CompileContext): CompileRes
       if (!(pitch > 0 && pitch < 85)) { err("framing", i, "a follow needs framing.pitch_deg between 0 and 85"); return; }
       if (m.speed_mps !== undefined && !(m.speed_mps > 0)) { err("motion", i, "speed_mps must be positive"); return; }
       if (beat.timing?.duration_s !== undefined) warn("timing", i, "a follow's seconds come from its speed; duration_s is not used (pace, speed_mps)");
-      const lead = h * Math.tan(pitch * DEG);
-      const f = followPath(line.path, h, lead, ctx);
+      // E058: the line's points as framing keys, in metres along it.
+      const along = [0];
+      for (let k = 1; k < line.path.length; k++) along.push(along[k - 1]! + distanceTo(line.path[k - 1]!, line.path[k]!));
+      const given = new Map<number, PlanFramingAt>();
+      for (const q of m.framing_at ?? []) {
+        if (!(Number.isInteger(q.point) && q.point >= 1 && q.point <= line.path.length)) { err("framing", i, `framing_at: line "${m.line}" has points 1 to ${line.path.length}, not ${q.point}`); return; }
+        if (given.has(q.point)) { err("framing", i, `framing_at: point ${q.point} is given twice`); return; }
+        if (!((q.height_m ?? h) > 0) || !((q.pitch_deg ?? pitch) > 0 && (q.pitch_deg ?? pitch) < 85)) { err("framing", i, `framing_at: point ${q.point} needs a positive height_m and a pitch_deg between 0 and 85`); return; }
+        given.set(q.point, q);
+      }
+      const keys = [...new Set([1, ...given.keys(), line.path.length])].sort((x, y) => x - y)
+        .map((point): FollowKey => ({ point, a: along[point - 1]!, h: given.get(point)?.height_m ?? h, p: given.get(point)?.pitch_deg ?? pitch }));
+      const varies = keys.some((k) => k.h !== keys[0]!.h || k.p !== keys[0]!.p);
+      const f = followPath(line.path, keys, ctx);
+      if (f.error) { err("framing", i, f.error); return; }
+      const first = keys[0]!, last = keys[keys.length - 1]!;
+      const lead = first.h * Math.tan(first.p * DEG), leadEnd = last.h * Math.tan(last.p * DEG);
       const cap = m.speed_mps !== undefined ? m.speed_mps * pace : Infinity;
-      const speeds = f.clearance.map((c) => Math.max(5, Math.round(Math.min(cap, flowLimit * c))));
+      // E058: slower where the path bends up or down (its second difference over 50 m either way), as speed² x bend is the vertical acceleration.
+      const step = f.length / (f.camera.length - 1), k50 = Math.max(1, Math.round(50 / step));
+      const bend = f.camera.map((c, n) => (n < k50 || n + k50 >= f.camera.length ? 0 : Math.abs(f.camera[n - k50]! - 2 * c + f.camera[n + k50]!) / (k50 * step) ** 2));
+      const upDown = pace2(FOLLOW_VERTICAL_ACCEL);
+      const speeds = f.clearance.map((c, n) => Math.max(5, Math.round(Math.min(cap, flowLimit * c, bend[n]! > 0 ? Math.sqrt(upDown / bend[n]!) : Infinity))));
       shots.push({
-        type: "track", subject: beat.subject, intent: beat.purpose, path: f.at.map((p, k): [number, number, number] => [p[0], p[1], +(f.camera[k]! - h).toFixed(3)]),
-        speeds_mps: speeds, offset_m: 0, alt_m: Math.round(h * 10) / 10, lead_m: Math.round(lead), level_gaze: true,
+        type: "track", subject: beat.subject, intent: beat.purpose, path: f.at.map((p, k): [number, number, number] => [p[0], p[1], +(f.camera[k]! - first.h).toFixed(3)]),
+        speeds_mps: speeds, offset_m: 0, alt_m: Math.round(first.h * 10) / 10, lead_m: Math.round(lead),
+        ...(varies ? { leads_m: f.leads.map((v) => +v.toFixed(2)), drops_m: f.drops.map((v) => +v.toFixed(2)) } : { level_gaze: true }),
         motion: { cruise_mps: Math.max(...speeds), lateral_accel_mps2: pace2(3), accel_mps2: pace2(2.5), heading_dps: round1(10 * pace), round_m: 0, time_scale: 1 },
       } as unknown as Shot);
       const end = f.at[f.at.length - 1]!;
       // Where the camera comes to rest: `lead` of line before the end.
-      const k = Math.max(0, Math.min(f.at.length - 1, Math.round(((f.length - lead) / f.length) * (f.at.length - 1))));
+      const k = Math.max(0, Math.min(f.at.length - 1, Math.round(((f.length - leadEnd) / f.length) * (f.at.length - 1))));
       const bearing = bearingTo(f.at[k]!, end);
       reports.push({
-        beat: i, motion: "follow", look_at: end, bearing: Math.round(bearing), pitch: round1(pitch), range_m: Math.round(h / Math.cos(pitch * DEG)), height_m: h,
-        camera_at: [+f.at[k]![0].toFixed(5), +f.at[k]![1].toFixed(5)], camera_over_sea: ctx.isSea(f.at[k]![0], f.at[k]![1]), sea_share: +sightOf({ lng: end[0], lat: end[1] }, bearing, lead, ctx).seaShare.toFixed(2),
+        beat: i, motion: "follow", look_at: end, bearing: Math.round(bearing), pitch: round1(last.p), range_m: Math.round(last.h / Math.cos(last.p * DEG)), height_m: last.h,
+        ...(varies ? { framed: keys.map((q) => ({ point: q.point, height_m: q.h, pitch_deg: q.p, lead_m: Math.round(q.h * Math.tan(q.p * DEG)) })) } : {}),
+        camera_at: [+f.at[k]![0].toFixed(5), +f.at[k]![1].toFixed(5)], camera_over_sea: ctx.isSea(f.at[k]![0], f.at[k]![1]), sea_share: +sightOf({ lng: end[0], lat: end[1] }, bearing, leadEnd, ctx).seaShare.toFixed(2),
         fill: null, duration_s: null, length_m: Math.round(f.length - lead), min_clearance_m: Math.round(Math.min(...f.clearance.slice(0, k + 1))),
       });
       return;

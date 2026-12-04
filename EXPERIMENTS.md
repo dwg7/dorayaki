@@ -3418,3 +3418,37 @@ framing at every waypoint.
 
 ### Decision
 Proposed: keep `follow` and `level_gaze`. Open: hfu's look at the motion; per-waypoint framing next if the fixed height is not enough.
+
+## E058: framing that changes along a follow (2026-12-05, proposed)
+
+### Question
+murorantiles gives each place its own zoom and pitch. Can a `follow` (E057) take a height and a pitch per place and still fly smoothly?
+
+### Method
+- `framing_at` in the motion: `{point, height_m?, pitch_deg?}` for points of the line, taken as the gaze reaches them, eased
+  (smoothstep) between, the ends not listed having the beat's. A framing that would make the camera advance less than 0.3 or more than
+  1.7 m per meter of gaze does not compile.
+- Two new track fields, values per path point: `leads_m` (look-ahead) and `drops_m` (camera height above the look-at point). A follow
+  with one framing is still written as before (`level_gaze`).
+- `demo/plans/muroran-framed.json`: their zoom and pitch at the nine places as heights and pitches on an 800 px canvas (391 to 782 m,
+  49 to 56 degrees), `speed_mps` 45. Measured as E057.
+
+### Measurements
+- First attempt: vertical acceleration 6.9 m/s² (constant framing: 2.4). With the speed also held under sqrt(2.5 m/s² / bend of the
+  path): 5.8, the rest at the places themselves, where the easing comes to rest and starts again over short pieces of line. With the
+  look-ahead and height also smoothed along the line (the E057 box means): 3.4.
+- Final: 224.5 s, camera at most 46.7 m/s, acceleration 21.5 m/s² (at the track's last two seconds; without the first and last 5 s:
+  horizontal 7.2, vertical 3.4), jerk 215 (71), bearing 8.0 deg/s, look-at at most 56 m/s (the look-ahead lengthening), at least 426 m
+  over the ground.
+- At the nine places, height and pitch against asked: within 6 m and 0.2 degrees, except the sixth (Muroran station): 397 m for 391,
+  53.2 degrees for 56 (400 m of line after the fifth, on a bend).
+- Constant framing (`muroran-scenic`): same flight figures as E057 (14.5 m/s², 8.2 deg/s, 222.4 s). Its heights changed by a few meters:
+  the ground is now taken as far as the gaze on the smoothed line, not a fixed count of samples.
+- Seen in the viewer at 0:03 and 2:21 (the station), basemap and terrain only; no console errors.
+
+### Not checked
+The whole tour by eye; side by side with murorantiles' own page; anything over splats or buildings. The acceleration at a planned
+track's start and end (the speed profile's first and last steps, all tracks) was not addressed.
+
+### Decision
+Proposed: keep `framing_at`, `leads_m`, `drops_m`. Open: hfu's look at it.
