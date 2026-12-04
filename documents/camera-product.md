@@ -20,7 +20,7 @@ version 0.x, distributed by Git tags without npm publication at first. Dorayaki 
 | Moves | Stays in Dorayaki |
 | --- | --- |
 | `camera/` (about 2,800 lines) and its schemas | the tile selection, streaming and drawing (they import the camera model from the package) |
-| the tests that import only the camera | the tests of tile selection and tour plan; the check that the camera's Earth is the tiles' |
+| the tests that import only the camera (two of them read the Sasebo and shipyards shots: copies go along as test fixtures) | the tests of tile selection and tour plan; the check that the camera's Earth is the tiles' |
 | the Muroran plans and compiled shots, as examples (data by their coordinates only) | the Sasebo and shipyards plans and shots |
 | `documents/camera-api.md`; the camera parts of `documents/director.md` | EXPERIMENTS.md (E031 to E059 keep their record here; the new repository links to it) |
 | | `plan:compile`, `measure:flight`, `plan:revise`, `lint:tour`: they read our DEM and our tiles |
