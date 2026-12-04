@@ -82,14 +82,19 @@ export const PLACES: readonly Place[] = [
     attribution: ROTTERDAM, flags: AREA,
   },
   {
-    id: "hk-central", title: "Hong Kong Central", group: "world", published: false, // until it is uploaded (each file needs hfu's go)
-    dev: "tiles/hk-central/tilejson.json",
-    summary: "One LiDAR sheet of Central: towers, podiums and walkways.",
+    id: "hk-central", title: "Hong Kong Central", group: "world", published: true,
+    // Source Cooperative, read straight from the archives (E052); the dev page keeps the local build.
+    url: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-hk-central.pmtiles", dev: "tiles/hk-central/tilejson.json",
+    // The summary and the note are documents/world.md's note to publish with it.
+    summary: "Central, Hong Kong: one map sheet (750 x 600 m, 11-SW-8B) of the 2020 airborne LiDAR survey, an experiment.",
     attribution: HONG_KONG, // to be shown on every copy (documents/world.md)
-    note: "Colors are placeholders by point class, not photographed.",
-    // E048: stars' DEM has nothing deeper than z7 here; the terrain is CEDD's 2020 DTM of the sheet as local Terrarium tiles.
-    // `?dem=tiles/hk-central-dem/{z}/{x}/{y}.png` takes the ground model made from the LiDAR's ground class.
-    flags: { ...AREA, dem: "tiles/hk-central-dtm/{z}/{x}/{y}.png", demmaxzoom: "16" },
+    startView: { center: [114.1562, 22.2873], zoom: 16, bearing: -30, pitch: 60 }, // the whole sheet with Two IFC standing
+    note: "The colors are placeholders by point class (ground, vegetation, buildings and unclassified), not photographs. Outside this sheet there is no data: " +
+      "the terrain is drawn flat at 0 m, so the hills and city around it are missing; under buildings the ground is interpolated. Heights are shifted to " +
+      "approximately mean sea level. Not for surveying, planning or navigation.",
+    // E048: stars' DEM has nothing deeper than z7 here; the terrain is CEDD's 2020 DTM of the sheet (its own archive, the same credit).
+    // On the dev page `?dem=tiles/hk-central-dem/{z}/{x}/{y}.png` takes the ground model made from the LiDAR's ground class.
+    flags: { ...AREA, dem: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-hk-central-dtm.pmtiles" },
   },
   // Local builds and test addresses (the dev page only).
   ...([
