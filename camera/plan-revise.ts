@@ -36,8 +36,8 @@ export function parseRevisions(text: string): Revision[] {
   });
 }
 
-/** A travel and a follow are no part of a run on one subject. */
-const alone = (b: PlanBeat): boolean => b.motion.type === "travel" || b.motion.type === "follow";
+/** A travel, a follow and an eye are no part of a run on one subject. */
+const alone = (b: PlanBeat): boolean => b.motion.type === "travel" || b.motion.type === "follow" || b.motion.type === "eye";
 
 /** The first beat (0-based) of the run on one subject that beat `i` continues. */
 function runHead(beats: readonly PlanBeat[], i: number): number {
@@ -71,6 +71,10 @@ export function revisePlan(plan: DirectorPlan, revisions: readonly Revision[], r
         continue;
       }
       if (b.motion.type === "follow" && word !== "lower" && word !== "higher") { refuse("a follow flies its line; only its height and pace are revised"); continue; }
+      if (b.motion.type === "eye") {
+        // E059: only its height, where the framing gives it; a flight goes between the eyes either side, which are revised as theirs.
+        if ((word !== "lower" && word !== "higher") || b.framing?.height_m === undefined) { refuse("an eye is revised in its pace, and in its height when the framing gives it"); continue; }
+      }
       if (b.motion.type === "follow") {
         // E058: the heights given along the line go with the beat's.
         const k = word === "lower" ? HEIGHT_STEP : 1 / HEIGHT_STEP;

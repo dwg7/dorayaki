@@ -73,7 +73,7 @@ function defaultStart(shots: readonly Shot[], reports: readonly BeatReport[], he
   const r = reports[0];
   if (r) return cameraOfMapView({ lng: r.look_at[0], lat: r.look_at[1], zoom: zoomForDistance(r.range_m, height, r.look_at[1]), bearing: r.bearing, pitch: r.pitch }, height);
   const s = shots[0];
-  const at = s === undefined ? { lng: 0, lat: 0 } : s.type === "track" ? { lng: s.path[0]![0], lat: s.path[0]![1] } : s.type === "traverse" ? s.from_look_at ?? s.to_look_at : s.look_at;
+  const at = s === undefined ? { lng: 0, lat: 0 } : s.type === "track" ? { lng: s.path[0]![0], lat: s.path[0]![1] } : s.type === "traverse" ? s.from_look_at ?? s.to_look_at : s.type === "eye" ? s.from ?? s.to : s.look_at;
   return cameraOfMapView({ lng: at.lng, lat: at.lat, zoom: 15, bearing: 0, pitch: 60 }, height);
 }
 

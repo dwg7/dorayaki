@@ -22,11 +22,13 @@
  *
  * - `follow` (E057): along a line (`lines`) at a height and a pitch, see `PlanMotion`.
  *
+ * - `eye` (E059): the camera stated by where it stands, see `PlanMotion`.
+ *
  * One subject seen `from` one side keeps one bearing for the whole plan (a later beat does not swing round), and a dolly keeps the
  * bearing and pitch of the beat before it (it moves along the view axis). Diagnostics name the plan's layer they concern.
  */
 import { cameraModel, distanceForZoom, mercator, zoomForDistance, type View } from "./camera.js";
-import type { LngLat, Shot } from "./shot-player.js";
+import { cameraAtEye, type EyePose, type LngLat, type Shot } from "./shot-player.js";
 import { arcLengths } from "./track-motion.js";
 
 export type PlanFrom = "sea" | { bearing_deg: number };
@@ -83,7 +85,14 @@ export type PlanMotion =
    * E057 (proposed): along `line`, from a cut to a cut, at the framing's `height_m` and `pitch_deg`: the gaze runs the whole line, the
    * camera behind it on the same line. `speed_mps`: a ceiling on the speed (else the ground-flow limit alone).
    */
-  | { type: "follow"; line: string; speed_mps?: number; framing_at?: PlanFramingAt[] };
+  | { type: "follow"; line: string; speed_mps?: number; framing_at?: PlanFramingAt[] }
+  /**
+   * E059 (proposed): the camera standing at `at`, looking toward `bearing_deg` at the framing's `pitch_deg`, `height_m` above the ground
+   * there (the framing's) or at `alt_m` above sea level (a roof, which the ground does not hold). After another `eye` beat the camera
+   * flies there from it (`speed_mps`, default 10; `rise_m` lifts the way, see `EyeShot`), its seconds planned; else it cuts there and
+   * stands for `timing.duration_s`, as it does when the place and view are those it has.
+   */
+  | { type: "eye"; at: [number, number]; bearing_deg: number; alt_m?: number; speed_mps?: number; rise_m?: number };
 
 export interface PlanBeat {
   /** Why the beat is there, in words (copied to the shot's `intent`). */
@@ -359,6 +368,23 @@ export const DEFAULT_CLEARANCE_M = 100;
 export const STRUCTURE_FAR = 12;
 export const STRUCTURE_NEAR = 6;
 export const DEFAULT_MAX_BEARING_RATE_DPS = 3;
+/** E059: an eye's limits: speed (m/s) and acceleration (m/s²) of the camera, turn rates of the bearing and the pitch (degrees per second). */
+export const EYE_LIMITS = { speed_mps: 10, accel_mps2: 2.5, bearing_dps: 15, pitch_dps: 10 };
+
+/**
+ * E059: the shortest seconds (to 0.1) for an eye to go from `a` to `b` with the player's easeInOut (its rate peaks at 3 times the mean,
+ * its acceleration at 12 per second squared of the whole way) within the limits at `pace`; 0 when it does not move or turn.
+ */
+export function eyeDuration(a: EyePose, b: EyePose, rise: number, speed: number, pace: number): number {
+  const way = Math.hypot(distanceTo([a.lng, a.lat], [b.lng, b.lat]), Math.abs(b.alt - a.alt) + 2 * rise);
+  const turn = Math.abs(((((b.bearing - a.bearing) % 360) + 540) % 360) - 180), tilt = Math.abs(b.pitch - a.pitch);
+  const t = Math.max(
+    (EASE_IN_OUT_PEAK * way) / (speed * pace), Math.sqrt((12 * way) / (EYE_LIMITS.accel_mps2 * pace * pace)),
+    (EASE_IN_OUT_PEAK * turn) / (EYE_LIMITS.bearing_dps * pace), (EASE_IN_OUT_PEAK * tilt) / (EYE_LIMITS.pitch_dps * pace),
+  );
+  return Math.ceil(t * 10 - 1e-9) / 10;
+}
+
 /** E057: a follow's path points, metres apart. */
 export const FOLLOW_STEP_M = 5;
 /** E057: the half width of a follow's height envelope, and the width of the box means that smooth its line and heights, metres. */
@@ -494,6 +520,8 @@ export function compilePlan(plan: DirectorPlan, ctx: CompileContext): CompileRes
   let prev: Prev | null = null;
   // Orbits are solved on demand: a travel joins the orbit before it to the orbit after it, and needs both.
   const frames = new Map<number, OrbitFrame | null>();
+  /** E059: the eye the beat before left, when it was an `eye` beat. */
+  let eye: EyePose | null = null;
   const frameOf = (i: number): OrbitFrame | null => {
     if (frames.has(i)) return frames.get(i)!;
     frames.set(i, null); // no cycles
@@ -569,6 +597,52 @@ export function compilePlan(plan: DirectorPlan, ctx: CompileContext): CompileRes
     const flowLimit = maxGroundFlow * pace;
     // A paced flight is the same flight stretched in time: speeds and rates times `pace`, accelerations times its square.
     const pace2 = (a: number): number => Math.round(a * pace * pace * 1000) / 1000;
+    const eyeBefore = eye;
+    eye = null;
+    if (m.type === "eye") {
+      prev = null; // the other motions continue from a look-at point, which an eye has not
+      const pitch = beat.framing?.pitch_deg;
+      if (!(pitch !== undefined && pitch >= 0 && pitch <= 85)) { err("framing", i, "an eye needs framing.pitch_deg between 0 and 85"); return; }
+      const height = beat.framing?.height_m;
+      if ((height === undefined) === (m.alt_m === undefined)) { err("framing", i, "an eye needs framing.height_m (above the ground) or motion.alt_m (above sea level), one of them"); return; }
+      const ground = ctx.ground(m.at[0], m.at[1]);
+      if (ground === null && height !== undefined) warn("framing", i, "the ground under the eye is not known and taken as 0 m");
+      const alt = m.alt_m ?? round1((ground ?? 0) + height!);
+      const above = alt - (ground ?? 0);
+      if (!(above > 0)) { err("framing", i, `the eye is not above the ground (${Math.round(alt)} m, ground ${Math.round(ground ?? 0)} m)`); return; }
+      if (m.speed_mps !== undefined && !(m.speed_mps > 0)) { err("motion", i, "speed_mps must be positive"); return; }
+      const to: EyePose = { lng: m.at[0], lat: m.at[1], alt, bearing: m.bearing_deg, pitch };
+      const rise = m.rise_m ?? 0;
+      const from = eyeBefore ?? to;
+      const moves = eyeBefore !== null && JSON.stringify(eyeBefore) !== JSON.stringify(to);
+      const length = distanceTo([from.lng, from.lat], [to.lng, to.lat]);
+      let duration = beat.timing?.duration_s;
+      if (moves) {
+        const planned = eyeDuration(from, to, rise, m.speed_mps ?? EYE_LIMITS.speed_mps, pace);
+        if (duration !== undefined && duration < planned) warn("timing", i, `duration ${duration} s is faster than the eye's limits allow (${planned} s); ${planned} s used`);
+        duration = Math.max(duration ?? 0, planned);
+      } else {
+        if (!(duration !== undefined && duration > 0)) { err("timing", i, "an eye that does not fly from the one before needs timing.duration_s"); return; }
+        duration = round1(duration / pace);
+      }
+      // The way's lowest height over the ground, which holds no buildings.
+      let lowest = Infinity;
+      for (let k = 0; k <= 20; k++) {
+        const u = k / 20;
+        const g = ctx.ground(from.lng + (to.lng - from.lng) * u, from.lat + (to.lat - from.lat) * u) ?? 0;
+        lowest = Math.min(lowest, from.alt + (to.alt - from.alt) * u + (moves ? rise * 4 * u * (1 - u) : 0) - g);
+      }
+      if (lowest < 1) warn("motion", i, `the eye's way comes within ${lowest.toFixed(1)} m of the ground`);
+      shots.push({ type: "eye", subject: beat.subject, intent: beat.purpose, from, to, ...(moves && rise ? { rise_m: rise } : {}), duration_s: duration, easing: moves ? "easeInOut" : "linear" } as unknown as Shot);
+      const c = cameraAtEye(to, ground ?? 0);
+      reports.push({
+        beat: i, motion: "eye", look_at: [+c.lng.toFixed(6), +c.lat.toFixed(6)], bearing: Math.round(to.bearing), pitch: round1(pitch), range_m: Math.round(c.distance), height_m: round1(above),
+        camera_at: [to.lng, to.lat], camera_over_sea: ctx.isSea(to.lng, to.lat), sea_share: 0, fill: null, duration_s: duration,
+        ...(moves ? { length_m: Math.round(length), min_clearance_m: round1(lowest) } : {}),
+      });
+      eye = to;
+      return;
+    }
     if (m.type === "follow") {
       prev = null; // a follow ends where its line does; the beat after it starts afresh
       const line = plan.lines?.[m.line];

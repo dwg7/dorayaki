@@ -1061,3 +1061,8 @@ at the track's start and end (6.9 m/s² in between).
 
 Height and look-ahead eased with a smoothstep between waypoints stop changing at each one; with pieces of line about 400 m long at 45 m/s
 that gave 5.8 to 6.9 m/s² vertically. Smoothing the two along the line gave 3.4, the places still within a few meters of what was asked.
+
+## 2026-12-05: the demo's clearance lifts a camera that is meant to be low (E059)
+
+`keepCameraClearance` acts on every move, also the player's: a tour's pose 2 m over a plaza was drawn from 7 m looking straight down.
+Off while a tour with an eye plays.

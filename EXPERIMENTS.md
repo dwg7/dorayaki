@@ -3452,3 +3452,36 @@ track's start and end (the speed profile's first and last steps, all tracks) was
 
 ### Decision
 Proposed: keep `framing_at`, `leads_m`, `drops_m`. Open: hfu's look at it.
+
+## E059: eye, a camera stated by where it stands (2026-12-05, proposed)
+
+### Question
+murorantiles' City Hall scene places the camera itself (over a roof, 2 m over a plaza), which a look-at camera's shots did not say.
+Can the player and the director take such poses?
+
+### Method
+- Shot `eye`: `from` (default: where the camera is) and `to`, each `{lng, lat, alt, bearing, pitch}`, `rise_m` a parabola on the way.
+  Played as the player's usual camera: a look-at point on the view, where it meets the level of the ground under the eye, no nearer
+  than 100 m (nearer would pass the map's maximum zoom; it may then lie under the ground). A script with an eye owns the look-at height
+  also on a map without terrain.
+- Plan motion `eye`: after another eye beat the camera flies there, seconds from limits (10 m/s, 2.5 m/s², bearing 15 and pitch 10
+  deg/s, easeInOut); else it cuts and stands.
+- `demo/plans/muroran-cityhall.json`: their three poses (pitch 52, 0, 18; their 16 m hump on the way down), with pauses. Compiled over
+  the DEM lowered 2 m as the demo shows it; `--dem-shift 0` (new) for a page that does not lower it
+  (`demo/shots/muroran-cityhall-unshifted.json`).
+
+### Measurements
+- 52.5 s (theirs 9.5 s for the two moves). Camera at most 9.9 m/s, acceleration 2.3 m/s², jerk 32, pitch 8.3 deg/s.
+- In headless Brave, the renderer's own camera at four poses (approach, roof, middle of the way down, plaza) stood within 0.11 m in
+  height of the pose asked, same place and pitch.
+- At first the plaza pose did not: the demo's own camera clearance (15 m, for hand moves) lowered the pitch to 0 and lifted the camera
+  to 7.2 m. It is now off while a tour with an eye plays.
+- Without buildings in the basemap, the view 2 m over the plaza is one flat color; the approach shows the outlines and the name.
+
+### Not checked
+The scene with buildings (murorantiles' page); the way down against the roof's edge (the DEM holds no buildings, so the compiler and
+the linter cannot see it); a canvas much taller than 800 px (the 100 m look-at then asks for a higher zoom); MapLibre's own lift of a
+camera whose near plane meets terrain, on rougher ground.
+
+### Decision
+Proposed: keep `eye`. Open: how it looks with buildings.
