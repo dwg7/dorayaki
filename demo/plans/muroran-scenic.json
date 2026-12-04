@@ -1,0 +1,22 @@
+{
+  "title": "Muroran landmarks",
+  "intent": "E057: the nine places of hfu/murorantiles' scenic tour (docs/citywide.html), flown as one line.",
+  "lines": {
+    "landmarks": {
+      "name": "Muroran landmarks",
+      "path": [
+        [140.992, 42.333], [140.979, 42.331], [140.9687, 42.3308], [140.961, 42.317], [140.9738, 42.3152],
+        [140.9764, 42.3178], [140.985, 42.32], [140.994, 42.319], [140.996, 42.307]
+      ]
+    }
+  },
+  "subjects": {},
+  "beats": [
+    {
+      "purpose": "From the steelworks along the waterfront and through the town toward Cape Chikyu",
+      "subject": "Muroran landmarks",
+      "framing": { "height_m": 530, "pitch_deg": 52 },
+      "motion": { "type": "follow", "line": "landmarks", "speed_mps": 45 }
+    }
+  ]
+}

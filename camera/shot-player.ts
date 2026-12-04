@@ -82,6 +82,11 @@ export interface TrackShot extends ShotBase {
    */
   motion?: TrackMotion;
   timing?: { t: number[]; s: number[] };
+  /**
+   * E057 (proposed): the look-at point takes the height of the camera's base, not of the path under itself, so the camera looks down by
+   * the same angle while it climbs and sinks along a path whose heights follow the ground.
+   */
+  level_gaze?: boolean;
   /** E031 (proposed): a point of interest the camera keeps looking at while it flies along the path (else the path `lead_m` ahead). */
   look_at?: LngLat & { alt?: number };
   /**
@@ -197,6 +202,10 @@ export function parseShotScript(json: unknown): ShotScript {
         const lead_m = num(raw, "lead_m") ?? 0;
         if (lead_m < 0) throw new Error(`${where}: lead_m must not be negative`);
         const shot: TrackShot = { ...base, type: "track", path: points, offset_m: num(raw, "offset_m") ?? 0, alt_m, lead_m };
+        if (raw.level_gaze !== undefined) {
+          if (typeof raw.level_gaze !== "boolean") throw new Error(`${where}: level_gaze must be true or false`);
+          shot.level_gaze = raw.level_gaze;
+        }
         const lead_end_m = num(raw, "lead_end_m");
         if (lead_end_m !== undefined) {
           if (lead_end_m < 0) throw new Error(`${where}: lead_end_m must not be negative`);
@@ -515,7 +524,8 @@ function trackCamera(shot: TrackShot, groundAt: GroundAt | undefined, e: (u: num
     const s = shot.timing ? arcAt(shot.timing, time) : e(u) * sEnd;
     const f = frame(s);
     const { base, cx, cy, tx, ty } = f;
-    let look = f.look;
+    const own = shot.level_gaze && !poi ? { ...f.look, v: base.v } : f.look;
+    let look = own;
     if (pois.length > 0) {
       const off = offsetAt ? offsetAt(time) : poiOffset(f);
       if (off.a !== 0 || off.dr !== 0 || off.dv !== 0) {
@@ -529,9 +539,9 @@ function trackCamera(shot: TrackShot, groundAt: GroundAt | undefined, e: (u: num
     let camera = base.v + shot.alt_m; // the camera's height (same datum as the ground heights)
     // E053: turned to points of interest, the gaze stays at POI_MAX_PITCH_DEG or steeper (or as the path's own gaze, if flatter):
     // the look-at height is lowered along the line of sight's direction, so the camera does not move.
-    if (!poi && look !== f.look && h > 0) {
-      const own = Math.atan2(Math.hypot(f.look.x - cx, f.look.y - cy), Math.max(TRACK_MIN_HEIGHT_M, camera - f.look.v));
-      const cap = Math.max(POI_MAX_PITCH_DEG * DEG, own);
+    if (!poi && look !== own && h > 0) {
+      const pathPitch = Math.atan2(Math.hypot(own.x - cx, own.y - cy), Math.max(TRACK_MIN_HEIGHT_M, camera - own.v));
+      const cap = Math.max(POI_MAX_PITCH_DEG * DEG, pathPitch);
       if (Math.atan2(h, Math.max(TRACK_MIN_HEIGHT_M, camera - aim.v)) > cap) aim = { ...aim, v: camera - h / Math.tan(cap) };
     }
     if (poi) {

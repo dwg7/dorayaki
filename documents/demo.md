@@ -483,6 +483,11 @@ and its duration comes from the plan; and `look_at` (a point the camera keeps lo
 path `lead_m` ahead), framed by `max_pitch_deg` (default 70) and `frame_place` (default 0.9, hfu's choice of E032 B; E032: a far point is kept that far up the
 upper half of the frame, the pitch at the limit, the camera rising when needed). Variants of the Sasebo tour: `?shots=sasebo-e032a` and `sasebo-e032b` (E032 framings); `?shots=sasebo-e031b` (motion), `sasebo-e031b2x` and `sasebo-e031b3x` (the same shown 2 and 3 times faster) and `?shots=sasebo-e031c` (motion and a point of interest).
 
+E057 (2026-12-05, proposed): a director plan's `follow` flies along a line of its `lines` at `framing.height_m` and `pitch_deg`
+(`speed_mps` a ceiling), compiled into a planned track with `level_gaze` (the look-at point at the height of the camera's base, so the
+pitch holds over hills). Example: `demo/plans/muroran-scenic.json`, played with `?shots=muroran-scenic` (over the basemap and terrain;
+no splats there).
+
 A planned track may also carry `speeds_mps` (2026-11-29): one speed limit per path point, in m/s, interpolated along the path and carried
 through the corner rounding like the heights; the cruise speed still bounds it. One track can then fly fast and high in one part and slow
 and low in another. `?fixture=nagasaki&shots=shipyards` (E036) is the worked example: three planned tracks joined without cuts (at each
