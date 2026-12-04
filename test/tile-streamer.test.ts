@@ -221,6 +221,21 @@ test("cache: a tile that left the set is found again without loading it; prefetc
   assert.equal(s.prefetch([A, B]), 0, "nothing new to load");
 });
 
+test("E055 one zoom with a cache: going back and forth between two views loads nothing twice and hands over the same data", async () => {
+  const calls: string[] = [];
+  const ready: Array<Array<{ id: string }>> = [];
+  const s = new TileStreamer<{ id: string }>({
+    candidates: [A, B],
+    load: async (t) => { calls.push(key(t)); return { id: key(t) }; },
+    onReady: (set) => ready.push(set.map((x) => x.data)),
+    cache: 32,
+  });
+  for (const view of [A, B, A, B]) { s.update(17.2, around(view)); await tick(); }
+  assert.deepEqual(calls, [key(A), key(B)]);
+  assert.equal(ready.length, 4);
+  assert.equal(ready[2]![0], ready[0]![0], "the very object delivered before, so what it carries is still there");
+});
+
 test("E043 protect: protected tiles do not count against the cache, so a prefetched tile is kept beside them", async () => {
   const L = manualLoader();
   const s = new TileStreamer<string>({ candidates: [A, B, C], load: L.load, onReady: () => {}, cache: 1 });

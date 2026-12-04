@@ -24,7 +24,12 @@ Dorayaki is an experiment, not a standard. Every tileset so far comes from Japan
 4. **Shortlist** (reasons below): (1) one AHN tile from GeoTiles, colored, end to end; (2) a parametric Transverse Mercator framer and a `--crs` for
    `build:tiled`; (3) orthophoto colorization on a Swiss land tile, with a check of how walls and undersides get colored; (4) 3DEP EPT with NAIP color.
 
-## Publishing Hong Kong (Central) with Dorayaki: prepared 2026-12-04; nothing uploaded
+## Publishing Hong Kong (Central) with Dorayaki: published 2026-12-04
+
+**State**: both archives are on Source Cooperative (`https://data.source.coop/smartmaps/foil4gr1/dorayaki/`, `dorayaki-hk-central.pmtiles` and `dorayaki-hk-central-dtm.pmtiles`) and
+the place is listed on the site (`demo/src/places.ts`, `hk-central`, with the note below and the credit). Checked the same day by range
+requests: sizes as in the table, metadata and all tiles (28 and 18) equal to the local upload copies. The whole files' hashes were not
+computed here. What follows was written while preparing.
 
 **Decisions** (hfu, 2026-12-04): hfu read the CEDD terms (the PDF bundled with the download) and **accepts the indemnity in clause 4**. Later the same
 day (given in the orchestration session and relayed here): **prepare to publish Hong Kong as part of Dorayaki, without waiting for a separate Hong
@@ -39,7 +44,7 @@ Kong open-data effort**; this replaces the earlier "publish after that design se
 > whose own contribution is [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/); that does not extend to the Government's rights. The
 > Government's data may not be re-sold ([DATA.GOV.HK FAQ](https://data.gov.hk/en/faq), Q4)
 
-The same text is in `demo/src/places.ts` (`hk-central`, still unpublished). It is in both archives' metadata (as HTML). Checked in the local demo: it shows in the map's attribution when the splat archive is read; a second,
+The same text is in `demo/src/places.ts` (`hk-central`). It is in both archives' metadata (as HTML). Checked in the local demo: it shows in the map's attribution when the splat archive is read; a second,
 separate credit from the DEM archive was not seen there, so the one text names both. A page or listing that republishes the files must carry it too.
 
 ### Against the terms' wording, and what could not be confirmed
@@ -75,14 +80,14 @@ itself still needs hfu's go for each file. Each source below was opened and read
 Checked in the local demo with the upload copies (`/Volumes/dorayaki/data/world/e048/view-publish-copy.jpg`, zoom 14.9): the sheet stands alone on a
 dark, flat plane, with a dashed line around the data's bounds; no basemap shows outside Japan; colors are one per class.
 
-Proposed note:
+The note published with it (the card's and the panel's summary and note on the site):
 
 > Central, Hong Kong: one map sheet (750 x 600 m, 11-SW-8B) of the 2020 airborne LiDAR survey, an experiment. **The colors are placeholders by
 > point class** (ground, vegetation, buildings and unclassified), not photographs. **Outside this sheet there is no data**: the terrain is drawn flat
 > at 0 m, so the hills and city around it are missing; under buildings the ground is interpolated. Heights are shifted to approximately mean sea
 > level. Not for surveying, planning or navigation.
 
-### Files to upload (for たいる)
+### Files uploaded (prepared for たいる)
 
 | path on aalto | bytes | SHA-256 |
 | --- | ---: | --- |
@@ -91,9 +96,12 @@ Proposed note:
 
 `SHA256SUMS` beside them. Both are the E048 builds with the attribution in the metadata (and, for the splats, the vertical datum text corrected to say
 the heights were lowered 1.23 m). The client takes both: the splat archive as the tileset and the DEM archive as its terrain (E052, `?dem=`).
-Not checked: reading them from Source Cooperative.
+Read from Source Cooperative by the site since 2026-12-04.
 
-## Publishing Rotterdam: terms, attribution and the file to upload (2026-12-04, prepared; nothing uploaded)
+## Publishing Rotterdam: terms, attribution and the file (2026-12-04; published)
+
+**State**: on Source Cooperative (`https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-ahn-37hn1.pmtiles`) and on the site since 2026-12-04; size, metadata and 8 sampled
+tiles checked equal to the local upload copy, the whole file's hash not computed. What follows was written while preparing.
 
 Overseas tilesets are to go to Source Cooperative (`smartmaps/foil4gr1`) as PMTiles read directly by the client, Rotterdam first. Each upload
 needs hfu's go.
@@ -126,7 +134,7 @@ or a hand-written source must carry the same text. **Hong Kong the same way** (C
 CEDD's terms still require the Government to be identified and its intellectual property acknowledged on every copy, so the credit there says
 that too, and CC0 does not cover the Government's rights.
 
-### Files to upload (for たいる)
+### The file uploaded (prepared for たいる)
 
 | path on aalto | bytes | SHA-256 |
 | --- | ---: | --- |
@@ -135,9 +143,7 @@ that too, and CC0 does not cover the Government's rights.
 MD5 `6354b93f98fdd529617c19b4ebfa875b`; `SHA256SUMS` beside it. PMTiles v3, tile type 6 (MLT), zooms 6 to 17, 1,312 tiles, bounds
 4.4412, 51.8646, 4.5181, 51.9239. It is the E047 sheet build with only the metadata's attribution changed (the tile data checked
 identical). It contains sub-tile 37HN1_09, so the single sub-tile archive is not needed. **No DEM to upload**: on this flat sheet stars'
-DEM or upstream Mapterhorn serves (E048's measurements). Not checked: reading this archive over HTTP ranges and Source Cooperative's CORS
-(E052).
-
+DEM or upstream Mapterhorn serves (E048's measurements). The site reads it over HTTP ranges (E052; Source Cooperative answers them with CORS).
 ## Sources
 
 Columns: what Dorayaki needs. "pts/m²" is the source's density, all returns unless noted. The **evidence** column says how each row was established.
@@ -275,7 +281,7 @@ before hosting anything from them:
 ## Hong Kong: CEDD's airborne LiDAR (added 2026-11-30)
 
 hfu asked for Hong Kong to be measured against the same yardstick as AHN, as the point-cloud arm of ghk. ghk itself (a harvester, a catalogue and basemap PMTiles
-for Hong Kong's open data) is a separate track, paused as of 2026-12-04. **Nothing is published yet** (see "Publishing Hong Kong" above).
+for Hong Kong's open data) is a separate track, paused as of 2026-12-04. **The Central sheet is published since 2026-12-04** (see "Publishing Hong Kong" above).
 
 What was read (2026-11-30):
 
@@ -347,7 +353,7 @@ class to 0.00 m at the median, as Terrarium tiles for the demo's `?dem=`. Detail
 4. `build:tiled hk-<sheet> utm50n <file>` with the Sasebo recipe; view in the demo at the sheet's centre.
 5. Record density, splats and bytes per km², and how the towers and the underside of an elevated road look, as an experiment in EXPERIMENTS.md.
 
-Decided since (2026-12-04): a sheet was ordered and built (E048), and publication is being prepared ("Publishing Hong Kong" above).
+Decided since (2026-12-04): a sheet was ordered and built (E048), and published ("Publishing Hong Kong" above).
 
 ## Ranked shortlist of next experiments
 
