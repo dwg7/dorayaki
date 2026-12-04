@@ -3188,6 +3188,15 @@ frames a second, so the map's own start is slower than in view); times from the 
 9 tiles and 659,805 splats at the end; the credit in the panel and on the map; no console errors. A tile load took 0.4 to 1.8 s in the
 first opening. Source Cooperative sends no `Timing-Allow-Origin`, so first byte and bytes on the wire were not read.
 
+### Hong Kong Central published from Source Cooperative (2026-12-04)
+`dorayaki-hk-central.pmtiles` (5,598,249 B) and `dorayaki-hk-central-dtm.pmtiles` (344,582 B, the terrain, `flags.dem`) beside Rotterdam's;
+listed on the site with world.md's note and credit. Checked by ranges: metadata and every tile (28 and 18) equal to the local upload copies.
+The built site from a local server, browser pane hidden, two openings: at z18.5 the view was complete 5.8 s from page start (13 tile loads,
+4.0 MB, 264,243 splats); at the new start view (z16, the whole sheet) 2.6 s (14 loads, 1.8 MB, 134,074 splats; the browser may have held
+parts from the first). The credit, with "may not be re-sold", showed once on the map and in the panel; the note in the panel; no console
+errors. The live site (before this change) opened `?fixture=ahn-37hn1` through the entry page into the viewer: Rotterdam's view complete
+5.1 s, 13 loads, 11 MB, 659,805 splats.
+
 ## E051: sheet color offsets and a regional field (2026-12-04)
 
 ### Question

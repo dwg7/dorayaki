@@ -1029,6 +1029,11 @@ close in, left its small sample mostly above the screen; it now has its own star
 The first tileset served without a tile server: the page read the 912 MB archive with range requests and drew the start view in 4.0 to 5.8 s
 from page start (13 tile loads, 11 MB), in a hidden browser pane.
 
+## 2026-12-04: Hong Kong Central on the site
+
+Splats and terrain both read from Source Cooperative archives, no tile server. At zoom 16 the sheet stands alone on a flat dark plane with
+Two IFC upright; the credit and the note take about a third of an 800 px wide window while the panel is open.
+
 ## 2026-12-04: sheet color offsets remove the standing-out sheets, not every edge step (E051)
 
 On the Inasa and Sotome test build the single-sheet dark and purple blocks are gone. Over all sheets the 95th percentile of the color
