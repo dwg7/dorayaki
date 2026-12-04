@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { checkFrame, lintTimeline } from "../demo/src/tour-lint.js";
-import { buildTimeline, cameraOfMapView, parseShotScript } from "../demo/src/shot-player.js";
-import type { View } from "../demo/src/camera.js";
+import { checkFrame, lintTimeline } from "../camera/index.js";
+import { buildTimeline, cameraOfMapView, parseShotScript } from "../camera/index.js";
+import type { View } from "../camera/index.js";
 
 const W = 1280, H = 800;
 const view = (over: Partial<View> = {}): View => ({ lng: 129.72, lat: 33.17, zoom: 16, bearing: 0, pitch: 60, width: W, height: H, centreZ: 0, ...over });

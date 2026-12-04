@@ -11,7 +11,7 @@
  * shot player and the frame renderer (look-at heights), the camera clearance. No consumer has a substitute of its own.
  * The splats are drawn `terrainLift` above it (terrain-lift.ts, E042); that offset is the renderer's, not the ground's.
  */
-export type GroundAt = (lng: number, lat: number) => number | null;
+export type KnownGround = (lng: number, lat: number) => number | null;
 
 /** The part of a MapLibre map the ground needs. */
 export interface GroundMap {
@@ -20,7 +20,7 @@ export interface GroundMap {
 }
 
 /** The ground of `map`, read at each call (terrain added or removed later is followed). */
-export function groundOf(map: GroundMap): GroundAt {
+export function groundOf(map: GroundMap): KnownGround {
   return (lng, lat) => {
     if (!map.getTerrain()) return 0;
     const h = map.queryTerrainElevation({ lng, lat });

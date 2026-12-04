@@ -1029,6 +1029,12 @@ close in, left its small sample mostly above the screen; it now has its own star
 The first tileset served without a tile server: the page read the 912 MB archive with range requests and drew the start view in 4.0 to 5.8 s
 from page start (13 tile loads, 11 MB), in a hidden browser pane.
 
+## 2026-12-04: standing structures, and a jump that was not there (E053)
+
+The splats give the heights the DEM lacks: the Hario towers 50 to 189 m, the Oshima cranes -12 to 114 m. A gaze reaching far to a tower
+went on looking back at it after the pass, over land without data. `measure:flight` without ground reported 185 m/s² where only the
+look-at height had changed; with the ground (`--dem-cache`) the maximum was the unchanged 48.6 m/s².
+
 ## 2026-12-04: Hong Kong Central on the site
 
 Splats and terrain both read from Source Cooperative archives, no tile server. At zoom 16 the sheet stands alone on a flat dark plane with

@@ -142,7 +142,7 @@ first rule, 9 m per zoom below 15 capped at 40 m, was tuned by eye at Kawazu: NO
 
 ### The ground (D32)
 
-One function, `demo/src/ground.ts`: the terrain where the map has it (`queryTerrainElevation`), 0 m where it has none, unknown where
+One function, `camera/ground.ts`: the terrain where the map has it (`queryTerrainElevation`), 0 m where it has none, unknown where
 its tile has not arrived. The tile selection, the tour's fetch plan, the shot player, the frame renderer and the camera clearance all
 read it. The tile selection follows the screen's bottom rays down to it plus `CANOPY_M` (85 m, `?canopy=<metres>`): the highest data
 above the terrain E042 measured is 83 m.
@@ -462,7 +462,7 @@ collisions, data range). Two differences from this note:
 Each step is independently reviewable, and none of them changes the tile format,
 the surfel layer, or MapLibre.
 
-Step 1 is implemented as `demo/src/shot-player.ts` (2026-11-26), playing the worked example
+Step 1 is implemented as `camera/shot-player.ts` (2026-11-26), playing the worked example
 `demo/shots/sasebo.json` with `?shots=sasebo` on the demo (five of the six primitives). What it assumes and where it differs
 from the example: NOTES.md, 2026-11-26.
 
@@ -478,7 +478,7 @@ smallest turn), 60 m to the right, 80 m above, looking 120 m ahead; heights from
 (2026-11-28): the look-at point follows the road and the camera faces the town; at 80 m it flies among the taller blocks.
 
 Proposed in E031 (2026-11-28, measured, not yet the tour's default): a track may carry `motion` (`cruise_mps`, `lateral_accel_mps2`,
-`accel_mps2`, `heading_dps`, `round_m`, `time_scale`: the planned flight shown that many times faster; `demo/src/track-motion.ts`): its corners are rounded, its speed is planned from those limits
+`accel_mps2`, `heading_dps`, `round_m`, `time_scale`: the planned flight shown that many times faster; `camera/track-motion.ts`): its corners are rounded, its speed is planned from those limits
 and its duration comes from the plan; and `look_at` (a point the camera keeps looking at while it flies along the path, instead of the
 path `lead_m` ahead), framed by `max_pitch_deg` (default 70) and `frame_place` (default 0.9, hfu's choice of E032 B; E032: a far point is kept that far up the
 upper half of the frame, the pitch at the limit, the camera rising when needed). Variants of the Sasebo tour: `?shots=sasebo-e032a` and `sasebo-e032b` (E032 framings); `?shots=sasebo-e031b` (motion), `sasebo-e031b2x` and `sasebo-e031b3x` (the same shown 2 and 3 times faster) and `?shots=sasebo-e031c` (motion and a point of interest).
@@ -489,7 +489,7 @@ and low in another. `?fixture=nagasaki&shots=shipyards` (E036) is the worked exa
 joint the camera's place and the point it looks at are the same on both sides), from the Sasebo shipyard between the Hario radio towers
 and through the Hario Strait to the Oshima shipyard, about 15 minutes at 1x (with a turn round the Huis Ten Bosch tower, E037).
 
-A track may carry `pois` (E037): points of interest passed on the way, `[lng, lat]` or `[lng, lat, alt]`. Without `look_at`, the gaze turns from the path ahead to a point as the camera comes within `pois_far_m` (default 700) and rests on it within `pois_near_m` (default 300), and goes back to the path as the point falls behind. `npm run shots:poi-tour -- <route.json> <out.json>` builds a tour from an ordered list of such points (`scripts/poi-tour.ts`; `?shots=sasebo-pois`: ten places of central Sasebo from the basemap's names, low and slow at each, high and fast between).
+A track may carry `pois` (E037): points of interest passed on the way, `[lng, lat]` or `[lng, lat, alt]`. Without `look_at`, the gaze turns from the path ahead to a point as the camera comes within `pois_far_m` (default 700) and rests on it within `pois_near_m` (default 300), and goes back to the path as the point falls behind. A point may carry its own reach, `[lng, lat, alt, near_m, far_m]` (E053, compiled from a plan's standing subjects): it is let go sooner as it goes aside, and a gaze at points is never flatter than 83 degrees. `npm run shots:poi-tour -- <route.json> <out.json>` builds a tour from an ordered list of such points (`scripts/poi-tour.ts`; `?shots=sasebo-pois`: ten places of central Sasebo from the basemap's names, low and slow at each, high and fast between).
 
 ## Sharing the site (2026-11-29)
 

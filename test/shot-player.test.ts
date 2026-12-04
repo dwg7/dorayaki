@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { distanceForZoom, zoomForDistance } from "../demo/src/camera.js";
+import { distanceForZoom, zoomForDistance } from "../camera/index.js";
 import {
   buildTimeline, cameraOfMapView, describePlayback, ease, mapViewOf, parseShotScript, playShots, sampleTimeline,
   TRACK_TANGENT_HALF_WIDTH_M, type CameraState, type MapView, type PlayerMap, type Shot,
-} from "../demo/src/shot-player.js";
+} from "../camera/index.js";
 
 const H = 600;
 const DEG = Math.PI / 180;

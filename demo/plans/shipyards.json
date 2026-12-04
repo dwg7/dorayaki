@@ -5,7 +5,8 @@
   "subjects": {
     "sasebo-yard": { "name": "Sasebo shipyard at Tategami", "footprint": [[129.7170, 33.1530], [129.7250, 33.1545], [129.7275, 33.1490], [129.7230, 33.1455], [129.7165, 33.1475]], "look_at": [129.7215, 33.1505] },
     "htb-tower": { "name": "the Domtoren of Huis Ten Bosch", "footprint": [[129.78583, 33.08435], [129.78623, 33.08435], [129.78623, 33.08470], [129.78583, 33.08470]], "look_at": [129.786030, 33.084524] },
-    "oshima-yard": { "name": "Oshima shipyard, the cranes on the east quay", "footprint": [[129.6280, 33.0485], [129.6340, 33.0485], [129.6340, 33.0495], [129.6280, 33.0495]], "look_at": [129.6320, 33.0490] }
+    "hario-towers": { "name": "the three Hario radio towers", "footprint": [[129.751286, 33.065324], [129.753108, 33.067585], [129.749892, 33.067766]], "look_at": [129.751429, 33.066891], "structure": { "radius_m": 220 } },
+    "oshima-yard": { "structure": { "radius_m": 350 }, "name": "Oshima shipyard, the cranes on the east quay", "footprint": [[129.6280, 33.0485], [129.6340, 33.0485], [129.6340, 33.0495], [129.6280, 33.0495]], "look_at": [129.6320, 33.0490] }
   },
   "places": {
     "mid-bay": { "name": "the middle of Sasebo Bay", "at": [129.733296, 33.115951] },
@@ -40,9 +41,9 @@
     { "purpose": "Once round the tower of Huis Ten Bosch.", "subject": "htb-tower",
       "framing": { "fill": 0.12, "fill_by": "width", "height_m": 120 }, "motion": { "type": "orbit", "sweep_deg": -360 } },
     { "purpose": "Between the Hario towers, through the Hario Strait under the Saikai bridges, over Saikai to Oshima.", "subject": "htb-to-oshima",
-      "motion": { "type": "travel", "via": [
+      "motion": { "type": "travel", "look_on_the_way": ["hario-towers"], "via": [
         { "place": "hario-approach" },
-        { "place": "hario-gap-north", "height_m": 125 }, { "place": "hario-gap-south", "height_m": 125 },
+        { "place": "hario-gap-north", "of": "hario-towers", "height_share": 0.5 }, { "place": "hario-gap-south", "of": "hario-towers", "height_share": 0.5 },
         { "place": "hario-strait", "height_m": 100 }, { "place": "saikai-narrows", "height_m": 100 },
         { "place": "saikai-west" }, { "place": "saikai-far-west" }, { "place": "oshima-bay" }
       ] } },
