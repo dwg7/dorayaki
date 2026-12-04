@@ -3187,3 +3187,46 @@ frames a second, so the map's own start is slower than in view); times from the 
 
 9 tiles and 659,805 splats at the end; the credit in the panel and on the map; no console errors. A tile load took 0.4 to 1.8 s in the
 first opening. Source Cooperative sends no `Timing-Allow-Origin`, so first byte and bytes on the wire were not read.
+
+## E051: sheet color offsets and a regional field (2026-12-04)
+
+### Question
+After the project color match (E033), single sheets still stand out (dark squares on Mt. Inasa, a pink-purple sheet in Sotome), and
+wider zones cross sheet edges (a purple-gray zone in Sotome). Can both be removed from the shards, without reading the LAS again and
+without flattening real differences?
+
+### Change
+- Statistics (`scripts/color-seams/p0.py`): Lab sums per 50 m cell, sheet and height class (ground below 0.5 m over the local ground,
+  middle, raised above 2 m), from the shards of the prefecture work area (2,713 sheets).
+- Sheet offsets (`p1.py`): least squares over neighboring cells of different sheets, one Lab offset per sheet for ground and for raised
+  points (the middle class takes their mean), Huber weights, the Sasebo reference project anchored five times harder, clamped to
+  |dL| 25, |da|, |db| 12.
+- Regional field (`export.py`): on 100 m cells of raised points after the offsets, a 5 km Gaussian mean minus a 1 km one, clamped to
+  |dL| 8, |da|, |db| 5, applied to all classes at a strength chosen from preview images (0.3, 0.5, 0.7): hfu chose 0.5.
+- Builder: `DORAYAKI_COLOR_OFFSETS=<color-offsets.json>`; the tile job reads each tile's shards twice (local ground, then colors).
+  Bytes are unchanged where the offsets are zero.
+
+### Test build
+The 3,210 z17 tiles of 129.70 to 129.87 E, 32.74 to 32.92 N (Inasa and Sotome), shards linked from the production work area:
+6,810 s with 3 workers on aalto (the machine was also downloading). z17 4,718 MB against 4,719 MB for the same tiles now served.
+Compared in the app's browser pane from the same cameras: the dark squares on Inasa and the pink-purple sheet in Sotome are gone, and
+the purple-gray zone north of it is greener. A small dark spot at the west edge of that former sheet remains (not examined).
+
+### Measurements (all sheets, from the cell statistics; `measure.py`, `gamut.py`)
+
+| measure | target | result |
+| --- | --- | --- |
+| step across sheet edges, dE76 median / 95th, ground (3,064 edges) | 95th halved, median not worse | 3.1 / 14.5 to 1.5 / 10.6: 95th down 27 %, **not met** |
+| the same, raised (8,646 edges) | the same | 2.1 / 14.0 to 1.8 / 10.7: 95th down 24 %, **not met** |
+| ground-to-raised contrast per 1 km block (1,734 blocks) | change under 15 % | median over blocks 15.2 to 14.7 dE; per block the change is 8 % in the median, 29 % at the 90th, and 30 % of blocks exceed 15 %: **met overall, not per block** |
+| points outside sRGB after correction (every 20th tile, 90 M sampled) | under 1 % | 0.33 % (0.06 % by more than 8 levels): met |
+| mean shift over all points | about zero | lightness: ground -2.1, middle -1.3, raised +0.4; a and b within 0.3: the ground is darker than before |
+
+The edge figures are in-sample: the offsets were fitted to these edges.
+
+### Not checked
+The Sasebo north-south strips (outside the test area; the preview images show little change there), quarries and fields as control
+views in the demo, and a view outside the test area. Nothing was uploaded.
+
+### Decision
+Open: waiting for hfu's look at the test build (gate 2). A full rebuild and an upload each need hfu's go.
