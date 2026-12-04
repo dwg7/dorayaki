@@ -1028,3 +1028,9 @@ close in, left its small sample mostly above the screen; it now has its own star
 
 The first tileset served without a tile server: the page read the 912 MB archive with range requests and drew the start view in 4.0 to 5.8 s
 from page start (13 tile loads, 11 MB), in a hidden browser pane.
+
+## 2026-12-04: tiles that come back (E055)
+
+With the streamer's cache the mixed view did not fetch a tile again on the way back, but uploaded every one again. `gl.finish()` took no
+measurable time in headless Brave or in WKWebView on an Apple M1. Keeping 64 MB of buffers raised WKWebView's WebContent footprint by 50
+to 130 MB, 32 MB by 20 to 35 MB. Quick moves back and forth abort tiles that are asked for again moments later (38 of 44 aborts).

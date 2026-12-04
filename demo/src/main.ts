@@ -452,7 +452,7 @@ map.on("load", () => {
     l.softFalloff = tune.softfalloff;
   };
   // E055: GPU buffers of tiles that have left the set are kept, so that a camera coming back draws them without an upload:
-  // `?gpucache=<MB>` of buffer data (default 64, 0: none, as before E055), at most 128 tiles. None for the frame renderer.
+  // `?gpucache=<MB>` of buffer data (default 32, 0: none, as before E055), at most 128 tiles. None for the frame renderer.
   const gpuCache = flag("gpucache", tileset);
   const gpuCacheMB = RENDER ? 0 : gpuCache !== null && Number.isFinite(Number(gpuCache)) && gpuCache !== "" ? Math.max(0, Number(gpuCache)) : RETAIN.bytes / 1e6;
   const retain = { bytes: gpuCacheMB * 1e6, tiles: RETAIN.tiles };

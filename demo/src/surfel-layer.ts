@@ -38,7 +38,7 @@ export interface RetainOptions {
   bytes: number;
   tiles: number;
 }
-export const RETAIN: RetainOptions = { bytes: 64e6, tiles: 128 };
+export const RETAIN: RetainOptions = { bytes: 32e6, tiles: 128 };
 
 export interface LayerTile {
   tile: TileAddress;
