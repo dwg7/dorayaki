@@ -1083,3 +1083,9 @@ camera by half a degree chose again with the real sizes and replaced 26 to 28 ti
 Replayed on the stage 4 archive's tile sizes, every higher guess for an unloaded tile ended the first choice's overshoot of 40 MB by
 loading far less (1920 wide: 198 to 218 MB over ten views against 338 MB with sizes known ahead). With known sizes no view went over.
 A table of all 61,786 tile sizes to 8 KiB is 55 KB gzipped.
+
+## 2026-12-06: a running process is not a working download
+
+The Open Nagasaki downloader was reported as running through 12-05 while nothing had arrived since 12-04 17:55: the publisher's
+announced stop (12-04 18:00 to 12-06 18:00). Its retry rule gave up one sheet about every 3.3 h (11 by 12-06 06:00). The downloader
+now holds while the origin is unusable and its health is the age of the last successful file (documents/operations.md).
