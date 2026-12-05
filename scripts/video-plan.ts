@@ -12,8 +12,8 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 
-import { sampleFlight } from "../camera/index.js";
-import { buildTimeline, cameraOfMapView, parseShotScript } from "../camera/index.js";
+import { sampleFlight } from "michiyuki";
+import { buildTimeline, cameraOfMapView, parseShotScript } from "michiyuki";
 
 const args = process.argv.slice(2);
 const opt = (name: string, fallback: string): string => {

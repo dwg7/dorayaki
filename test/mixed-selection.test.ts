@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { View } from "../camera/index.js";
+import type { View } from "michiyuki";
 import { selectBudgetedTiles, selectMixedTiles } from "../demo/src/mixed-selection.js";
 import { tileLatitude, tileLongitude, type TileAddress } from "../src/tile-geometry.js";
 
@@ -70,7 +70,7 @@ test("no candidates gives no tiles", () => {
   assert.deepEqual(selectMixedTiles([], bounds, view({}), { limit: 9 }), []);
 });
 
-import { visibleBounds } from "../camera/index.js";
+import { visibleBounds } from "michiyuki";
 
 test("visibleBounds: a top-down view sees about the screen's ground area; a tilted view sees farther ahead than behind", () => {
   const top = visibleBounds(view({ zoom: 17, pitch: 0, bearing: 0 }));
