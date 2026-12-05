@@ -48,8 +48,8 @@ const HONG_KONG = `Source: 2020 airborne LiDAR data (points) and its digital ter
 export const PLACES: readonly Place[] = [
   {
     id: "nagasaki", title: "Nagasaki", group: "japan", published: true,
-    url: "https://stars.optgeo.org/dorayaki-nagasaki?v=20261202a",
-    summary: "The growing prefecture tileset: Sasebo harbour, Nagasaki city and more, colors matched across surveys.",
+    url: "https://stars.optgeo.org/dorayaki-nagasaki?v=20261205a",
+    summary: "The growing prefecture tileset: Sasebo harbour, Nagasaki city, Unzen, Hirado and more, colors matched across surveys.",
     attribution: OPEN_NAGASAKI,
     startView: { center: [129.722, 33.152], zoom: 14.25, bearing: 20, pitch: 60 }, // Sasebo harbour from the south, the town and its names behind
     tour: "shipyards", // E036, E037; `?shots=sasebo` still plays the short Sasebo tour on it
