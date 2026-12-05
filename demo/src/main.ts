@@ -704,6 +704,7 @@ map.on("load", () => {
     }
     if (streamer.update(lod > 0 ? lod : map.getZoom(), bounds, [c.lng, c.lat])) {
       chosenFor = { camera: [c.lng, c.lat, map.getZoom(), map.getBearing(), map.getPitch()].map((x) => x.toFixed(5)).join(" "), cause };
+      churn?.selected(performance.now(), streamer.selection(), chosenFor.camera, cause);
     }
   };
   map.on("moveend", () => refresh("move"));

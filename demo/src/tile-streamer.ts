@@ -171,6 +171,12 @@ export class TileStreamer<T> {
     }
   }
 
+  private chosen: readonly TileAddress[] = [];
+  /** E056: the tiles the last change of the selection asked for. */
+  selection(): readonly TileAddress[] {
+    return this.chosen;
+  }
+
   /** E056: every tile held with its data, in the present set or kept after it. */
   residents(): Array<StreamedTile<T>> {
     const all = new Map<string, StreamedTile<T>>();
@@ -370,6 +376,7 @@ export class TileStreamer<T> {
     this.lastSignature = signature;
     const generation = ++this.generation;
     this.presentKeys = new Set(wanted.map(key));
+    this.chosen = wanted;
     let done = 0;
     this.opts.onProgress?.({ zoom, wanted: wanted.length, done });
 

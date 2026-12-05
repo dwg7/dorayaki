@@ -32,3 +32,16 @@ test("churn ledger: fetched again, and churn within the window after a drop", ()
   const s = c.summary();
   assert.deepEqual([s.fetches.count, s.fetchedAgain.count, s.churn.count, s.drops.count, s.heldMaxMB], [3, 2, 1, 2, 2]);
 });
+
+test("churn ledger: detail taken back is a loaded tile that a later choice covers with a coarser one", () => {
+  const c = new ChurnLedger();
+  c.selected(0, [child, other], "A", "start");
+  c.fetch(1, "17/20/21", 2e6); // `other` has not arrived
+  c.selected(2, [parent], "A", "dem");
+  const s = c.summary();
+  assert.deepEqual([s.selections, s.selectionsStillCamera, s.takenBack.count, s.takenBackStillCamera.MB], [2, 1, 1, 2]);
+  c.selected(3, [child], "B", "move");
+  c.selected(4, [parent], "C", "move");
+  const t = c.summary(3);
+  assert.deepEqual([t.takenBack.count, t.takenBackStillCamera.count], [1, 0]);
+});

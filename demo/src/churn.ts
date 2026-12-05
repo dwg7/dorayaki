@@ -18,6 +18,8 @@ export interface ChurnEvents {
   /** Tiles the streamer stopped holding (a later want fetches them again), seen by comparing what it holds from time to time. */
   drops: Array<{ ms: number; key: string; bytes: number }>;
   sets: Array<{ ms: number; tiles: number; bytes: number; splats: number; cause: string; cameraMoved: boolean }>;
+  /** Tiles loaded and chosen, then left out by a later choice that took a coarser tile over them; `still`: for the same camera. */
+  takenBack: Array<{ ms: number; key: string; bytes: number; still: boolean; cause: string }>;
   /** What the streamer holds with data, over time. */
   held: Array<{ ms: number; tiles: number; bytes: number }>;
 }
@@ -25,9 +27,14 @@ export interface ChurnEvents {
 export interface DrawnTile { tile: TileAddress; bytes: number; splats: number }
 
 export class ChurnLedger {
-  readonly events: ChurnEvents = { fetches: [], leaves: [], drops: [], sets: [], held: [] };
+  readonly events: ChurnEvents = { fetches: [], leaves: [], drops: [], sets: [], held: [], takenBack: [] };
   private resident = new Map<string, number>();
-  private readonly fetched = new Set<string>();
+  /** Bytes of every tile fetched, by address. */
+  private readonly fetched = new Map<string, number>();
+  private chosen: TileAddress[] = [];
+  private chosenCamera = "";
+  /** Selections (changes of the wanted set), and how many of them were for the camera of the one before. */
+  private readonly selections: Array<{ ms: number; still: boolean }> = [];
   private readonly dropped = new Map<string, number>();
   private drawn = new Map<string, DrawnTile>();
   private camera = "";
@@ -35,7 +42,7 @@ export class ChurnLedger {
   fetch(ms: number, k: string, bytes: number): void {
     const at = this.dropped.get(k);
     this.events.fetches.push({ ms, key: k, bytes, again: this.fetched.has(k), sinceDropMs: at === undefined ? null : ms - at });
-    this.fetched.add(k);
+    this.fetched.set(k, bytes);
     this.dropped.delete(k);
   }
 
@@ -49,6 +56,22 @@ export class ChurnLedger {
     }
     this.resident = next;
     this.events.held.push({ ms, tiles: next.size, bytes: tiles.reduce((n, t) => n + t.bytes, 0) });
+  }
+
+  /**
+   * The selection changed: `tiles` are what is wanted now. Unlike the sets handed to the layer (which may still show a tile of an
+   * earlier view while its replacements arrive), this compares choice with choice.
+   */
+  selected(ms: number, tiles: readonly TileAddress[], camera: string, cause: string): void {
+    const still = camera === this.chosenCamera;
+    const next = new Set(tiles.map(key));
+    for (const t of this.chosen) {
+      const bytes = this.fetched.get(key(t));
+      if (bytes !== undefined && !next.has(key(t)) && tiles.some((a) => inside(t, a))) this.events.takenBack.push({ ms, key: key(t), bytes, still, cause });
+    }
+    this.selections.push({ ms, still });
+    this.chosen = [...tiles];
+    this.chosenCamera = camera;
   }
 
   /** A set handed to the layer. `camera` names the camera it was chosen for; `inView` says whether a tile's ground is still in view. */
@@ -81,6 +104,10 @@ export class ChurnLedger {
       leftFiner: sum(l.filter((x) => x.how === "finer")),
       leftGone: sum(l.filter((x) => x.how === "gone")),
       leftGoneInView: sum(l.filter((x) => x.how === "gone" && x.inView)),
+      selections: this.selections.filter((x) => x.ms >= since).length,
+      selectionsStillCamera: this.selections.filter((x) => x.ms >= since && x.still).length,
+      takenBack: sum(this.events.takenBack.filter((x) => x.ms >= since)),
+      takenBackStillCamera: sum(this.events.takenBack.filter((x) => x.ms >= since && x.still)),
       sets: s.length,
       setsStillCamera: s.filter((x) => !x.cameraMoved).length,
       heldMaxMB: +(Math.max(0, ...this.events.held.filter((x) => x.ms >= since).map((x) => x.bytes)) / 1e6).toFixed(2),
