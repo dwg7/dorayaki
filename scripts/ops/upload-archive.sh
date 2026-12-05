@@ -1,0 +1,43 @@
+#!/bin/bash
+# Replace a PMTiles archive served from a host reached by ssh (documents/operations.md). Each upload and swap needs the owner's go.
+#
+#   REMOTE=<ssh host> REMOTE_DIR=<directory> upload-archive.sh check  <name>                      files and free space, read only
+#   ...                                       upload-archive.sh upload <file> <name> <tag>        to .<name>.pmtiles.new.<tag>, size and SHA-256 compared
+#   ...                                       upload-archive.sh swap   <name> <tag> <rollback copy of what is served now>
+#
+# The host's own address and directory are not kept in the repository. SSH and SCP can be replaced for tests.
+set -euo pipefail
+: "${REMOTE:?}" "${REMOTE_DIR:?}"
+SSH=${SSH:-ssh -o BatchMode=yes}
+SCP=${SCP:-scp -q -o BatchMode=yes -o ServerAliveInterval=30}
+size_of() { wc -c < "$1" | tr -d ' '; }
+cmd=${1:?check|upload|swap}
+case "$cmd" in
+  check)
+    name=${2:?name}
+    $SSH "$REMOTE" "ls -la '$REMOTE_DIR' | grep -- '$name' || true; df -h '$REMOTE_DIR' | tail -1"
+    ;;
+  upload)
+    file=${2:?file}; name=${3:?name}; tag=${4:?tag}
+    tmp="$REMOTE_DIR/.$name.pmtiles.new.$tag"
+    want=$(size_of "$file"); sum=$(shasum -a 256 "$file" | cut -d' ' -f1)
+    echo "$(date '+%F %T') upload start: $want B, SHA-256 $sum"
+    $SCP "$file" "$REMOTE:$tmp"
+    echo "$(date '+%F %T') upload done"
+    got=$($SSH "$REMOTE" "stat -c %s '$tmp'; sha256sum '$tmp' | cut -d' ' -f1" | tr '\n' ' ')
+    [ "$got" = "$want $sum " ] || { echo "MISMATCH on the host: $got"; exit 1; }
+    echo "$(date '+%F %T') the host's copy equals the local file; not yet served (swap)"
+    ;;
+  swap)
+    name=${2:?name}; tag=${3:?tag}; rollback=${4:?rollback copy}
+    tmp="$REMOTE_DIR/.$name.pmtiles.new.$tag"; live="$REMOTE_DIR/$name.pmtiles"
+    old=$(size_of "$rollback")
+    # the served file goes only if a local copy of the same bytes exists and the new one is there
+    r=$($SSH "$REMOTE" "sha256sum '$live' | cut -d' ' -f1; test -f '$tmp' && echo new-present")
+    [ "$r" = "$(shasum -a 256 "$rollback" | cut -d' ' -f1)
+new-present" ] || { echo "refused: the rollback copy ($old B) is not what is served, or the upload is missing"; exit 1; }
+    $SSH "$REMOTE" "set -e; rm '$live'; sleep 8; mv -n '$tmp' '$live'; test ! -e '$tmp'; ls -l '$live'"
+    echo "$(date '+%F %T') swapped; verify with scripts/ops/verify-served.py, then pin a new ?v="
+    ;;
+  *) echo "unknown command $cmd"; exit 2 ;;
+esac

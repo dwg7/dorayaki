@@ -203,7 +203,7 @@ Current working commands (Node.js 22 or later):
 ```sh
 npm install
 npm run typecheck   # tsc --noEmit over src/, test/, scripts/, demo/src/
-npm test            # tsc into build-test/, then node --test
+npm test            # clears build-test/, tsc into it, then node --test
 npm run build       # tsc src/ into dist/
 npm run demo:tile   # write demo tiles (demo/tiles/{bridge,overhang,boundary,toy-gs}/18/x/y.mlt)
 npm run demo:build  # demo:tile + esbuild bundle of demo/src/main.ts
@@ -229,6 +229,7 @@ npm run build:tiled -- <name> <zone> <file.las[@filters][,file2.las ...]> [--wor
 npm run terrain:samples -- <archive.pmtiles> <out.json> [--tiles 300] [--per-tile 20] [--cell 2] [--seed 42]   # E042: lowest and highest splat of random 2 m cells; then python3 scripts/measure-terrain.py <out.json> [--out result.json] (Pillow with WebP): the terrain of each map zoom against the data
 npm run produce:opennagasaki -- <name> <count | codes file>   # unzip Open Nagasaki sheets and run build:tiled with the E024 and E025 recipe (documents/datasets.md); ON_DIR, LAS_DIR, WORKERS, CENTRE, REMOVE_LAS, INCREMENTAL=1 (scatter each sheet as its zip arrives, then remove its LAS; for areas larger than the disk holds as LAS; a code `<CODE>-<project>` is a sheet the download index hides, from zips-hidden/: E049), LANES, SCATTER_ONLY=1
 # E055: `node scripts/e055-run.mjs <page url> <function> '<options json>' [--runs n] [--out file.json]` runs a camera script of scripts/e055-reload.js (roundTrip, sizes, still, backAndForth) in headless Brave (BROWSER=); `swift scripts/e055-webkit.swift <page url> <function> '<options json>' <out.json>` the same in a WKWebView window with its memory
+# Operations (documents/operations.md is the runbook): `ON_DIR=<download dir> scripts/opennagasaki/downloader.sh start|stop|status`; `scripts/ops/stage.sh <config> table|scatter|colors|build`; `python3 -I scripts/ops/build-progress.py <work area>`; `REMOTE=.. REMOTE_DIR=.. scripts/ops/upload-archive.sh check|upload|swap` and `python3 -I scripts/ops/verify-served.py <url> <tile dir> --version <v>` (uploads and swaps need the owner's go)
 # E054: `npm run site` lists the published places of demo/src/places.ts (addresses with ?v= are edited there; documents/datasets.md)
 ```
 
@@ -273,6 +274,9 @@ test/*.test.ts               node:test test suites
 scripts/generate-demo-tile.ts  writes one demo tile per synthetic tileset
 scripts/build-tiled.ts       the builder: scatter, tile jobs, gather, archive
 scripts/produce-opennagasaki.sh  Open Nagasaki sheets -> build:tiled, with a run report
+scripts/opennagasaki/        the downloader (fetch.py: holds while the origin is down), downloader.sh (start, stop, status, watcher), health.py (judged by the last successful file)
+scripts/world/rotterdam/     AHN5 37HN1: download.sh, convert.py (PDAL: crop, UTM 31N), build.sh
+scripts/ops/                 stage.sh (a stage's phases), build-progress.py, upload-archive.sh and verify-served.py (replacing a served archive)
 scripts/shots/shipyards.py   E036: the waypoints of the shipyards tour -> demo/shots/shipyards.json (python3; joined tracks, heights from the splats)
 scripts/video-plan.ts        E039: frame times of a tour video; scripts/video-frames.ts the frames' receiver; scripts/shots/shipyards-video.py the shipyards video's clips and assembly
 scripts/poi-tour.ts          E037: the points-of-interest tour generator; scripts/shots/pois.mjs (the basemap's names of things in an area), scripts/shots/sasebo-pois.route.json
@@ -299,6 +303,7 @@ demo/src/layout-c.ts         the default layout (left controls, bottom display, 
 demo/src/places.ts           E054: the ledger of places (what the viewer and the site list); entry-page.ts the site's index.html; place-panel.ts
 docs/                        built GitHub Pages site only (npm run site; do not edit by hand)
 documents/format.md          Surfel Block version 6, the MLT frame and the class plane
+documents/operations.md      the production runbook: downloads, stages, uploads, version pins, lessons
 documents/build.md           how tilesets are built (build:tiled, streaming fit, adaptive merging)
 documents/demo.md            the demo, URL flags, modules, the Pages site, dark basemap, camera direction
 documents/datasets.md        Numazu, Kawazu, Sasebo, Open Nagasaki: recipes, hosting, size and scale, size against 3D Tiles

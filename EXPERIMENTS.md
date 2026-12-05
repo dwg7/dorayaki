@@ -3699,3 +3699,57 @@ cameras and tours; other tilesets. Nothing is published: no table on stars or So
 Proposed: the table ends the overshoot of the draw budget and most of what a small turn took back, without drawing less after the
 turn. It does not reduce re-fetches and is not hysteresis. Open (hfu): whether to publish a table with each stage and set it for a
 place; what is left to swap on a small turn (hysteresis, a separate change).
+
+## E062: one Swiss sheet colored from the orthophoto, beside class colors (2026-12-06)
+
+### Question
+documents/world.md ranked orthophoto coloring third: it is the way to color most of the world's lidar, and a nadir photo paints walls,
+overhangs and bridge undersides with the color of what is above them. On a sheet with buildings and a bridge: is the photo color good enough,
+or do downward-facing or covered surfaces need another rule? (Asked through the orchestration session; hfu approved the two downloads.)
+
+### Input
+swisstopo, Bern, sheet `2600-1199` (1 km², the Kirchenfeld bridge over the Aare, the old town, the Minster, the Federal Palace), from
+`data.geo.admin.ch`, one at a time: `swisssurface3d_2023_2600-1199_2056_5728.las.zip` (119,514,209 B; LAS 1.2 point format 1, no RGB,
+11,512,088 points, 495.5 to 635.4 m LN02) and `swissimage-dop10_2024_2600-1199_0.1_2056.tif` (64,405,791 B; 10 cm). The scan and the
+photo are a year apart. Classes: 1 unclassified 514,851; 2 ground 5,218,908; 3 vegetation 1,507,337; 6 building 4,183,202; 9 water 19,978;
+**17 bridge deck 67,812**. Files under `/Volumes/dorayaki/data/world/swisssurface3d-2600-1199/` (not in Git).
+Terms (swisstopo, "terms of use for free geodata and geoservices", read in English and German): use, distribution, enrichment, processing
+and commercial use are allowed; the source must be named ("©swisstopo" or the office's name). The STAC field `proprietary` that world.md
+recorded earlier does not reflect that page.
+
+### Build
+PDAL: `readers.las` (`override_srs` EPSG:2056), then either `filters.colorization` from the orthophoto (bands 1 to 3, x 256) or a color per
+class, then `filters.reprojection` to EPSG:25832, LAS 1.2 point format 3: 25 s and 19 s. `build:tiled … utm32n` with the production recipe:
+
+| | splats at z17 | points a splat | z17 bytes | largest z17 tile | archive | build |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| orthophoto | 1,573,726 | 7.3 | 18,887,520 | 987 KB | 27,382,865 B | 25 s |
+| class | 1,403,842 | 8.2 | 16,848,912 | 908 KB | 25,304,076 B | 26 s |
+
+Ground model for the demo (stars' DEM has nothing deeper than z7 here, E048): the ground class rasterized at 1 m, filled,
+`scripts/ground-dem.py --outside 530` (29 tiles). Local entries `bern-photo` and `bern-class` in `demo/src/places.ts` (unpublished).
+
+### What gets the color from above
+The colorization samples the photo under each point's x and y, so a point with something above it takes the color of what is above, by
+construction. Share of points with another point more than 2 m higher in the same 0.5 m cell: building 11.7 %, ground 23.2 %, unclassified
+26.9 %, vegetation 32.0 %, bridge deck 1.9 %. Under the bridge decks (28,020 cells of 0.5 m): 16,555 points lie more than 2 m below the deck
+(ground 9,127, unclassified 5,809, vegetation 1,110, building 488, water 21), and their **mean color (136, 137, 142) is the deck's (137, 137,
+141)**: the bank and whatever stands under the bridges are painted bridge grey. (Script `under.py` beside the data.)
+
+### Look (screenshots `/Volumes/dorayaki/data/world/e062/`)
+- From above and obliquely the photo version is far more readable than class colors: tiled roofs, three kinds of green, the river baths, and
+  the Kirchenfeld bridge with its deck and steel arches in place (`bridge-photo.jpg`; the class version shows the deck orange,
+  `bridge-class.jpg`).
+- Walls (the Minster and the old town, `minster-photo.jpg`) read as speckled: pale discs mixed with very dark ones. They are sampled
+  thinly by a nadir scan and take whatever pixel lies straight above them (roof edge, shadow, street).
+- **Downward-facing surfaces are hardly in the data**: an airborne scan from above barely sees the underside of a deck; what is "under" the
+  bridge is mostly the ground and the arches seen through gaps. A close low view of the bridge (`bridge-photo-close.jpg`) shows no underside
+  surface to judge. A point's normal from the fit has no sign, so "downward-facing" splats cannot be told apart in the tiles; not attempted.
+- The river is mostly a hole (few water returns).
+
+### Decision
+Retain orthophoto coloring as the way to color uncolored airborne lidar: it is one PDAL step and much better to look at. **No rule for
+downward-facing surfaces is needed for this kind of data.** The real error is **covered points** (under decks, canopies and eaves) taking the
+color above. Proposed, not implemented: give points well under a bridge deck, or under any higher surface, the color of nearby uncovered
+points of their class, or a class color; whether that is worth it is untested. Walls need a better source than a nadir photo. Nothing is
+published.

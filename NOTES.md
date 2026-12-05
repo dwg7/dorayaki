@@ -1089,3 +1089,15 @@ A table of all 61,786 tile sizes to 8 KiB is 55 KB gzipped.
 With a side file of the stage 4 archive's tile sizes (`?sizes=`, local only) no still view of ten drew over 40 MB (without it five, up to
 49.5 MB at 1920 x 1080 and 59.8 MB at 2560 x 1440), and a half-degree turn took back 8 tiles instead of 22 (20 instead of 83 at 2560).
 The fixed moves fetched 4 % fewer bytes; re-fetches did not change.
+
+## 2026-12-06: Bern colored from the orthophoto (E062)
+
+One swissSURFACE3D sheet of Bern, colored by PDAL from SWISSIMAGE, reads far better than class colors; the Kirchenfeld bridge and its arches
+stand in place. Points under the bridge decks take the deck's color (same mean). An airborne scan holds hardly any underside, so the error
+is covered points, not downward faces. Walls look speckled. swisstopo's terms allow processing and redistribution with the source named.
+
+## 2026-12-06: a running process is not a working download
+
+The Open Nagasaki downloader was reported as running through 12-05 while nothing had arrived since 12-04 17:55: the publisher's
+announced stop (12-04 18:00 to 12-06 18:00). Its retry rule gave up one sheet about every 3.3 h (11 by 12-06 06:00). The downloader
+now holds while the origin is unusable and its health is the age of the last successful file (documents/operations.md).
