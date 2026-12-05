@@ -3597,3 +3597,56 @@ camera whose near plane meets terrain, on rougher ground.
 
 ### Decision
 Proposed: keep `eye`. Open: how it looks with buildings.
+
+## E060: can a better size guess stop the budget's overshoot? (2026-12-06)
+
+### Question
+E056: a tile never loaded is counted at a guess (the mean of the loaded tiles of its zoom, else 1.5 MB at z17 and 0.8 MB below), and
+where the 40 MB budget binds, the first choice loads more than the budget; a small turn then takes detail back. Is there a better guess?
+
+### Method
+`simulate:selection --guess` replays E055's ten views with the sizes of the stage 4 archive (`dorayaki-nagasaki-s5.pmtiles`), flat
+ground, a fresh page for each view: the first choice is loaded (a still camera is not selected again), then the camera turns by 0.5°.
+Rules: `mean` (the viewer's), `high-default` (the mean, else 2.0 MB at z17, 0.8 at z16, 1.35 below), `high` (always those), `p90`
+(90th percentile of the loaded tiles of the zoom, else those), `max` (2.0, 1.02, 1.53: the largest tile of the zoom), `exact` (every
+size known before choosing). No tile data is read; counting only.
+
+### Measurements
+Stored tile sizes in the archive, MB (median, 90th percentile): z14 1.05, 1.36; z15 0.97, 1.33; z16 0.55, 0.80; z17 1.22, 2.00 (the
+D31 cap). The ten views' own tiles are mostly above the defaults.
+
+1920 x 1080:
+
+| guess | views over 40 MB | first choices, sum | z16 and z17 tiles | taken back by 0.5° | fetched |
+| --- | --- | --- | --- | --- | --- |
+| mean | 3 (worst 45.1) | 321.4 MB | 122 | 14 tiles, 18.4 MB | 377.9 MB |
+| high-default | 0 | 218.1 | 97 | 0 | 398.3 |
+| high | 0 | 218.1 | 97 | 7, 9.5 | 369.0 |
+| p90 | 0 | 218.1 | 97 | 4, 5.5 | 375.4 |
+| max | 0 | 197.5 | 94 | 0 | 328.8 |
+| exact | 0 | 338.4 | 155 | 0 | 341.7 |
+
+2560 x 1440:
+
+| guess | views over 40 MB | first choices, sum | z16 and z17 tiles | taken back by 0.5° | fetched |
+| --- | --- | --- | --- | --- | --- |
+| mean | 2 (worst 48.4) | 320.9 MB | 140 | 27, 28.8 MB | 456.0 MB |
+| high-default | 0 | 220.6 | 119 | 4, 5.0 | 462.1 |
+| high | 0 | 220.6 | 119 | 12, 13.2 | 333.8 |
+| p90 | 0 | 220.6 | 119 | 8, 9.8 | 391.6 |
+| max | 0 | 196.6 | 84 | 6, 6.1 | 297.3 |
+| exact | 0 | 378.1 | 224 | 22, 19.4 | 405.6 |
+
+At 1024 x 768 the budget does not bind and the rules hardly differ.
+
+A table of every tile's size rounded up to 8 KiB (tile id deltas, one byte a size) for the whole archive (61,786 tiles) is 124 KB,
+55 KB gzipped, 51 KB brotli.
+
+### Not checked
+The browser; terrain (the replay is flat); other tilesets; hand-driven cameras. Building, hosting or loading a size table.
+
+### Decision
+No change to the viewer. A higher guess ends the overshoot only by showing less: the first choices carry 36 to 48 % fewer bytes than
+with known sizes (1920 and 2560 wide). Known sizes keep the budget and show the most detail. At 2560 x 1440 a half degree still
+replaces tiles with known sizes, so the guess is not the only cause there (there is no hysteresis). Open: whether to give the viewer
+the sizes (a table beside the tileset, or the directories where the page reads PMTiles itself).

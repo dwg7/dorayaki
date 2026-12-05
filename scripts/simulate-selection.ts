@@ -5,8 +5,12 @@
  * select again, as the viewer does when something asks it to (a move's end, an arriving terrain tile). Flat ground at 0 m (no
  * terrain), so the sets are not exactly the browser's. Pure counting: tiles and bytes.
  *
- *   npm run simulate:selection -- <archive.pmtiles> [--budget 40] [--size 1024x768] [--batch 0]
+ *   npm run simulate:selection -- <archive.pmtiles> [--budget 40] [--size 1024x768] [--batch 0] [--guess mean]
  *
+ * E060: `--guess` is how a tile never loaded is counted: `mean` (the viewer's rule), `high-default` (the mean, else a high default),
+ * `high` (always the high default), `p90` (the 90th percentile of the loaded tiles of its zoom, else the high default), `max` (the
+ * largest tile of its zoom in nagasaki-s5) or `exact` (every size known ahead, as a size table or the directories would give it).
+ * The last line is the first choice of a fresh page, held still, then turned by half a degree.
  * `--batch n`: only n of the missing tiles arrive between two selections (0: all).
  */
 import { fstatSync, openSync, readSync } from "node:fs";
@@ -21,6 +25,11 @@ const opt = (name: string, fallback: string): string => { const i = args.indexOf
 const budget = Number(opt("budget", "40")) * 1e6;
 const [width, height] = opt("size", "1024x768").split("x").map(Number) as [number, number];
 const batch = Number(opt("batch", "0"));
+const RULES = ["mean", "high-default", "high", "p90", "max", "exact"] as const;
+const rule = opt("guess", "mean") as (typeof RULES)[number];
+if (!RULES.includes(rule)) { console.error(`--guess: one of ${RULES.join(", ")}`); process.exit(1); }
+const high = (z: number): number => (z >= 17 ? 2.0e6 : z === 16 ? 0.8e6 : 1.35e6);
+const largest = (z: number): number => (z >= 17 ? 2.0e6 : z === 16 ? 1.02e6 : 1.53e6);
 const [path] = args;
 if (!path) { console.error("usage: simulate-selection <archive.pmtiles> [--budget MB] [--size WxH] [--batch n]"); process.exit(1); }
 
@@ -61,18 +70,24 @@ const VIEWS: Cam[] = [
   cam("nagasaki z16", 129.87, 32.745, 16, 40), cam("nagasaki z17", 129.874, 32.744, 17, 40),
 ];
 
+/** `--guess exact`: every size ahead, filled before a selection asks (0: the archive lacks the tile). */
+const exact = new Map<string, number>();
+
 /** One page: the index with its missing tiles and the sizes learned so far, as in main.ts. */
 function page() {
   const index = boundsIndex([header.minLon, header.minLat, header.maxLon, header.maxLat], header.minZoom, header.maxZoom);
   const sizes = new Map<string, number>();
   const guess = (zoom: number): number => {
-    let n = 0, sum = 0;
-    for (const [k, v] of sizes) if (k.startsWith(`${zoom}/`)) { n++; sum += v; }
-    return n > 0 ? sum / n : zoom >= 17 ? 1.5e6 : 0.8e6;
+    if (rule === "high") return high(zoom);
+    if (rule === "max") return largest(zoom);
+    const seen = [...sizes].filter(([k]) => k.startsWith(`${zoom}/`)).map(([, v]) => v).sort((a, b) => a - b);
+    if (rule === "p90") return seen.length >= 4 ? seen[Math.floor(0.9 * (seen.length - 1))]! : Math.max(high(zoom), ...seen);
+    if (seen.length > 0) return seen.reduce((n, v) => n + v, 0) / seen.length;
+    return rule === "high-default" ? high(zoom) : zoom >= 17 ? 1.5e6 : 0.8e6;
   };
   const select = (c: Cam): TileAddress[] => {
     const view: View = { lng: c.center[0], lat: c.center[1], zoom: c.zoom, bearing: c.bearing, pitch: c.pitch, width, height, centreZ: 0 };
-    return selectBudgetedTiles(index, visibleBounds(view), view, { maxBytes: budget, maxSplats: 4_000_000, knownBytes: (t) => sizes.get(key(t)), priorBytes: guess });
+    return selectBudgetedTiles(index, visibleBounds(view), view, { maxBytes: budget, maxSplats: 4_000_000, knownBytes: (t) => sizes.get(key(t)) ?? (rule === "exact" ? exact.get(key(t)) : undefined), priorBytes: guess });
   };
   const loaded = new Set<string>();
   const load = async (t: TileAddress): Promise<number> => {
@@ -119,6 +134,23 @@ async function settle(p: ReturnType<typeof page>, c: Cam): Promise<Result> {
 }
 
 const f = (x: number): string => x.toFixed(1);
+// `exact`: select on what is known, read the sizes of what was chosen, until nothing chosen is unknown.
+if (rule === "exact") {
+  const index = page().index;
+  for (const c of VIEWS.flatMap((v) => [v, { ...v, bearing: v.bearing + 0.5 }])) {
+    for (let unknown = true; unknown;) {
+      const view: View = { lng: c.center[0], lat: c.center[1], zoom: c.zoom, bearing: c.bearing, pitch: c.pitch, width, height, centreZ: 0 };
+      unknown = false;
+      for (const t of selectBudgetedTiles(index, visibleBounds(view), view, { maxBytes: budget, maxSplats: 4_000_000, knownBytes: (x) => exact.get(key(x)), priorBytes: () => 0.1e6 })) {
+        if (exact.has(key(t))) continue;
+        const n = await lengthOf(t);
+        if (n === undefined) index.markMissing(t);
+        exact.set(key(t), n ?? 0);
+        unknown = true;
+      }
+    }
+  }
+}
 console.log(`budget ${budget / 1e6} MB, ${width} x ${height}, ${batch > 0 ? `${batch} tiles` : "all tiles"} arrive between selections`);
 console.log("view | rounds | first set MB | final set MB | fetched MB | taken back: tiles, MB | cycle | zooms first -> final");
 const total = { fetched: 0, final: 0, coarsened: 0, coarsenedMB: 0, cycles: 0, unstable: 0 };
@@ -141,3 +173,21 @@ for (const c of walk) {
   last.set(c.name, sig);
 }
 console.log(`one page, ${walk.length} views in turn: fetched ${f(wf)} MB; taken back ${wc} tiles, ${f(wcm)} MB; a view settled differently on a return ${again} times`);
+// E060: the viewer's still camera is not selected again, so the first choice is what stays on the screen; then half a degree.
+const first = { over: 0, worst: 0, sum: 0, fine: 0, fetched: 0, back: 0, backMB: 0, turned: 0, turnedOver: 0 };
+for (const c of VIEWS) {
+  const p = page();
+  const set = p.select(c);
+  let bytes = 0;
+  for (const t of set) bytes += await p.load(t);
+  const turned = p.select({ ...c, bearing: c.bearing + 0.5 });
+  const now = new Set(turned.map(key));
+  for (const t of set) if (!now.has(key(t)) && p.sizes.has(key(t)) && ancestorIn(t, turned)) { first.back++; first.backMB += p.sizes.get(key(t))! / 1e6; }
+  let added = 0;
+  for (const t of turned) if (!p.loaded.has(key(t))) added += await p.load(t);
+  const after = turned.reduce((n, t) => n + (p.sizes.get(key(t)) ?? 0), 0);
+  first.sum += bytes / 1e6; first.fetched += (bytes + added) / 1e6; first.turned += after / 1e6;
+  first.worst = Math.max(first.worst, bytes / 1e6); first.over += +(bytes > budget); first.turnedOver += +(after > budget);
+  first.fine += set.filter((t) => t.z >= 16 && (p.sizes.get(key(t)) ?? 0) > 0).length;
+}
+console.log(`first choices (guess ${rule}): over budget ${first.over}/${VIEWS.length}, worst ${f(first.worst)} MB, sum ${f(first.sum)} MB, z16+z17 tiles ${first.fine}; half a degree takes back ${first.back} tiles, ${f(first.backMB)} MB, then ${f(first.turned)} MB (over ${first.turnedOver}/${VIEWS.length}); fetched ${f(first.fetched)} MB`);
