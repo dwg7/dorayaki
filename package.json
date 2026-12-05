@@ -33,7 +33,8 @@
     "terrain:samples": "esbuild scripts/terrain-samples.ts --bundle --platform=node --format=esm --outfile=demo/build/terrain-samples.mjs --log-level=warning && node demo/build/terrain-samples.mjs",
     "color:stats": "esbuild scripts/color-stats.ts --bundle --platform=node --format=esm --outfile=demo/build/color-stats.mjs --log-level=warning && node demo/build/color-stats.mjs",
     "serve:throttled": "esbuild scripts/serve-throttled.ts --bundle --platform=node --format=esm --packages=external --outfile=demo/build/serve-throttled.mjs --log-level=warning && node demo/build/serve-throttled.mjs",
-    "pack:dem": "esbuild scripts/pack-pmtiles.ts --bundle --platform=node --format=esm --outfile=demo/build/pack-pmtiles.mjs --log-level=warning && node demo/build/pack-pmtiles.mjs"
+    "pack:dem": "esbuild scripts/pack-pmtiles.ts --bundle --platform=node --format=esm --outfile=demo/build/pack-pmtiles.mjs --log-level=warning && node demo/build/pack-pmtiles.mjs",
+    "simulate:selection": "esbuild scripts/simulate-selection.ts --bundle --platform=node --format=esm --packages=external --outfile=demo/build/simulate-selection.mjs --log-level=warning && node demo/build/simulate-selection.mjs"
   },
   "devDependencies": {
     "@mapbox/vector-tile": "3.0.0",

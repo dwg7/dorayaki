@@ -1071,3 +1071,9 @@ Off while a tour with an eye plays.
 
 The builder runs the z17 tile jobs in order of shard bytes. After 36 min the count (604 of 45,169) pointed to 45 h and the bytes (4.6 %)
 to 13 h; a fit of minutes per tile and per GB, made at 04:50, to an end around 22:15. The tile jobs ended at 19:50, 18.4 h after the start.
+
+## 2026-12-05: half a degree takes detail back (E056)
+
+At 1920 x 1080 five of ten still views stayed drawn over the 40 MB budget (up to 49.5 MB), loaded on guessed tile sizes. Turning the
+camera by half a degree chose again with the real sizes and replaced 26 to 28 tiles (32 to 35 MB) with coarser ones at once. At
+1024 x 768 the budget never bound. No tile was asked for again within 30 s of being dropped in the fixed moves.

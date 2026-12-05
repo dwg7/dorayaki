@@ -3399,6 +3399,99 @@ dark or tinted sheet rectangle noticed at map zoom 11 to 14 (a quick look at fou
 ### Decision
 Kept for the stage 4 build (hfu, 2026-12-04, after the test build). Not yet in the served tiles: the upload needs hfu's go.
 
+## E056: tile churn: what the code does today, and whether the budget takes detail back (issue 123, 2026-12-05)
+
+### Question
+Issue 123 reports drawn detail falling back to coarser tiles and up to 54 Mbps, and proposes measuring churn first. First hypothesis
+(read from the code, unverified when posed): `selectBudgetedTiles` counts a tile never loaded at a guess and a loaded one at its size, so
+tiles larger than guessed push the set over the budget just after they arrive and it falls back to their parents, even for a still
+camera, perhaps again and again.
+
+### The issue's premises against the code (main at 0e3cfb2, read)
+| the issue | the code |
+| --- | --- |
+| three.js, a splat library, spherical harmonics, depth sorting | none of these: an own WebGL2 custom layer; Surfel Block v6 records have no harmonics; the layer sorts nothing |
+| selection own or a library's; SSE thresholds | own (`mixed-selection.ts`). No SSE: a tile is refined where its nearest point is seen at the next zoom, nearest first, while 40 MB and 4 M splats allow (`?budget=`, `?splats=`) |
+| path B: the cache evicts a tile on screen | not in this code: the caches (streamer, GPU) only hold and drop tiles that are not drawn; a tile leaves the screen only because a selection leaves it out. In mixed mode a partial hand-over keeps the old tile until its replacements arrive |
+| two budgets, a cushion of recent tiles (proposal 2) | partly there: the drawn budget (40 MB), the streamer's 64 recent tiles (32 single zoom; counted in tiles, not bytes), 32 MB of GPU buffers (E055) |
+| hysteresis (proposal 3), minimum holding time | none |
+| CPU copies after upload (proposal 9) | yes: a held or recent tile keeps its records in the page besides its GPU buffers (E055 change 2) |
+| disposal on eviction (proposal 9) | GPU buffers are deleted when they leave the retained list |
+| request restraint (proposal 10) | at most 6 loads, the view's first, stale ones aborted (E050); no pause while moving |
+| pixel ratio cap (proposal 10) | none (MapLibre's default); 1 only for the frame renderer |
+| a fixed budget by URL (proposal 11) | `?budget=`, `?splats=`, `?gpucache=`; nothing lowers them by itself, also not after a lost context |
+
+### The hypothesis, replayed off the browser
+`npm run simulate:selection` runs the page's own selection with the real tile sizes of the local `nagasaki-d27` archive (read from its
+directories), for E055's ten views: select, "load" the set, select again until it no longer changes. Flat ground at 0 m (no terrain),
+so the sets are not the browser's; no motion within a view; 40 MB.
+
+| viewport, arrivals between two selections | first set over 40 MB | detail taken back (loaded, then replaced by a coarser tile) | fetched for the final sets | settles |
+| --- | ---: | ---: | --- | --- |
+| 1024 x 768, all | 0 of 10 views (7.7 to 29.1 MB) | 0 | 216.8 of 216.8 MB | all, 2 to 4 selections |
+| 1920 x 1080, all | 3 of 10 (41.5, 42.0, 45.1 MB) | 14 tiles, 18.4 MB | 375.2 for 339.0 MB (11 % more) | all, 2 to 4 |
+| 1920 x 1080, 6 at a time | | 6 tiles, 8.0 MB | 347.3 for 339.0 MB (2.5 % more) | all, 7 to 10; in 4 views a set came back after another |
+| 1920 x 1080, all, one page through 16 views | | 18 tiles, 23.5 MB | 270.1 MB | all; a view seen again settled on the same set |
+
+### Reading
+- **Confirmed in part.** Where the budget binds, guesses below the real sizes make the selection load more than the budget and then take
+  detail back to parents; the parents are fetched besides.
+- **Not confirmed: endless oscillation.** Sizes learned are never forgotten, so the changes for a camera run out: every view settled. With
+  few arrivals between selections a set can come back once or more on the way.
+- **The opposite also happens:** guesses above the real sizes leave detail out at first and add it later (sasebo z16: 12.6 to 31.1 MB).
+- **At 1024 x 768 the budget does not bind** in these views (E055 saw 7.7 to 29.1 MB), so this path cannot act there.
+- **A still camera needs a trigger.** The viewer selects again at the end of a move and when terrain tiles arrive, not when splat tiles
+  arrive. So a fall back can show a moment after a move (terrain still arriving, the zoom keeper's easing) with the camera at rest; E055's
+  still views at 1024 x 768 applied no set at all.
+- Whether this is what hfu sees, and how much of 54 Mbps is churn, is not shown by this: it needs the browser, with terrain and motion.
+
+### How it is measured in the browser
+With `?measure=1`, `demo/src/churn.ts` records every fetch, every tile the streamer stops holding (compared four times a second), and
+every set handed to the layer with its bytes, splats, cause (`start`, `move`, `dem`) and whether the camera had moved; each tile that
+leaves the drawn set is marked coarser, finer or gone, and whether its ground is still in view. `dorayaki.churn.summary(since)` gives
+fetches, fetched again, churn (asked again within 30 s of a drop) and the rest. `scripts/e056-churn.js` runs E055's ten views, each held
+10 s after it is complete, then A and B three times, against `serve:throttled`; `nudge` turns each view by half a degree. A set handed to the
+layer may still show tiles of an earlier view while replacements arrive, so detail taken back is counted from one choice to the next.
+GPU uploads are E055's script.
+
+### In the browser (2026-12-05, 22:54 to 23:23 JST)
+The stage 4 archive `dorayaki-nagasaki-s5.pmtiles` (66,578,290,528 B, SHA-256 `f03c43ce…`, datasets.md; stars served the same tile that
+minute) over `serve:throttled` at 4 MB/s and 0.1 s, headless Brave with an empty profile (`scripts/e055-run.mjs --module
+/scripts/e056-churn.js`), the basemap and terrain from stars, aalto (M1, 8 GB) after the rebuild had ended.
+
+**The fixed moves** (`run`: ten views, then A and B three times), per run:
+
+| viewport | fetched | fetched again | asked again within 30 s of a drop | taken back by a choice, camera moved / still | drawn at most |
+| --- | ---: | ---: | ---: | --- | ---: |
+| 1920 x 1080, 2 runs | 422 and 423 tiles, 337 and 338 MB | 73, 61.2 MB | 0 | 53 tiles, 44.2 MB / 0, in both | 44.3 MB |
+| 1024 x 768, 1 run | 247, 211 MB | 44, 40.5 MB | 0 | 26, 22.6 MB / 0 | 29.1 MB |
+
+All the fetches made again were on the first return to A and B after the Nagasaki views (the streamer keeps 64 tiles). With the camera
+moving, "taken back" includes the ordinary change of detail between views (most of it going back from B to A); it is not churn by itself.
+No choice made for an unmoved camera took detail back: after the tiles arrive nothing asks for a new choice, and a set over the budget
+stays drawn.
+
+**A half degree** (`nudge`: each view held until complete, then the bearing turned by 0.5 degrees):
+
+| viewport | views drawn over 40 MB before the turn | loaded tiles taken back by the turn | fetched by the turn |
+| --- | ---: | --- | ---: |
+| 1920 x 1080, 2 runs | 5 of 10 (40.8 to 49.5 MB) | 26 and 28 tiles, 32.2 and 34.6 MB | 15.1 and 14.0 MB |
+| 1024 x 768, 1 run | 0 | none | 0 |
+
+Sasebo z15 went from 44.26 to 36.73 MB with 8 tiles (10.3 MB) replaced by coarser ones and nothing fetched; Sasebo z14 from 49.48 to
+41.85 MB (8 tiles, 10.0 MB).
+
+**So the hypothesis holds in the browser, in this form:** where the budget binds, the guesses let a view load more than the budget; it
+stays so while the camera rests; the next move, however small, takes the finest detail back at once. This matches what the issue
+describes (a picture once sharp turning coarse). It is not a repeated re-fetching: churn within 30 s was 0 in these moves, so they do
+not explain the issue's bandwidth. Not measured: frame times and memory, other machines, a hand-driven camera, tours, the view the issue's
+machine uses.
+
+### Decision
+No change of budget or hysteresis yet; one at a time, with hfu's go. The cause seen is a choice made on guessed sizes that a later choice
+corrects downward. First candidate: make the first choice right (a better guess for tiles not loaded: sizes known ahead, or a higher
+guess), and compare with the alternative of leaving drawn detail in place until the camera has moved enough (hysteresis).
+
 ## E057: follow, a flight along a line (2026-12-05, proposed)
 
 ### Question
