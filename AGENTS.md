@@ -274,6 +274,7 @@ scripts/generate-demo-tile.ts  writes one demo tile per synthetic tileset
 scripts/build-tiled.ts       the builder: scatter, tile jobs, gather, archive
 scripts/produce-opennagasaki.sh  Open Nagasaki sheets -> build:tiled, with a run report
 scripts/opennagasaki/        the downloader (fetch.py: holds while the origin is down), downloader.sh (start, stop, status, watcher), health.py (judged by the last successful file)
+scripts/world/rotterdam/     AHN5 37HN1: download.sh, convert.py (PDAL: crop, UTM 31N), build.sh
 scripts/ops/                 stage.sh (a stage's phases), build-progress.py, upload-archive.sh and verify-served.py (replacing a served archive)
 scripts/shots/shipyards.py   E036: the waypoints of the shipyards tour -> demo/shots/shipyards.json (python3; joined tracks, heights from the splats)
 scripts/video-plan.ts        E039: frame times of a tour video; scripts/video-frames.ts the frames' receiver; scripts/shots/shipyards-video.py the shipyards video's clips and assembly

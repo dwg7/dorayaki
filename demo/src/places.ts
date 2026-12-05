@@ -110,6 +110,16 @@ export const PLACES: readonly Place[] = [
     summary: "A local or test build.", attribution: "", note: "Colors are placeholders by point class, not photographed.",
     flags: { ...AREA, dem: "tiles/dorayaki-hk-central-dtm.pmtiles" },
   },
+  {
+    id: "bern-photo", title: "bern-photo", group: "world", published: false, dev: "tiles/bern-photo/tilejson.json",
+    summary: "A local or test build (E062: one swissSURFACE3D sheet of Bern, colored from the orthophoto).", attribution: "",
+    flags: { ...AREA, dem: "tiles/bern-dem/{z}/{x}/{y}.png", demmaxzoom: "16" },
+  },
+  {
+    id: "bern-class", title: "bern-class", group: "world", published: false, dev: "tiles/bern-class/tilejson.json",
+    summary: "A local or test build (E062: one swissSURFACE3D sheet of Bern, colored by point class).", attribution: "",
+    flags: { ...AREA, dem: "tiles/bern-dem/{z}/{x}/{y}.png", demmaxzoom: "16" },
+  },
 ];
 
 export const placeById = (id: string, places: readonly Place[] = PLACES): Place | undefined => places.find((p) => p.id === id);
