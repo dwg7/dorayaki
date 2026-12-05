@@ -7,5 +7,5 @@
     "types": [],
     "noEmit": true
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts", "../camera/**/*.ts"]
 }

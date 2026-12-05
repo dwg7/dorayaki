@@ -3142,6 +3142,57 @@ does not record range requests.
 ### Decision
 Keep. Overseas tilesets can be listed by their archive's address once uploaded; the site build is not changed until then.
 
+## E053: standing structures framed from their heights in the data; revisions in words (2026-12-04)
+
+### Question
+E046 left two weak moments in the compiled shipyards tour: between the Hario radio towers, which are not in the DEM (heights given by
+hand), and the arrival at Oshima, where the cranes came in at the frame's top edge. Can both become framing rules? And can a revision
+said in words ("lower", "slower", "from the other side") become changes of plan fields, recompiled and checked (director.md step 3)?
+
+### What was added
+- `subjects.*.structure` (`radius_m`, or `top_m`): the subject stands up from its ground. Its top is measured in the tiles
+  (`scripts/tile-tops.ts`: the 20th highest splat within the radius; `plan:compile --tiles`, default the linted tileset). The Hario
+  towers: 50 to 189 m; the Oshima cranes: -12 to 114 m.
+- A `travel` gazes at the middle of a standing subject, at its destination and at those in `look_on_the_way`, from 12 times its height
+  away, fully within 6 times (a track point `[lng, lat, alt, near_m, far_m]`). Such a gaze is never flatter than 83 degrees (the look-at
+  height lowers, the camera stays) and lets the point go sooner as it goes aside (gone at 101 degrees off ahead, not 155).
+- A travel's place may be passed at a share of a structure's height (`of`, `height_share`): the Hario gap at 0.5, no hand height.
+- `npm run measure:framing`: while near a standing target, where its middle, foot and top are in the frame. "Well framed": the middle
+  between 0.2 and 0.8 of the height, foot and top inside, the middle inside the width. No occlusion.
+- `npm run plan:revise -- <plan> "<beat|all> <word>; ..."` (`demo/src/plan-revise.ts`): `lower`, `higher`, `slower`, `faster`,
+  `closer`, `farther`, `other-side`; what changed in real values, and a warning when the turning passes 15 degrees per second. New plan
+  fields for it: `timing.pace` (the same flight stretched in time) and a travel's `clearance_m`.
+
+### Measurements
+Shipyards plan, local tileset, 1280x800; before is the E046 script, after the recompiled one (data in `data/e053/`).
+
+| | Before | After |
+| --- | --- | --- |
+| Hario towers within 1.5 km: well framed (of 135 to 137 s) | 0 s (middle at 0.03 of the height) | 47.5 s (0.37) |
+| Oshima cranes on the arrival (43 s within 1.5 km): well framed | 11 s (0.14) | 37 s (0.44) |
+| Oshima orbit and crane | well framed | unchanged |
+| Linter | 0 errors, 0 warnings, lowest 54.4 m | the same |
+| Tiles wanted | 3,572 (3,660 MB) | 3,657 (3,722 MB) |
+| Flight over the ground: acceleration, jerk, bearing rate max | 48.6 m/s², 934 m/s³, 14.0 deg/s | the same |
+| Pitch rate max in the second travel, flattest pitch | 2.0 deg/s, 76.3 deg | 4.3 deg/s, 83 deg |
+
+- A first version looked back at the towers after passing them, over land without data (1 linter error, 772 to 774 s); the sooner
+  release of points with their own reach removed it.
+- The flight log without ground reported 185 m/s² for a camera that had not moved: it does not keep the look-at height.
+  `measure:flight --dem-cache` plays over the D32 ground. One change made for that false jump was taken back.
+- Revisions on the shipyards plan, "3 slower; 6 lower; 7 other-side": the Sasebo orbit 134 to 178 s; the second travel's lowest planned
+  clearance 66 to 42 m; the Oshima orbit started from the other side makes the travel swing round to reach it (32.9 degrees per second,
+  warned). This revised plan was not linted and is not kept.
+
+### What it shows
+- Heights read from the splats are enough to frame towers and cranes without hand heights, at 62 MB more tiles for the flatter views.
+- A word is only a field change; whether the result flies well is the checks' to say, and `other-side` after a travel often will not.
+- Not seen on screen: the new tour was not rendered; occlusion and what the splats look like at these views are not measured.
+
+### Decision
+Proposed: the structure rules and the recompiled `demo/shots/shipyards-plan.json` are kept; the hand tour stays the default until hfu
+has seen both. Next: look at the two moments on screen; then the camera API (`documents/camera-api.md`).
+
 ## E054: a ledger of places, an entry page, and the viewer apart (2026-12-04)
 
 ### Question
@@ -3328,3 +3379,109 @@ views in the demo, and a view outside the test area. Nothing was uploaded.
 
 ### Decision
 Open: waiting for hfu's look at the test build (gate 2). A full rebuild and an upload each need hfu's go.
+
+## E057: follow, a flight along a line (2026-12-05, proposed)
+
+### Question
+Can a director plan say "fly along this line", and how does it fly on the route of hfu/murorantiles' scenic tour
+(documents/camera-api.md)?
+
+### Method
+- New motion `follow`: a line (`lines` in the plan), `framing.height_m` and `framing.pitch_deg`, optional `speed_mps`. It compiles into
+  one planned track: the line run back by the look-ahead (height x tan pitch), so the gaze starts at its start and ends at its end; the
+  camera on the same line behind; sampled every 5 m and smoothed by two 200 m box means. Camera height at each sample: the highest ground
+  from there to the look-ahead (and 200 m either way) plus the height, climbing at most 0.15, smoothed likewise. A new track field,
+  `level_gaze`, keeps the pitch while the camera climbs and sinks.
+- Case: the nine places of murorantiles' scenic tour (`demo/plans/muroran-scenic.json`), at the framing of its middle (530 m, 52 degrees:
+  zoom 16.3 on an 800 px canvas), `speed_mps` 45. `plan:compile` and `measure:flight` over the DEM (`--dem-cache data/dem`, 800 px).
+
+### Measurements
+
+| | duration | camera speed max | acceleration max | jerk max | bearing max | look-at speed max |
+| --- | --- | --- | --- | --- | --- | --- |
+| theirs (re-implemented 12-04, no terrain, no clearance loop) | 180 s | 233 m/s | 873 m/s² | 12,347 m/s³ | 19.0 deg/s | 45 m/s |
+| `follow` | 222 s | 45.5 m/s | 14.5 m/s² | 145 m/s³ | 8.2 deg/s | 45 m/s |
+
+- Without the first and last 5 s: horizontal acceleration at most 6.9 m/s² (99th percentile over all samples 5.8), vertical 2.4 m/s².
+  The larger figures lie at the start and the end of the track.
+- The camera stays at least 529 m over the ground under it (asked: 530 m); its height runs from 529 to 640 m above sea level.
+- The line passes 0 to 53 m from the nine places (1, 6, 37, 53, 36, 20, 16, 41, 0 m): the smoothing cuts corners. Look-at path 7.7 km.
+- Corners rounded as the player's `round_m` does (8 straight pieces), line sampled every 20 m: acceleration 40 m/s², jerk 403 (450 m,
+  55 degrees). Box means instead: 25 and 252; sampled every 5 m: 21 and 213.
+- Played in the viewer over the basemap and terrain at Muroran (no splats or buildings there); looked at near 0:15, 1:37 and 3:07; no
+  console errors.
+
+### Not checked
+The whole tour by eye; Muroran's buildings or any splats under it; the linter's data edge (no tileset); their railway and City Hall
+scenes; a line with a hairpin or one that crosses itself. Their figures are without terrain, ours with: the comparison is not of equal
+framing at every waypoint.
+
+### Decision
+Proposed: keep `follow` and `level_gaze`. Open: hfu's look at the motion; per-waypoint framing next if the fixed height is not enough.
+
+## E058: framing that changes along a follow (2026-12-05, proposed)
+
+### Question
+murorantiles gives each place its own zoom and pitch. Can a `follow` (E057) take a height and a pitch per place and still fly smoothly?
+
+### Method
+- `framing_at` in the motion: `{point, height_m?, pitch_deg?}` for points of the line, taken as the gaze reaches them, eased
+  (smoothstep) between, the ends not listed having the beat's. A framing that would make the camera advance less than 0.3 or more than
+  1.7 m per meter of gaze does not compile.
+- Two new track fields, values per path point: `leads_m` (look-ahead) and `drops_m` (camera height above the look-at point). A follow
+  with one framing is still written as before (`level_gaze`).
+- `demo/plans/muroran-framed.json`: their zoom and pitch at the nine places as heights and pitches on an 800 px canvas (391 to 782 m,
+  49 to 56 degrees), `speed_mps` 45. Measured as E057.
+
+### Measurements
+- First attempt: vertical acceleration 6.9 m/s² (constant framing: 2.4). With the speed also held under sqrt(2.5 m/s² / bend of the
+  path): 5.8, the rest at the places themselves, where the easing comes to rest and starts again over short pieces of line. With the
+  look-ahead and height also smoothed along the line (the E057 box means): 3.4.
+- Final: 224.5 s, camera at most 46.7 m/s, acceleration 21.5 m/s² (at the track's last two seconds; without the first and last 5 s:
+  horizontal 7.2, vertical 3.4), jerk 215 (71), bearing 8.0 deg/s, look-at at most 56 m/s (the look-ahead lengthening), at least 426 m
+  over the ground.
+- At the nine places, height and pitch against asked: within 6 m and 0.2 degrees, except the sixth (Muroran station): 397 m for 391,
+  53.2 degrees for 56 (400 m of line after the fifth, on a bend).
+- Constant framing (`muroran-scenic`): same flight figures as E057 (14.5 m/s², 8.2 deg/s, 222.4 s). Its heights changed by a few meters:
+  the ground is now taken as far as the gaze on the smoothed line, not a fixed count of samples.
+- Seen in the viewer at 0:03 and 2:21 (the station), basemap and terrain only; no console errors.
+
+### Not checked
+The whole tour by eye; side by side with murorantiles' own page; anything over splats or buildings. The acceleration at a planned
+track's start and end (the speed profile's first and last steps, all tracks) was not addressed.
+
+### Decision
+Proposed: keep `framing_at`, `leads_m`, `drops_m`. Open: hfu's look at it.
+
+## E059: eye, a camera stated by where it stands (2026-12-05, proposed)
+
+### Question
+murorantiles' City Hall scene places the camera itself (over a roof, 2 m over a plaza), which a look-at camera's shots did not say.
+Can the player and the director take such poses?
+
+### Method
+- Shot `eye`: `from` (default: where the camera is) and `to`, each `{lng, lat, alt, bearing, pitch}`, `rise_m` a parabola on the way.
+  Played as the player's usual camera: a look-at point on the view, where it meets the level of the ground under the eye, no nearer
+  than 100 m (nearer would pass the map's maximum zoom; it may then lie under the ground). A script with an eye owns the look-at height
+  also on a map without terrain.
+- Plan motion `eye`: after another eye beat the camera flies there, seconds from limits (10 m/s, 2.5 m/s², bearing 15 and pitch 10
+  deg/s, easeInOut); else it cuts and stands.
+- `demo/plans/muroran-cityhall.json`: their three poses (pitch 52, 0, 18; their 16 m hump on the way down), with pauses. Compiled over
+  the DEM lowered 2 m as the demo shows it; `--dem-shift 0` (new) for a page that does not lower it
+  (`demo/shots/muroran-cityhall-unshifted.json`).
+
+### Measurements
+- 52.5 s (theirs 9.5 s for the two moves). Camera at most 9.9 m/s, acceleration 2.3 m/s², jerk 32, pitch 8.3 deg/s.
+- In headless Brave, the renderer's own camera at four poses (approach, roof, middle of the way down, plaza) stood within 0.11 m in
+  height of the pose asked, same place and pitch.
+- At first the plaza pose did not: the demo's own camera clearance (15 m, for hand moves) lowered the pitch to 0 and lifted the camera
+  to 7.2 m. It is now off while a tour with an eye plays.
+- Without buildings in the basemap, the view 2 m over the plaza is one flat color; the approach shows the outlines and the name.
+
+### Not checked
+The scene with buildings (murorantiles' page); the way down against the roof's edge (the DEM holds no buildings, so the compiler and
+the linter cannot see it); a canvas much taller than 800 px (the 100 m look-at then asks for a higher zoom); MapLibre's own lift of a
+camera whose near plane meets terrain, on rougher ground.
+
+### Decision
+Proposed: keep `eye`. Open: how it looks with buildings.

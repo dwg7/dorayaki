@@ -5,9 +5,9 @@
  * from the moment the tour is planned, waits before playing until the link it measures can deliver everything in time, and keeps the
  * tour's tiles from being evicted while it plays. No DOM here: tested in test/tour-plan.test.ts.
  */
-import { visibleBounds, type View } from "./camera.js";
+import { visibleBounds, type View } from "../../camera/index.js";
 import { selectBudgetedTiles } from "./mixed-selection.js";
-import { buildTimeline, mapViewOf, sampleTimeline, type CameraState, type GroundAt, type Shot } from "./shot-player.js";
+import { buildTimeline, mapViewOf, sampleTimeline, type CameraState, type GroundAt, type Shot } from "../../camera/index.js";
 import type { TileAddress } from "../../src/tile-geometry.js";
 import type { TileIndex } from "./tile-index.js";
 

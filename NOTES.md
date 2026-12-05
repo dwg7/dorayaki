@@ -1029,6 +1029,12 @@ close in, left its small sample mostly above the screen; it now has its own star
 The first tileset served without a tile server: the page read the 912 MB archive with range requests and drew the start view in 4.0 to 5.8 s
 from page start (13 tile loads, 11 MB), in a hidden browser pane.
 
+## 2026-12-04: standing structures, and a jump that was not there (E053)
+
+The splats give the heights the DEM lacks: the Hario towers 50 to 189 m, the Oshima cranes -12 to 114 m. A gaze reaching far to a tower
+went on looking back at it after the pass, over land without data. `measure:flight` without ground reported 185 m/s² where only the
+look-at height had changed; with the ground (`--dem-cache`) the maximum was the unchanged 48.6 m/s².
+
 ## 2026-12-04: Hong Kong Central on the site
 
 Splats and terrain both read from Source Cooperative archives, no tile server. At zoom 16 the sheet stands alone on a flat dark plane with
@@ -1044,3 +1050,19 @@ to 130 MB, 32 MB by 20 to 35 MB. Quick moves back and forth abort tiles that are
 
 On the Inasa and Sotome test build the single-sheet dark and purple blocks are gone. Over all sheets the 95th percentile of the color
 step across sheet edges falls by about a quarter only, and the mean ground lightness drops by 2 L.
+
+## 2026-12-05: a line flown from its own corners kinks the camera (E057)
+
+With the look-at point several hundred meters ahead on the same line, every corner of a polyline shows as a step in the camera's velocity:
+rounded corners of 8 straight pieces gave 40 m/s² at 45 m/s, a line smoothed continuously and sampled every 5 m 21 m/s², the rest of that
+at the track's start and end (6.9 m/s² in between).
+
+## 2026-12-05: easing to rest at every waypoint bends a camera's path (E058)
+
+Height and look-ahead eased with a smoothstep between waypoints stop changing at each one; with pieces of line about 400 m long at 45 m/s
+that gave 5.8 to 6.9 m/s² vertically. Smoothing the two along the line gave 3.4, the places still within a few meters of what was asked.
+
+## 2026-12-05: the demo's clearance lifts a camera that is meant to be low (E059)
+
+`keepCameraClearance` acts on every move, also the player's: a tour's pose 2 m over a plaza was drawn from 7 m looking straight down.
+Off while a tour with an eye plays.
