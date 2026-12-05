@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cameraOfMapView, parseShotScript } from "../camera/index.js";
+import { cameraOfMapView, parseShotScript } from "michiyuki";
 import { keptTiles, nextRequests, planTour, waitBeforePlaying, type TourNeed } from "../demo/src/tour-plan.js";
 import type { TileAddress } from "../src/tile-geometry.js";
 

@@ -202,7 +202,7 @@ Current working commands (Node.js 22 or later):
 
 ```sh
 npm install
-npm run typecheck   # tsc --noEmit over src/, camera/, test/, scripts/, demo/src/
+npm run typecheck   # tsc --noEmit over src/, test/, scripts/, demo/src/
 npm test            # tsc into build-test/, then node --test
 npm run build       # tsc src/ into dist/
 npm run demo:tile   # write demo tiles (demo/tiles/{bridge,overhang,boundary,toy-gs}/18/x/y.mlt)
@@ -232,6 +232,10 @@ npm run produce:opennagasaki -- <name> <count | codes file>   # unzip Open Nagas
 
 Removed on 2026-11-27 (compaction; in Git at the tag `pre-compaction-2026-11-27`): `build:tileset`, `merge:tilesets`,
 `demo:numazu`, the finished `measure:*` and prototype scripts, `DORAYAKI_BLOCK_VERSION`, Surfel Block versions 4 and 5.
+
+The camera (director plans, shot scripts and their player, the flight log and the tour linter, `groundOf`) is the package
+`michiyuki`, from [dwg7/michiyuki](https://github.com/dwg7/michiyuki) at a Git tag (it was `camera/` here until 2026-12-05). To change
+it: a pull request there, `dist/` rebuilt and a new tag, then the tag in `package.json` here. The tools that read our DEM and tiles stay here.
 
 Current repository structure:
 
@@ -263,8 +267,6 @@ src/geodesy/transverse-mercator.ts  Transverse Mercator inverse (GRS80) with par
 src/geodesy/jprcs.ts         JGD2011 plane rectangular -> latitude/longitude (a preset of transverse-mercator.ts)
 src/geodesy/tile-frame.ts    TileFramer: plane point -> z17 tile and tile-local metres (E022)
 src/index.ts                 package entry point
-camera/schema/               JSON Schemas of the shot script and the director plan (test/schema.test.ts holds them to the types and the files)
-camera/                      the camera core (documents/camera-api.md, step 1; proposed): index.ts is the only import from outside, nothing in it imports outside (test/camera-core.test.ts); tour.ts the facade (compileTour, check, reviseTour); camera.ts the camera model; shot-player.ts and track-motion.ts; shot-control.ts the MapLibre control; director-plan.ts and plan-revise.ts; flight-log.ts and tour-lint.ts the checks; ground.ts (D32)
 test/*.test.ts               node:test test suites
 scripts/generate-demo-tile.ts  writes one demo tile per synthetic tileset
 scripts/build-tiled.ts       the builder: scatter, tile jobs, gather, archive
@@ -277,7 +279,7 @@ scripts/ground-dem.py        E048: a ground raster (EPSG:3857) -> Terrarium PNG 
 scripts/dem-terrain.ts       E044: MapLibre's terrain off the browser (the DEM zoom of a map zoom, bilinear, lowered 2 m) for the linter and the plan compiler; scripts/dem-decode.py decodes a Terrarium WebP tile
 scripts/compile-plan.ts      E044: plan:compile; scripts/measure-tour-demand.ts is lint:tour
 scripts/tile-tops.ts         E053: the ground and top of what stands near a point, from a tile directory (plan:compile --tiles)
-scripts/measure-framing.ts   E053: measure:framing; scripts/revise-plan.ts: plan:revise (camera/plan-revise.ts)
+scripts/measure-framing.ts   E053: measure:framing; scripts/revise-plan.ts: plan:revise (michiyuki's plan-revise.ts)
 scripts/build-site.ts        builds docs/: single-file index.html (JS+CSS inline), worker, synthetic tiles, shots
 scripts/serve-throttled.ts   E050: a local tile server with a slow shared link; scripts/e050-pan.js the camera moves run in the page
 scripts/pack-pmtiles.ts      E052: pack:dem
@@ -298,7 +300,7 @@ documents/demo.md            the demo, URL flags, modules, the Pages site, dark 
 documents/datasets.md        Numazu, Kawazu, Sasebo, Open Nagasaki: recipes, hosting, size and scale, size against 3D Tiles
 documents/decisions.md       decisions with reasons, open items (2026-11-21 onward, the compaction)
 documents/director.md        from human intent to camerawork: the merged design memo (2026-11-28) and its plan
-documents/camera-api.md     the camera as a product: our internal API, murorantiles' implementation, a proposed API (2026-12-04, nothing packaged)
+documents/camera-api.md     where the camera went: dwg7/michiyuki (2026-12-05)
 documents/lineage.md         where surfels and splats come from (1985 to 2024) and what Dorayaki can take from it
 documents/world.md           open point clouds beyond Japan (2026-11-30): sources, what was checked, approaches and a ranked shortlist
 EXPERIMENTS.md               experiments E001, E002, ...: question, measurements, decision
