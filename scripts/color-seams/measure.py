@@ -2,7 +2,6 @@
 sampled points that leave the sRGB gamut, mean lightness shift. Run from /Volumes/dorayaki/data/e051."""
 import os, json, math, numpy as np
 from lib import *
-E='/Volumes/dorayaki/data/e051'
 J=json.load(open(f'{E}/color-offsets.json')); F=J['field']
 offs=np.load(f'{E}/offsets.npy')
 field=np.fromfile(f'{E}/color-field.i8',np.int8).reshape(F['height'],F['width'],3).astype(np.float32)*F['unit']
@@ -22,7 +21,7 @@ def edges(M,c_):
         I.append(i[keep]); Jx.append(j[keep])
     I=np.concatenate(I); Jx=np.concatenate(Jx)
     sw=S[I]>S[Jx]; I,Jx=np.where(sw,Jx,I),np.where(sw,I,Jx)
-    pk=S[I]*4096+S[Jx]; d=V[I]-V[Jx]; w=np.minimum(W[I],W[Jx])
+    pk=S[I]*SHEETS+S[Jx]; d=V[I]-V[Jx]; w=np.minimum(W[I],W[Jx])
     o=np.argsort(pk,kind='stable'); pk,d,w=pk[o],d[o],w[o]
     u,st=np.unique(pk,return_index=True); en=np.append(st[1:],len(pk))
     out=[np.linalg.norm(np.median(d[a:b],0)) for a,b in zip(st,en) if b-a>=3 and w[a:b].sum()>=200]

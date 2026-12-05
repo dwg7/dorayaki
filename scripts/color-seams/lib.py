@@ -1,7 +1,11 @@
 """E051 shared pieces: reading a z17 tile's shards, local ground, CIELAB."""
 import os, math, numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
-SHARDS='/Volumes/dorayaki/data/tiled-work/nagasaki-d27/shards'
+# Where to read and write: the defaults are the first run (2026-12-04, nagasaki-d27); a later stage sets the three variables.
+E=os.environ.get('E051_DIR','/Volumes/dorayaki/data/e051')
+SHARDS=os.environ.get('E051_SHARDS','/Volumes/dorayaki/data/tiled-work/nagasaki-d27/shards')
+CODES=os.environ.get('E051_CODES','/Volumes/dorayaki/data/d27/nagasaki-s4.codes')
+SHEETS=8192   # sheet indices in the cell keys: a codes list may hold up to this many
 DT=np.dtype([('e','<f4'),('s','<f4'),('u','<f4'),('r','u1'),('g','u1'),('b','u1'),('k','u1'),('z','<u2')])
 if DT.itemsize!=16:
     DT=np.dtype([('e','<f4'),('s','<f4'),('u','<f4'),('r','u1'),('g','u1'),('b','u1'),('k','u1')])

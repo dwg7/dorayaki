@@ -3377,8 +3377,27 @@ The edge figures are in-sample: the offsets were fitted to these edges.
 The Sasebo north-south strips (outside the test area; the preview images show little change there), quarries and fields as control
 views in the demo, and a view outside the test area. Nothing was uploaded.
 
+### Full rebuild with stage 4 (2026-12-04 to 12-05)
+hfu chose to build the correction together with the next stage. The statistics, offsets and field were computed again from all shards of
+the new work area (45,169 z17 tiles, 4,669 sheets; 51 min for `p0.py` with 3 workers) and the whole area was built with them
+(documents/datasets.md, stage 4).
+
+| measure (all sheets) | result |
+| --- | --- |
+| step across sheet edges, dE76 median / 95th, ground (5,320 edges) | 3.0 / 14.9 to 1.4 / 10.1: 95th down 32 % (target halved, not met) |
+| the same, raised (14,902 edges) | 2.1 / 13.8 to 1.8 / 10.8: down 22 % |
+| ground-to-raised contrast per 1 km block (2,965 blocks) | median 15.4 to 15.1 dE; per block change 9 % median, 32 % at the 90th, 33 % of blocks over 15 % |
+| points outside sRGB (every 20th tile, 135 M sampled) | 0.42 % (0.08 % by more than 8 levels) |
+| mean lightness shift | ground -2.0, middle -1.4, raised +0.3 |
+
+No sheet reached a clamp; the largest raised offset is dL -25.0 (`01KF7113`, Isahaya-Omura), then -20.1 and -18.5 in the same project
+(why was not examined).
+
+Seen in the local demo on the built tiles: Mt. Inasa without the dark squares; the Shimabara peninsula, Unzen and Hirado drawn with no
+dark or tinted sheet rectangle noticed at map zoom 11 to 14 (a quick look at four views). Sotome, the Sasebo strips and the control views were not looked at again.
+
 ### Decision
-Open: waiting for hfu's look at the test build (gate 2). A full rebuild and an upload each need hfu's go.
+Kept for the stage 4 build (hfu, 2026-12-04, after the test build). Not yet in the served tiles: the upload needs hfu's go.
 
 ## E057: follow, a flight along a line (2026-12-05, proposed)
 

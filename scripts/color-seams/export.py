@@ -1,7 +1,7 @@
 """E051: write the tables the builder reads (DORAYAKI_COLOR_OFFSETS): the sheet offsets of p1.py and the regional field at the chosen
 strength, clamped, as signed bytes of 0.1 Lab units. Run after p0.py and p1.py: python3 export.py [strength, default 0.5]."""
-import sys, json, math, numpy as np
-E='/Volumes/dorayaki/data/e051'
+import os, sys, json, math, numpy as np
+E=os.environ.get('E051_DIR','/Volumes/dorayaki/data/e051')
 strength=float(sys.argv[1]) if len(sys.argv)>1 else 0.5
 offs=np.load(f'{E}/offsets.npy')
 c=np.load(f'{E}/cells.npz'); m=c['cls']==2
