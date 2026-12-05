@@ -1,6 +1,8 @@
 # The camera as its own repository (2026-12-05, proposed)
 
-A proposal for hfu to decide. Nothing here has been done. It follows [camera-api.md](camera-api.md), step 4.
+A proposal, written for hfu to decide. hfu decided on 2026-12-05: [dwg7/michiyuki](https://github.com/dwg7/michiyuki) was created and
+tagged `v0.1.0`, and Dorayaki depends on it (steps 2 and 3; the Muroran plans and shots stayed here as well). Steps 4 and 5 are open.
+The text below is as proposed. It follows [camera-api.md](camera-api.md), step 4.
 
 ## Recommendation
 

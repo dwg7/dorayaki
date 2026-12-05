@@ -21,7 +21,7 @@ import { join } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
 
 import { renderTiles, type Image, type TileInstances, type View } from "../demo/src/cpu-render.js";
-import { visibleBounds } from "../camera/index.js";
+import { visibleBounds } from "michiyuki";
 import { selectMixedTiles } from "../demo/src/mixed-selection.js";
 import { viewTiles } from "../demo/src/tile-view.js";
 import { decodeSurfelTileWithLevels } from "../demo/src/decode-tile.js";
