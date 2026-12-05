@@ -9,6 +9,8 @@ import { tileLatitude, tileLongitude, tileWidthMetres, type TileAddress } from "
 import { DEMO_TILESETS, isDemoTileset, tilesetTiles, tileUrlPath, type DemoTileset } from "./demo-tile.js";
 import { fetchTilesBytes } from "./load-tile.js";
 import { Protocol } from "pmtiles";
+import { FieldRecord, resourceKind } from "./field-record.js";
+import { attachRecorder } from "./record-page.js";
 import { isPmtilesUrl, loadPmtiles, pmtilesHref } from "./pmtiles-source.js";
 import { loadTileJson, tileUrl, type TileSource } from "./tilejson.js";
 import { decodeSizeTable, type SizeTable } from "./size-table.js";
@@ -236,7 +238,16 @@ interface LoadedTile {
 }
 
 /** E056 (`?measure=1`): tiles fetched, dropped, and leaving the drawn set (churn.ts), in `dorayaki.churn`. */
-const churn = new URLSearchParams(location.search).get("measure") === "1" ? new ChurnLedger() : undefined;
+const recordFlag = new URLSearchParams(location.search).get("record") === "1";
+const churn = new URLSearchParams(location.search).get("measure") === "1" || recordFlag ? new ChurnLedger() : undefined;
+/** `?record=1` (documents/recording.md): ordinary use on a real machine, saved by the user as a file; field-record.ts. */
+const record = recordFlag ? new FieldRecord() : undefined;
+const splatMarks = ["/dorayaki-", external?.template.split("#")[0]!.split("{")[0] ?? ""];
+if (record && typeof PerformanceObserver !== "undefined") {
+  new PerformanceObserver((list) => {
+    for (const e of list.getEntries() as PerformanceResourceTiming[]) record.resource(resourceKind(e.name, splatMarks), e);
+  }).observe({ type: "resource", buffered: true });
+}
 /** Load-time measurements, summed over every tile loaded (E001 in EXPERIMENTS.md). */
 const timings = { fetchMs: 0, decodeMs: 0, classMs: 0, classSplats: 0 };
 /** Each set handed to the layer: when (ms since the page started), zoom, tiles, bytes (`dorayaki.deliveries`). */
@@ -312,7 +323,16 @@ async function loadTile(tile: TileAddress, signal?: AbortSignal): Promise<Loaded
   const t0 = performance.now();
   // Tiles listed from TileJSON bounds may not exist (204/404); those come back as null.
   (e050 as { noteStart?: (url: string) => void }).noteStart?.(urlOf(tile));
-  const [bytes] = external?.read ? [await external.read(tile, signal)] : await fetchTilesBytes([urlOf(tile)], signal, { allowMissing: external !== undefined });
+  let fetched: Array<Uint8Array | null>;
+  try {
+    fetched = external?.read ? [await external.read(tile, signal)] : await fetchTilesBytes([urlOf(tile)], signal, { allowMissing: external !== undefined });
+  } catch (e) {
+    record?.request(sizeKey(tile), t0, performance.now(), 0, signal?.aborted ? "aborted" : "failed");
+    if (!signal?.aborted) record?.event(performance.now(), `failed ${sizeKey(tile)}: ${e instanceof Error ? e.message : String(e)}`);
+    throw e;
+  }
+  const [bytes] = fetched;
+  record?.request(sizeKey(tile), t0, performance.now(), bytes?.byteLength ?? 0, bytes ? "ok" : "missing");
   timings.fetchMs += performance.now() - t0;
   e028.fetches.push({ key: sizeKey(tile), startMs: Math.round(t0), endMs: Math.round(performance.now()), bytes: bytes?.byteLength ?? 0 });
   if (!bytes) { external?.index.markMissing(tile); return null; } // D25: the server has no such tile; the selection stops asking for it
@@ -343,6 +363,7 @@ map.on("load", () => {
   // E059: set while a tour with an `eye` shot plays: such a camera stands where the tour says, metres over a square, and the demo's
   // camera clearance (for hand moves) must not lift it.
   let eyeTourPlaying = false;
+  let tourPlaying = false; // for `?record=1`
   const tuneFrom = (useUrl: boolean) => {
     const get = (name: string, fallback: number): number => {
       const raw = useUrl ? flag(name, tileset) : (placeById(tileset)?.flags?.[name] ?? null);
@@ -844,6 +865,7 @@ map.on("load", () => {
           }, 100);
         };
         const start = (): void => {
+          tourPlaying = true;
           console.info(`shots: playing ${script.shots.length} shot(s) from ${url}`);
           eyeTourPlaying = script.shots.some((s) => s.type === "eye");
           stop = playShots(map, script, {
@@ -859,6 +881,7 @@ map.on("load", () => {
               control.show({ kind: "playing", index, count: script.shots.length, type: script.shots[index]!.type, time: t, duration: d, rate: stop?.rate() ?? control.rate });
             },
             onEnd: (reason) => {
+              tourPlaying = false;
               stop = undefined;
               eyeTourPlaying = false;
               endRoute();
@@ -958,6 +981,36 @@ map.on("load", () => {
     encodedBytes: loaded.reduce((n, t) => n + t.byteLength, 0),
     fetchMs: timings.fetchMs, decodeMs: timings.decodeMs, uploadMs: layer.uploadMs, gpu: layer.gpu,
   });
+  if (record) {
+    const mb = (n: number): number => +(n / 1e6).toFixed(2);
+    attachRecorder(record, {
+      map,
+      splatMarks,
+      group: () => `${tourPlaying ? "tour" : "hand"}-${map.getTerrain() ? "terrain" : "flat"}`,
+      sample: () => {
+        const c = map.getCenter(), canvas = map.getCanvas();
+        const heap = (performance as { memory?: { usedJSHeapSize: number } }).memory;
+        const splats = loaded.reduce((n, t) => n + t.count, 0);
+        return {
+          camera: [+c.lng.toFixed(5), +c.lat.toFixed(5), +map.getZoom().toFixed(2), +map.getBearing().toFixed(1), +map.getPitch().toFixed(1)],
+          tour: tourPlaying, terrain: Boolean(map.getTerrain()), visible: document.visibilityState === "visible",
+          cssSize: [canvas.clientWidth, canvas.clientHeight], pixels: [canvas.width, canvas.height], devicePixelRatio,
+          drawnTiles: loaded.length, drawnMB: mb(loaded.reduce((n, t) => n + t.byteLength, 0)), drawnSplats: splats,
+          // The splat layer's buffer data (13 bytes a splat) drawn and retained; not what the driver or the basemap take.
+          splatBufferMB: mb(splats * 13), retainedBufferMB: mb(layer.retainedSize.bytes),
+          heldTileMB: mb(streamer.residents().reduce((n, r) => n + r.data.byteLength, 0)),
+          ...(heap ? { jsHeapMB: mb(heap.usedJSHeapSize) } : {}),
+          inflight: streamer.inflightCount, active: streamer.activeCount, layerCpuMs: layer.lastRenderMs === undefined ? null : +layer.lastRenderMs.toFixed(2),
+        };
+      },
+      info: () => ({
+        address: location.href, tileset, budgetMB, budgetSplats, gpuCacheMB, gpu: layer.gpu, userAgent: navigator.userAgent,
+        screen: [screen.width, screen.height], devicePixelRatio, cpuThreads: navigator.hardwareConcurrency,
+        deviceMemoryGB: (navigator as { deviceMemory?: number }).deviceMemory ?? null,
+      }),
+      extra: () => ({ churn: churn!.summary(0) }),
+    });
+  }
   (window as unknown as { dorayaki: unknown }).dorayaki = {
     deliveries, e028, e050, churn,
     map, get layer() { return layer; }, get loaded() { return loaded; }, timings, report, measureFrames, holeFraction, refresh,
