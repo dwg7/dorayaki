@@ -217,6 +217,7 @@ npm run measure:framing -- <tileset dir> <shots.json> <targets.json> [--range 15
 npm run serve:throttled -- <archive.pmtiles> [--port 8090] [--mbps 4] [--latency 0.1] [--slots 0] [--log out.jsonl]   # E050: the archive as z/x/y over one slow link shared by the responses in flight (HTTP/1.1, 127.0.0.1 only), for loading tests without the origin; scripts/e050-pan.js holds the measured camera moves, scripts/e050-view.js one ordinary viewing for the origin
 npm run pack:dem -- <tiles dir> <out.pmtiles> [--attribution "..."]   # E052: ground-dem.py's Terrarium tiles into one PMTiles archive; a tileset or `?dem=` address ending in .pmtiles is read by the page with range requests (serve:throttled answers them at /archive.pmtiles)
 npm run simulate:selection -- <archive.pmtiles> [--budget 40] [--size 1024x768] [--batch 0] [--guess mean]   # E056, E060 (how an unloaded tile is counted: mean, high-default, high, p90, max, exact): replays the budgeted selection off the browser with an archive's tile sizes (directories only): does it take back detail it has loaded; in the browser, scripts/e056-churn.js runs fixed camera moves and reads dorayaki.churn (`?measure=1`)
+npm run pack:sizes -- <archive.pmtiles> <out.sizes>   # E061 (prototype): every tile's size from the directories, for the demo's `?sizes=<url>`
 npm run measure:entropy -- <tiles dir of one zoom> [sample]   # E041: bits a splat if entropy coded (deflate, brotli, columns), lossless against version 6
 npm run video:plan -- <shots.json> <out plan.json> [--seconds 60] [--fps 30] [--segments from-to:seconds,...]   # E039: the tour second of each video frame (faster where little happens, slower in turns), whole or in clips
 npm run video:frames -- <out dir> [--port 8010]   # E039: the receiver of the demo's frame renderer (?render=<plan.json>&shots=...); scripts/shots/shipyards-video.py joins the clips (documents/demo.md)
@@ -284,6 +285,7 @@ scripts/measure-framing.ts   E053: measure:framing; scripts/revise-plan.ts: plan
 scripts/build-site.ts        builds docs/: single-file index.html (JS+CSS inline), worker, synthetic tiles, shots
 scripts/serve-throttled.ts   E050: a local tile server with a slow shared link; scripts/e050-pan.js the camera moves run in the page
 scripts/pack-pmtiles.ts      E052: pack:dem
+scripts/pack-sizes.ts        E061: pack:sizes (demo/src/size-table.ts)
 scripts/simulate-selection.ts E056: simulate:selection; scripts/e056-churn.js the camera moves for the churn record
 scripts/measure-codec.ts     codec timing in Node
 scripts/e055-reload.js, e055-run.mjs, e055-webkit.swift   E055: fetch and upload counts of camera moves, in headless Brave or WKWebView

@@ -1083,3 +1083,9 @@ camera by half a degree chose again with the real sizes and replaced 26 to 28 ti
 Replayed on the stage 4 archive's tile sizes, every higher guess for an unloaded tile ended the first choice's overshoot of 40 MB by
 loading far less (1920 wide: 198 to 218 MB over ten views against 338 MB with sizes known ahead). With known sizes no view went over.
 A table of all 61,786 tile sizes to 8 KiB is 55 KB gzipped.
+
+## 2026-12-06: with tile sizes known ahead the budget holds in the viewer (E061)
+
+With a side file of the stage 4 archive's tile sizes (`?sizes=`, local only) no still view of ten drew over 40 MB (without it five, up to
+49.5 MB at 1920 x 1080 and 59.8 MB at 2560 x 1440), and a half-degree turn took back 8 tiles instead of 22 (20 instead of 83 at 2560).
+The fixed moves fetched 4 % fewer bytes; re-fetches did not change.
