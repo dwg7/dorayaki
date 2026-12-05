@@ -3,9 +3,11 @@
  * are scripted and do not depend on a pane being on screen (a hidden pane gets one animation frame a second).
  *
  *   BROWSER=<executable> node scripts/e055-run.mjs <page url> <function> '<options json>' [--runs n] [--out file.json]
+ *     [--module /scripts/e056-churn.js] [--size 1920x1080]
  *
+ * `--module` names another script with such functions, `--size` the window (default 1024 x 768).
  * Each run is a new browser with an empty profile (so an empty HTTP cache) in a temporary directory, removed afterwards. `BROWSER`
- * defaults to Brave. The window is 1024 x 768 CSS pixels.
+ * defaults to Brave.
  */
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -17,7 +19,8 @@ const opt = (name, fallback) => {
   const i = args.indexOf(`--${name}`);
   return i >= 0 ? args.splice(i, 2)[1] : fallback;
 };
-const runs = Number(opt("runs", "1")), out = opt("out", "");
+const runs = Number(opt("runs", "1")), out = opt("out", ""), module = opt("module", "/scripts/e055-reload.js");
+const [width, height] = opt("size", "1024x768").split("x").map(Number);
 const [url, fn, options = "{}"] = args;
 if (!url || !fn) { console.error("usage: node scripts/e055-run.mjs <page url> <function> '<options json>' [--runs n] [--out file.json]"); process.exit(1); }
 const browser = process.env.BROWSER ?? "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser";
@@ -25,7 +28,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function once(label) {
   const profile = mkdtempSync(join(tmpdir(), "e055-"));
-  const child = spawn(browser, ["--headless=new", `--user-data-dir=${profile}`, "--remote-debugging-port=0", "--window-size=1024,768",
+  const child = spawn(browser, ["--headless=new", `--user-data-dir=${profile}`, "--remote-debugging-port=0", `--window-size=${width},${height}`,
     "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
   try {
     const port = await new Promise((resolve, reject) => {
@@ -51,14 +54,14 @@ async function once(label) {
       return r.result.result.value;
     };
     await send("Runtime.enable");
-    await send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false });
+    await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
     await send("Page.navigate", { url });
     for (let i = 0; ; i++) {
       await sleep(500);
       if (await evaluate("!!window.dorayaki && window.dorayaki.deliveries.length > 0").catch(() => false)) break;
       if (i > 360) throw new Error(`the page delivered no tiles in 3 minutes: ${errors.join("; ")}`);
     }
-    const result = await evaluate(`import('/scripts/e055-reload.js').then((e) => e[${JSON.stringify(fn)}](${JSON.stringify(label)}, ${options}))`);
+    const result = await evaluate(`import(${JSON.stringify(module)}).then((e) => e[${JSON.stringify(fn)}](${JSON.stringify(label)}, ${options}))`);
     const gpu = await evaluate("window.dorayaki.layer.gpu");
     ws.close();
     return { ...result, gpu, errors };
@@ -66,7 +69,8 @@ async function once(label) {
     const gone = new Promise((r) => child.once("exit", r));
     child.kill();
     await Promise.race([gone, sleep(5000)]);
-    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+    // The browser's helpers may still be writing into the profile: leaving it in the temporary directory must not lose the run.
+    try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }); } catch (e) { console.error(`profile left behind: ${e.message}`); }
   }
 }
 

@@ -171,6 +171,19 @@ export class TileStreamer<T> {
     }
   }
 
+  private chosen: readonly TileAddress[] = [];
+  /** E056: the tiles the last change of the selection asked for. */
+  selection(): readonly TileAddress[] {
+    return this.chosen;
+  }
+
+  /** E056: every tile held with its data, in the present set or kept after it. */
+  residents(): Array<StreamedTile<T>> {
+    const all = new Map<string, StreamedTile<T>>();
+    for (const m of [this.recent, this.held]) for (const [k, r] of m) if (r) all.set(k, r);
+    return [...all.values()];
+  }
+
   /** Tiles kept besides the cache until `protect` is called again (E029: the tiles of a tour that is playing). */
   private protectedKeys = new Set<string>();
   protect(keys: Iterable<string>): void {
@@ -351,18 +364,19 @@ export class TileStreamer<T> {
 
   /**
    * Ask for the tiles of the zoom selected for `displayZoom` that intersect `bounds`; when there are more than `limit`,
-   * keep those nearest to `centre` (the point the map looks at; default: the centre of `bounds`).
+   * keep those nearest to `centre` (the point the map looks at; default: the centre of `bounds`). True when the set asked for changed.
    */
-  update(displayZoom: number, bounds: LngLatBoundsArray, centre?: LngLatArray): void {
+  update(displayZoom: number, bounds: LngLatBoundsArray, centre?: LngLatArray): boolean {
     const wanted = this.opts.select
       ? this.opts.select(displayZoom, bounds)
       : viewTiles(this.opts.candidates, selectZoom(this.zooms, displayZoom), bounds, this.limit, centre);
     const zoom = this.opts.select ? Math.max(-Infinity, ...wanted.map((t) => t.z)) : selectZoom(this.zooms, displayZoom);
     const signature = wanted.map(key).join(",");
-    if (signature === this.lastSignature) return;
+    if (signature === this.lastSignature) return false;
     this.lastSignature = signature;
     const generation = ++this.generation;
     this.presentKeys = new Set(wanted.map(key));
+    this.chosen = wanted;
     let done = 0;
     this.opts.onProgress?.({ zoom, wanted: wanted.length, done });
 
@@ -409,5 +423,6 @@ export class TileStreamer<T> {
       this.opts.onReady(this.shown, zoom);
     });
     this.pump(); // E050: what the new set no longer wants leaves the queue; its own tiles go first
+    return true;
   }
 }

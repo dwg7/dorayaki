@@ -33,6 +33,7 @@ import { formatMegabytes, formatSplats, formatTiles } from "./status-format.js";
 import { applyLayoutC, type LayoutC } from "./layout-c.js";
 import { mountPlacePanel } from "./place-panel.js";
 import { placeById, tilesetUrls } from "./places.js";
+import { ChurnLedger } from "./churn.js";
 import { selectBudgetedTiles, selectMixedTiles } from "./mixed-selection.js";
 import { visibleBounds, type View } from "michiyuki";
 import type { LngLatBoundsArray } from "./tile-view.js";
@@ -233,6 +234,8 @@ interface LoadedTile {
   guessed?: boolean;
 }
 
+/** E056 (`?measure=1`): tiles fetched, dropped, and leaving the drawn set (churn.ts), in `dorayaki.churn`. */
+const churn = new URLSearchParams(location.search).get("measure") === "1" ? new ChurnLedger() : undefined;
 /** Load-time measurements, summed over every tile loaded (E001 in EXPERIMENTS.md). */
 const timings = { fetchMs: 0, decodeMs: 0, classMs: 0, classSplats: 0 };
 /** Each set handed to the layer: when (ms since the page started), zoom, tiles, bytes (`dorayaki.deliveries`). */
@@ -300,6 +303,7 @@ async function loadTile(tile: TileAddress, signal?: AbortSignal): Promise<Loaded
   e028.fetches.push({ key: sizeKey(tile), startMs: Math.round(t0), endMs: Math.round(performance.now()), bytes: bytes?.byteLength ?? 0 });
   if (!bytes) { external?.index.markMissing(tile); return null; } // D25: the server has no such tile; the selection stops asking for it
   tileSizes.set(sizeKey(tile), bytes.byteLength);
+  churn?.fetch(performance.now(), sizeKey(tile), bytes.byteLength);
   const t1 = performance.now();
   {
     const packed = packSurfelTile(bytes); // no Splat objects: the records go to the GPU as they are
@@ -666,6 +670,11 @@ map.on("load", () => {
       deliveries.push({ ms: Math.round(performance.now()), zoom, tiles: set.length, bytes: set.reduce((n, x) => n + x.data.byteLength, 0) });
       loaded = set.map((x) => x.data);
       for (const t of loaded) e050.shown.add(sizeKey(t.tile));
+      if (churn) {
+        const view = visibleBounds(currentView());
+        churn.set(performance.now(), loaded.map((t) => ({ tile: t.tile, bytes: t.byteLength, splats: t.count })), chosenFor.camera, chosenFor.cause,
+          (t) => !(tileLongitude(t, 1) <= view[0] || tileLongitude(t, 0) >= view[2] || tileLatitude(t, 0) <= view[1] || tileLatitude(t, 1) >= view[3]));
+      }
       layer.setTiles(loaded.map((t) => ({ tile: t.tile, packed: t.packed, ...(t.classes ? { classes: t.classes } : {}), levels: t.levels })));
       // The tiles keep their data: the cache may hand one over again after the layer has freed its buffers (E055).
       const bytes = loaded.reduce((n, t) => n + t.byteLength, 0);
@@ -682,7 +691,9 @@ map.on("load", () => {
   }, 100);
   // The oldest load's wait grows between arrivals too: look again twice a second while any is on its way.
   if (!RENDER) setInterval(() => { if (streamer.inflightCount > 0) showQueue(streamer.inflightCount, streamer.oldestInflightMs()); }, 500);
-  const refresh = (): void => {
+  /** E056: the camera and the cause of the last selection that changed the set. */
+  let chosenFor = { camera: "", cause: "start" };
+  const refresh = (cause = "other"): void => {
     const b = map.getBounds();
     const c = map.getCenter(); // nearness is measured from where the map looks, not from the middle of the bounds (tilted views)
     let bounds: LngLatBoundsArray = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
@@ -691,20 +702,24 @@ map.on("load", () => {
       const v = visibleBounds(currentView());
       bounds = [Math.min(bounds[0], v[0]), Math.min(bounds[1], v[1]), Math.max(bounds[2], v[2]), Math.max(bounds[3], v[3])];
     }
-    streamer.update(lod > 0 ? lod : map.getZoom(), bounds, [c.lng, c.lat]);
+    if (streamer.update(lod > 0 ? lod : map.getZoom(), bounds, [c.lng, c.lat])) {
+      chosenFor = { camera: [c.lng, c.lat, map.getZoom(), map.getBearing(), map.getPitch()].map((x) => x.toFixed(5)).join(" "), cause };
+      churn?.selected(performance.now(), streamer.selection(), chosenFor.camera, cause);
+    }
   };
-  map.on("moveend", refresh);
+  map.on("moveend", () => refresh("move"));
+  if (churn) setInterval(() => churn.residents(performance.now(), streamer.residents().map((r) => ({ tile: r.tile, bytes: r.data.byteLength }))), 250);
   // E039: the near ground the bounds reach (visibleBounds) needs the terrain under the camera; right after a move it may not have
   // arrived, so choose again once terrain tiles arrive (at most every 100 ms). Without it the frame kept a hole over a hill.
   if (groundOfView.groundAt) {
     let pending: ReturnType<typeof setTimeout> | undefined;
     map.on("sourcedata", (e: { sourceId?: string; tile?: unknown }) => {
       if (e.sourceId !== "dem" || !e.tile || pending) return;
-      pending = setTimeout(() => { pending = undefined; refresh(); }, 100);
+      pending = setTimeout(() => { pending = undefined; refresh("dem"); }, 100);
     });
   }
   if (terrain > 0) map.on("zoom", () => layer.setZOffset(dz + zoomLift()));
-  refresh();
+  refresh("start");
   // E028: every 250 ms, the tiles the view wants (the same budgeted selection) against the tiles the layer holds. Each wanted tile
   // weighs its ground area (4^(17 - z)); cTarget: the share held itself; cAny: also counting a held ancestor (whole) or held descendants
   // (their share), i.e. something is drawn there. missingBytes: the known or guessed bytes of the wanted tiles not held.
@@ -927,7 +942,7 @@ map.on("load", () => {
     fetchMs: timings.fetchMs, decodeMs: timings.decodeMs, uploadMs: layer.uploadMs, gpu: layer.gpu,
   });
   (window as unknown as { dorayaki: unknown }).dorayaki = {
-    deliveries, e028, e050,
+    deliveries, e028, e050, churn,
     map, get layer() { return layer; }, get loaded() { return loaded; }, timings, report, measureFrames, holeFraction, refresh,
   };
 });

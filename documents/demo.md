@@ -115,6 +115,7 @@ Kept separate as AGENTS.md requires.
 | `retained.ts` | E055: what is kept after leaving the drawn set, within a byte budget and a count (the layer's GPU buffers) |
 | `tile-view.ts` | which tiles of a zoom intersect the view (nearest first, at most 9) |
 | `places.ts`, `entry-page.ts`, `place-panel.ts` | E054: the ledger of places; the site's entry page made from it; the viewer's foldable panel on what one is looking at |
+| `churn.ts` | E056 (`?measure=1`): fetches, tiles the streamer stops holding, and how tiles leave the drawn set (for a coarser tile, finer ones, or out of view), in `dorayaki.churn` |
 | `pmtiles-source.ts` | E052: a tileset whose address names a `.pmtiles` archive, read with range requests (the `pmtiles` library); a `?dem=` archive goes through MapLibre's pmtiles protocol |
 | `tile-streamer.ts` | loads the in-view tiles of the selected zoom and hands the whole set over when complete; E050: a cap on loads at once, a queue by need, cancellation of loads nobody wants |
 | `main.ts` | map setup and wiring |
