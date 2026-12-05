@@ -1,6 +1,10 @@
 # Operations: the production runbook
 
-For whoever (person or agent) keeps the real-data tilesets going, with no memory of earlier work. Written 2026-12-06 from what stages 1
+For whoever (person or agent) keeps the real-data tilesets going, with no memory of earlier work. The role covers tile production
+(downloads, builds, color, serving, upkeep of published tiles) and upkeep of the formats (Surfel Block, the MLT frame, the class
+plane, the builder: format.md, build.md). Tours and the camera package are another role's (2026-12-06).
+
+ Written 2026-12-06 from what stages 1
 to 4 of the Nagasaki tileset showed. Recipes and sizes are in datasets.md, the builder in build.md.
 
 Hosts, remote directories, credentials and anything about the machine's owner are not kept here. Local directories are named as
@@ -108,7 +112,7 @@ either side, `npm install` (dependencies pinned by Git tags change), `npm run si
 
 | what | where it is written |
 | --- | --- |
-| Tours and the camera package: moving the `michiyuki` tag, recompiling plans, the tour linter | camera-api.md, AGENTS.md |
+| The formats: changing the binary layout means format description, encoder, decoder, fixtures and tests together, and saying whether compatibility breaks | format.md, AGENTS.md (Change discipline) |
 | The viewer's buffers and caches, and how to measure loading | EXPERIMENTS.md E050, E055, E056, E060; scripts/e055-*.{js,mjs,swift} |
 | Rotterdam and Hong Kong (published from Source Cooperative): credits must agree in archive metadata, places.ts and world.md; every upload needs the owner | world.md |
 
