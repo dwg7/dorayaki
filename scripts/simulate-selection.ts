@@ -11,7 +11,7 @@
  */
 import { fstatSync, openSync, readSync } from "node:fs";
 import { findTile, PMTiles, zxyToTileId, type RangeResponse, type Source } from "pmtiles";
-import { visibleBounds, type View } from "../camera/index.js";
+import { visibleBounds, type View } from "michiyuki";
 import { selectBudgetedTiles } from "../demo/src/mixed-selection.js";
 import { boundsIndex } from "../demo/src/tile-index.js";
 import type { TileAddress } from "../src/tile-geometry.js";
