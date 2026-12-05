@@ -1077,3 +1077,9 @@ to 13 h; a fit of minutes per tile and per GB, made at 04:50, to an end around 2
 At 1920 x 1080 five of ten still views stayed drawn over the 40 MB budget (up to 49.5 MB), loaded on guessed tile sizes. Turning the
 camera by half a degree chose again with the real sizes and replaced 26 to 28 tiles (32 to 35 MB) with coarser ones at once. At
 1024 x 768 the budget never bound. No tile was asked for again within 30 s of being dropped in the fixed moves.
+
+## 2026-12-06: no size guess gives both the budget and the detail (E060, replay only)
+
+Replayed on the stage 4 archive's tile sizes, every higher guess for an unloaded tile ended the first choice's overshoot of 40 MB by
+loading far less (1920 wide: 198 to 218 MB over ten views against 338 MB with sizes known ahead). With known sizes no view went over.
+A table of all 61,786 tile sizes to 8 KiB is 55 KB gzipped.
