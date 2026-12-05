@@ -273,8 +273,8 @@ CC0, public domain, CC BY 4.0, OGL, Etalab 2.0 and dl-de/zero all allow re-publi
 before hosting anything from them:
 
 - **GeoTiles' colored AHN** is a CC-BY remix: credit AHN, Beeldmateriaal and GeoTiles.
-- **swisstopo**: the STAC licence field says `proprietary`. The free-geodata terms of use were not read, and the sample zip says "not allowed to include them in a
-  product". Read the terms before hosting.
+- **swisstopo**: the STAC license field says `proprietary`, but its terms of use for free geodata (read 2026-12-06, E062) allow use,
+  distribution, processing and commercial use with the source named.
 - **Finland 5 p** and **GSI's 点群データ** are sold (a fee per km² or per mesh). Redistribution of tiles derived from them is not established.
 - **PNOA**: CC BY 3.0 ES on a 2019 slide; check the current licence.
 
@@ -367,7 +367,8 @@ Each experiment is small enough for one PR. The builder stays the same until exp
 2. **Done for UTM (E047, as the `<zone>` argument rather than `--crs`).** Originally: **a parametric Transverse Mercator framer and `--crs` in `build:tiled`.** `jprcs.ts` becomes one preset of a TM function, tested against PROJ for JPRCS, UTM
    and TM35FIN. Why: it is the one code change every foreign source needs, it covers most national systems directly, and PDAL covers the rest. Nothing in the format
    changes.
-3. **Orthophoto colorization on a Swiss land tile** (about 20 MB LAS zip plus about 14 to 90 MB of COG per km²). Why: it is the only way to color most of the world's
+3. **Done (E062): orthophoto colorization on a Swiss land tile** (Bern). Far better than class colors; the error is points covered by
+   something higher (bridge decks), not downward faces, which an airborne scan hardly holds. As proposed: **Orthophoto colorization on a Swiss land tile** (about 20 MB LAS zip plus about 14 to 90 MB of COG per km²). Why: it is the only way to color most of the world's
    lidar, and it puts roof and ground colors on walls and undersides. Look at a tile with buildings and a bridge, and compare a nadir-colored overhang with one colored
    by class. That says whether photo color is good enough, or whether Dorayaki needs a rule such as "a downward-facing splat takes the color of its class, not of the
    photo".
