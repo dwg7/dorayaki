@@ -113,7 +113,7 @@ either side, `npm install` (dependencies pinned by Git tags change), `npm run si
 | what | where it is written |
 | --- | --- |
 | The formats: changing the binary layout means format description, encoder, decoder, fixtures and tests together, and saying whether compatibility breaks | format.md, AGENTS.md (Change discipline) |
-| The viewer's buffers and caches, and how to measure loading | EXPERIMENTS.md E050, E055, E056, E060; scripts/e055-*.{js,mjs,swift} |
+| The viewer's GPU buffers and caches (E055). Loading and tile selection are another role's since 2026-12-06; a size table made with each stage may join the stage steps (E061) | EXPERIMENTS.md E050, E055; scripts/e055-*.{js,mjs,swift} |
 | Rotterdam and Hong Kong (published from Source Cooperative): credits must agree in archive metadata, places.ts and world.md; every upload needs the owner | world.md |
 
 ## Lessons (2026-11-27 to 12-06) and what was done
