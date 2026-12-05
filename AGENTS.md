@@ -299,6 +299,7 @@ documents/datasets.md        Numazu, Kawazu, Sasebo, Open Nagasaki: recipes, hos
 documents/decisions.md       decisions with reasons, open items (2026-11-21 onward, the compaction)
 documents/director.md        from human intent to camerawork: the merged design memo (2026-11-28) and its plan
 documents/camera-api.md     the camera as a product: our internal API, murorantiles' implementation, a proposed API (2026-12-04, nothing packaged)
+documents/camera-product.md  proposal (2026-12-05): the camera as its own repository, its name and the steps
 documents/lineage.md         where surfels and splats come from (1985 to 2024) and what Dorayaki can take from it
 documents/world.md           open point clouds beyond Japan (2026-11-30): sources, what was checked, approaches and a ranked shortlist
 EXPERIMENTS.md               experiments E001, E002, ...: question, measurements, decision
