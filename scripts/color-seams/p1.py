@@ -3,7 +3,7 @@ import os, sys, json, numpy as np
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from lib import E, CODES, SHEETS
 codes=[l.strip() for l in open(CODES) if l.strip()]
-idx=json.load(open('/Volumes/dorayaki/opennagasaki/index.json'))['result']
+idx=json.load(open(os.environ.get('E051_INDEX','/Volumes/dorayaki/opennagasaki/index.json')))['result']
 proj=[c.split('-',1)[1] if '-' in c else idx[c]['path'].split('/')[2] for c in codes]
 N=len(codes); assert N<=SHEETS
 parts=[np.load(f'{E}/parts/{f}') for f in sorted(os.listdir(f'{E}/parts')) if f.endswith('.npz') and 'tmp' not in f]
