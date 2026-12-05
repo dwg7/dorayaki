@@ -3651,6 +3651,55 @@ with known sizes (1920 and 2560 wide). Known sizes keep the budget and show the 
 replaces tiles with known sizes, so the guess is not the only cause there (there is no hysteresis). Open: whether to give the viewer
 the sizes (a table beside the tileset, or the directories where the page reads PMTiles itself).
 
+## E061: the viewer with the archive's tile sizes known ahead (prototype, 2026-12-06)
+
+### Question
+E060: only sizes known ahead keep the draw budget without losing detail. Does that hold in the viewer?
+
+### Method
+- A side file with every tile's stored size, rounded up to 8 KiB (`demo/src/size-table.ts`; `npm run pack:sizes -- <archive> <out>`),
+  read with `?sizes=<url>` (off by default). The budget counts a tile at its loaded size, else the table's (0 for a tile the table
+  lacks); nothing is selected until the table has arrived. When it cannot be read, tiles are guessed as before. No hysteresis.
+- Stage 4 archive (`dorayaki-nagasaki-s5`, 61,786 tiles: table 124 KB, 55 KB gzipped) served locally by `serve:throttled` at 4 MB/s,
+  0.1 s; the table itself from the local page server, not over that link. Headless Brave on aalto (M1, 8 GB), basemap and terrain from
+  stars. E055's ten views: `nudge` (held, then turned 0.5°), `run` (E056's fixed moves) and the new `frames` (120 repaints per held
+  view) of `scripts/e056-churn.js`. Each pair run one after the other with the same code.
+
+### Measurements
+
+Held views, then a half degree (1920 x 1080 run twice with the same values; 2560 x 1440 once):
+
+| | 1920 without | 1920 with | 2560 without | 2560 with |
+| --- | --- | --- | --- | --- |
+| still views over 40 MB (of 10), largest | 5, 49.5 MB | 0, 39.8 MB | 5, 59.8 MB | 0, 39.8 MB |
+| drawn, sum of the ten still views | 357.8 MB | 341.2 MB | 408.3 MB | 380.6 MB |
+| taken back by the turn | 22 tiles, 27.1 MB | 8, 9.2 MB | 83, 81.1 MB | 20, 18.3 MB |
+| fetched by the turn | 15.1 MB | 11.7 MB | 44.4 MB | 17.8 MB |
+| drawn after the turn, sum | 346.7 MB | 342.7 MB | 376.5 MB | 380.5 MB |
+
+With the table the tiles still taken back come from views that were under the budget before and after (1920: nagasaki z15 and z15
+north, the same 8 tiles as without it): the turn changes which tiles are chosen. One view that the guesses filled short got more
+with the table (1920, nagasaki z14: 29.0 to 34.4 MB).
+
+Fixed moves, 1920 x 1080 (once each): fetched 426 tiles, 342.0 MB without; 414, 327.0 MB with. Fetched again 73 tiles, 61.2 MB in
+both; none within 30 s of a drop. Taken back with the camera moved: 49 tiles, 39.1 MB in both. Largest drawn: 49.5 against 39.8 MB.
+
+Frame interval, median of 120 repaints per view (headless; two runs at 1920, one at 2560): mean over the ten views 37.2 and 37.7 ms
+without, 35.3 and 36.9 ms with (1920); 44.9 against 41.0 ms (2560). It follows the splats drawn: the slowest view went from 64 ms
+(59.8 MB, 5.0 million splats) to 41 ms (39.6 MB, 3.3 million) at 2560. Views that gained tiles drew slower. One view's two runs
+with the table differ by 10 ms (sasebo z14, 38.5 and 48.2 ms). The layer's CPU time stayed under 1 ms.
+
+A table that answers 404: a warning in the console and the same ten drawn sizes as without the flag.
+
+### Not checked
+The table over a slow link (it delays the first selection by one request); the Iris Xe machine; p95 frame times and memory; hand-driven
+cameras and tours; other tilesets. Nothing is published: no table on stars or Source Cooperative, no place uses `?sizes=`.
+
+### Decision
+Proposed: the table ends the overshoot of the draw budget and most of what a small turn took back, without drawing less after the
+turn. It does not reduce re-fetches and is not hysteresis. Open (hfu): whether to publish a table with each stage and set it for a
+place; what is left to swap on a small turn (hysteresis, a separate change).
+
 ## E062: one Swiss sheet colored from the orthophoto, beside class colors (2026-12-06)
 
 ### Question

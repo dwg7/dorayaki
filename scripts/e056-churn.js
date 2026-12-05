@@ -55,3 +55,20 @@ export async function nudge(label, opts = {}) {
   }
   return { label, size: [m.getCanvas().clientWidth, m.getCanvas().clientHeight], steps: out };
 }
+
+/** E061: each of E055's ten views, held until complete, then 120 repaints timed (`dorayaki.measureFrames`): median interval and what was drawn. */
+export async function frames(label, opts = {}) {
+  const d = window.dorayaki, m = d.map;
+  const complete = async (max = 180000) => {
+    const s = performance.now();
+    while (performance.now() - s < max) { const x = d.e050.samples.at(-1); if (x && x.inflight === 0 && x.wanted > 0 && x.done >= x.wanted) return; await sleep(200); }
+  };
+  const out = [];
+  for (const [name, view] of VIEWS) {
+    m.jumpTo(view);
+    await sleep(300); await complete(); await sleep(opts.holdMs ?? 3000);
+    const f = await d.measureFrames(opts.frames ?? 120);
+    out.push({ name, drawnMB: +((d.churn.events.sets.at(-1)?.bytes ?? 0) / 1e6).toFixed(2), splats: f.drawnSurfels, frameMs: +f.medianFrameMs.toFixed(1), layerCpuMs: +f.medianLayerCpuMs.toFixed(2) });
+  }
+  return { label, size: [m.getCanvas().clientWidth, m.getCanvas().clientHeight], steps: out };
+}

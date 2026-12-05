@@ -13,6 +13,7 @@ import { FieldRecord, resourceKind } from "./field-record.js";
 import { attachRecorder } from "./record-page.js";
 import { isPmtilesUrl, loadPmtiles, pmtilesHref } from "./pmtiles-source.js";
 import { loadTileJson, tileUrl, type TileSource } from "./tilejson.js";
+import { decodeSizeTable, type SizeTable } from "./size-table.js";
 import { listIndex, type TileIndex } from "./tile-index.js";
 import { RETAIN, SurfelLayer } from "./surfel-layer.js";
 import { TileStreamer } from "./tile-streamer.js";
@@ -262,6 +263,19 @@ const vegOptions = { minHeight: vegNumber("vegh", 2), cellMetres: vegNumber("veg
 /** Sizes of the tiles loaded so far (bytes), by `z/x/y`: the budget of `?mixed=1` uses them instead of a guess. */
 const tileSizes = new Map<string, number>();
 const sizeKey = (t: TileAddress): string => `${t.z}/${t.x}/${t.y}`;
+/**
+ * E061 (prototype): `?sizes=<url>`, the archive's size table (size-table.ts): the selection then counts every tile at its size before
+ * it is loaded. Without it, or when it cannot be read, tiles never loaded are guessed as before.
+ */
+let sizeTable: SizeTable | undefined;
+const sizesFlag = flag("sizes", tileset);
+const sizesLoading = sizesFlag ? (async () => {
+  const r = await fetch(new URL(sizesFlag, document.baseURI));
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  sizeTable = decodeSizeTable(new Uint8Array(await r.arrayBuffer()));
+})().catch((e) => console.warn(`size table ${sizesFlag}:`, e)) : undefined;
+/** A tile's size when it is known: as loaded, else from the size table. */
+const knownBytes = (t: TileAddress): number | undefined => tileSizes.get(sizeKey(t)) ?? sizeTable?.get(t);
 /** A guess for a tile not loaded yet: the mean of the loaded tiles of its zoom, else a default (finest zoom larger, from E024's builds). */
 function guessTileBytes(zoom: number): number {
   let n = 0, sum = 0;
@@ -669,7 +683,7 @@ map.on("load", () => {
     candidates: tiles,
     ...(mixed ? { select: (_z: number, b: LngLatBoundsArray, maxZoom?: number) => mixedMode === "2"
       ? selectMixedTiles(tiles, b, currentView(), { limit: 24, ...(maxZoom !== undefined ? { maxZoom } : {}) })
-      : selectBudgetedTiles(tiles, b, currentView(), { maxBytes: budgetMB * 1e6, maxSplats: budgetSplats, knownBytes: (t) => tileSizes.get(sizeKey(t)), priorBytes: guessTileBytes, ...(maxZoom !== undefined ? { maxZoom } : {}) }) } : {}),
+      : selectBudgetedTiles(tiles, b, currentView(), { maxBytes: budgetMB * 1e6, maxSplats: budgetSplats, knownBytes, priorBytes: guessTileBytes, ...(maxZoom !== undefined ? { maxZoom } : {}) }) } : {}),
     staged: flag("staged", tileset) !== "0", // show the next coarser zoom while the first set loads (`?staged=0` switches it off)
     // With `?mixed=1`: show tiles as they arrive (a moving camera otherwise waits for complete sets that keep being replaced)
     // and keep the last 64 tiles, for a camera coming back and for the tour's prefetch. Without it (nine tiles of one zoom a view)
@@ -714,7 +728,9 @@ map.on("load", () => {
   if (!RENDER) setInterval(() => { if (streamer.inflightCount > 0) showQueue(streamer.inflightCount, streamer.oldestInflightMs()); }, 500);
   /** E056: the camera and the cause of the last selection that changed the set. */
   let chosenFor = { camera: "", cause: "start" };
+  let awaitingSizes = sizesLoading !== undefined; // E061: no selection on guesses while the table is on its way
   const refresh = (cause = "other"): void => {
+    if (awaitingSizes) return;
     const b = map.getBounds();
     const c = map.getCenter(); // nearness is measured from where the map looks, not from the middle of the bounds (tilted views)
     let bounds: LngLatBoundsArray = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
@@ -740,7 +756,8 @@ map.on("load", () => {
     });
   }
   if (terrain > 0) map.on("zoom", () => layer.setZOffset(dz + zoomLift()));
-  refresh("start");
+  if (sizesLoading) void sizesLoading.then(() => { awaitingSizes = false; refresh("start"); });
+  else refresh("start");
   // E028: every 250 ms, the tiles the view wants (the same budgeted selection) against the tiles the layer holds. Each wanted tile
   // weighs its ground area (4^(17 - z)); cTarget: the share held itself; cAny: also counting a held ancestor (whole) or held descendants
   // (their share), i.e. something is drawn there. missingBytes: the known or guessed bytes of the wanted tiles not held.
@@ -748,7 +765,7 @@ map.on("load", () => {
     const parse = (k: string): TileAddress => { const [z, x, y] = k.split("/").map(Number); return { z: z!, x: x!, y: y! }; };
     setInterval(() => {
       const view = currentView();
-      const want = selectBudgetedTiles(tiles, visibleBounds(view), view, { maxBytes: budgetMB * 1e6, maxSplats: budgetSplats, knownBytes: (t) => tileSizes.get(sizeKey(t)), priorBytes: guessTileBytes });
+      const want = selectBudgetedTiles(tiles, visibleBounds(view), view, { maxBytes: budgetMB * 1e6, maxSplats: budgetSplats, knownBytes, priorBytes: guessTileBytes });
       const held = new Set(loaded.map((t) => sizeKey(t.tile)));
       const heldTiles = [...held].map(parse);
       let all = 0, target = 0, any = 0, missingBytes = 0;
@@ -756,7 +773,7 @@ map.on("load", () => {
         const area = 4 ** (17 - t.z);
         all += area;
         if (held.has(sizeKey(t))) { target += area; any += area; continue; }
-        missingBytes += tileSizes.get(sizeKey(t)) ?? guessTileBytes(t.z);
+        missingBytes += knownBytes(t) ?? guessTileBytes(t.z);
         let a = 0;
         for (const h of heldTiles) {
           if (h.z < t.z && t.x >> (t.z - h.z) === h.x && t.y >> (t.z - h.z) === h.y) { a = area; break; }
@@ -779,7 +796,7 @@ map.on("load", () => {
     const canvas = map.getCanvas();
     for (const v of views) {
       const view: View = { lng: v.center[0], lat: v.center[1], zoom: v.zoom, bearing: v.bearing, pitch: v.pitch, width: canvas.clientWidth, height: canvas.clientHeight, centreZ: v.elevation ?? map.getCenterElevation(), ...groundOfView };
-      streamer.prefetch(selectBudgetedTiles(tiles, visibleBounds(view), view, { maxBytes: budgetMB * 1e6, maxSplats: budgetSplats, knownBytes: (t) => tileSizes.get(sizeKey(t)), priorBytes: guessTileBytes }), max);
+      streamer.prefetch(selectBudgetedTiles(tiles, visibleBounds(view), view, { maxBytes: budgetMB * 1e6, maxSplats: budgetSplats, knownBytes, priorBytes: guessTileBytes }), max);
     }
   };
   if (RENDER && shotsParam) {
@@ -817,7 +834,7 @@ map.on("load", () => {
           const c = map.getCenter(), canvas = map.getCanvas();
           const needs = planTour(script.shots, cameraOfMapView({ lng: c.lng, lat: c.lat, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(), ...(terrain > 0 ? { elevation: map.getCenterElevation() } : {}) }, canvas.clientHeight), {
             candidates: tiles, width: canvas.clientWidth, height: canvas.clientHeight, maxBytes: budgetMB * 1e6, maxSplats: budgetSplats,
-            knownBytes: (t) => tileSizes.get(sizeKey(t)), priorBytes: guessTileBytes, ...(terrain > 0 ? { groundAt: ground } : {}), ...(groundOfView.canopy ? { canopy: groundOfView.canopy } : {}),
+            knownBytes, priorBytes: guessTileBytes, ...(terrain > 0 ? { groundAt: ground } : {}), ...(groundOfView.canopy ? { canopy: groundOfView.canopy } : {}),
           });
           e028.plan = { tiles: needs.length, bytes: needs.reduce((n, x) => n + x.bytes, 0) };
           streamer.protect(keptTiles(needs, 0, 120e6));
@@ -837,7 +854,7 @@ map.on("load", () => {
             const elapsed = (now - t0) / 1000;
             // Sizes as known now: a tile that arrived has its size, the others the mean of their zoom so far (the plan's guesses came
             // before any tile of this archive had arrived, and a new recipe's tiles are smaller than the default guess).
-            const sized = needs.map((n) => ({ ...n, bytes: tileSizes.get(n.key) ?? guessTileBytes(n.tile.z) }));
+            const sized = needs.map((n) => ({ ...n, bytes: knownBytes(n.tile) ?? guessTileBytes(n.tile.z) }));
             const wait = waitBeforePlaying(sized, (k) => streamer.state(k) === "have", elapsed > 1 ? arrived / elapsed : 0);
             control.show({ kind: "buffering", elapsed, wait });
             if (wait <= 0 || elapsed >= 30) {
