@@ -1,5 +1,5 @@
 /**
- * E031: the flight log of a tour before it plays (camera/flight-log.ts): per shot, the camera's top and mean speed, top acceleration
+ * E031: the flight log of a tour before it plays (michiyuki's flight-log.ts): per shot, the camera's top and mean speed, top acceleration
  * and jerk, top bearing and pitch rates, top look-at speed and lowest height above sea level (above the look-at point's height, 0 without
  * terrain), and the cuts. No browser.
  *
@@ -10,10 +10,10 @@
  */
 import { readFileSync } from "node:fs";
 
-import { flightStats, sampleFlight } from "../camera/index.js";
-import { groundOf } from "../camera/index.js";
+import { flightStats, sampleFlight } from "michiyuki";
+import { groundOf } from "michiyuki";
 import { DemTerrain } from "./dem-terrain.js";
-import { buildTimeline, cameraOfMapView, parseShotScript } from "../camera/index.js";
+import { buildTimeline, cameraOfMapView, parseShotScript } from "michiyuki";
 
 const args = process.argv.slice(2);
 const opt = (name: string, fallback: string): string => {

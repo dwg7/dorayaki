@@ -17,12 +17,12 @@ import { TileStreamer } from "./tile-streamer.js";
 import { keepZoomAcrossPans } from "./pan-zoom-keeper.js";
 import { LIFT_PX, terrainLift } from "./terrain-lift.js";
 import { keepCameraClearance } from "./camera-clearance.js";
-import { groundOf } from "../../camera/index.js";
+import { groundOf } from "michiyuki";
 import { recolorRouteShield } from "./route-shield.js";
 import { renderFrames, type RenderPlan } from "./frame-render.js";
-import { cameraOfMapView, parseShotScript, playShots, scriptDuration, type GroundAt, type MapView, type TourHandle } from "../../camera/index.js";
+import { cameraOfMapView, parseShotScript, playShots, scriptDuration, type GroundAt, type MapView, type TourHandle } from "michiyuki";
 import { keptTiles, nextRequests, planTour, waitBeforePlaying } from "./tour-plan.js";
-import { isShotControlEvent, ShotControl } from "../../camera/index.js";
+import { isShotControlEvent, ShotControl } from "michiyuki";
 import { buildSliders } from "./controls.js";
 import { changedParams } from "./tune-params.js";
 import { vegetationFlags } from "./vegetation.js";
@@ -35,7 +35,7 @@ import { mountPlacePanel } from "./place-panel.js";
 import { placeById, tilesetUrls } from "./places.js";
 import { ChurnLedger } from "./churn.js";
 import { selectBudgetedTiles, selectMixedTiles } from "./mixed-selection.js";
-import { visibleBounds, type View } from "../../camera/index.js";
+import { visibleBounds, type View } from "michiyuki";
 import type { LngLatBoundsArray } from "./tile-view.js";
 
 function tileToLngLat(t: TileAddress, x: number, y: number): [number, number] {
