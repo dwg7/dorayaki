@@ -69,7 +69,8 @@ async function once(label) {
     const gone = new Promise((r) => child.once("exit", r));
     child.kill();
     await Promise.race([gone, sleep(5000)]);
-    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+    // The browser's helpers may still be writing into the profile: leaving it in the temporary directory must not lose the run.
+    try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }); } catch (e) { console.error(`profile left behind: ${e.message}`); }
   }
 }
 
