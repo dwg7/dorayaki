@@ -61,11 +61,12 @@ look-ahead, theirs changes zoom and pitch at each waypoint.
 ## What an outside user needs that we do not have
 
 1. **A route to follow.** A plan's `travel` needs an orbit at both ends (E046). "Fly along this line" (their scenic and railway tours)
-   can only be written as raw shot JSON.
+   could only be written as raw shot JSON (since 2026-12-05 the motion `follow`, E057).
 2. **Framing that changes along a track.** A `track` has one height, one offset and a look-ahead that changes linearly.
-3. **A free camera shot** (eye position and rotation): their roof-to-plaza scene. All our shots are defined by a look-at point.
+3. **A free camera shot** (eye position and rotation): their roof-to-plaza scene. All our shots were defined by a look-at point (since 2026-12-05 the `eye` shot, E059).
 4. **Checks without our data.** The linter wants `hasData`; clearance and flight checks should run with ground alone, or with nothing.
-5. **Packaging.** No entry point, no version, no schema of the shot and plan JSON; comfort limits are spread over scripts.
+5. **Packaging.** No entry point, no version, no schema of the shot and plan JSON; comfort limits are spread over scripts. (Since then: the
+   entry point, step 1; the schemas, 2026-12-05.)
 
 ## Proposed API
 
@@ -120,21 +121,24 @@ Yes, as a facade first; no rewrite.
 | `revise` | `revisePlan` + the flight comparison in `scripts/revise-plan.ts` | move the comparison into the core |
 | `play` | `playShots` | none |
 | `World` | `CompileContext`, `LintOptions`, `GroundAt` | one type |
-| `follow`, per-waypoint framing, `eye` | not there | new, one experiment each |
+| `follow` | `follow` motion of a plan (E057, 2026-12-05, proposed) | done |
+| per-waypoint framing | `framing_at` of a follow (E058, 2026-12-05, proposed); not on other motions | done for lines |
+| `eye` | the `eye` shot and plan motion (E059, 2026-12-05, proposed) | done |
 
 **Step 1 and the facade, done on 2026-12-04** (hfu: "Yes, do step 1"): the core is `camera/`, imported only through `camera/index.ts`;
 `test/camera-core.test.ts` fails when the core imports anything outside itself or something outside imports past the index; the one
 outside constant (the Web Mercator circumference) is repeated there and tested against the tiles'. `camera/tour.ts` gives `compileTour`
 (a plan or a shot script, a `World` of optional functions), `tour.sample`, `tour.check` (flight always; clearance and data edge as far as
 the world is known, the rest listed in `notChecked`) and `reviseTour`; playing is still `playShots(map, tour.script)`. Both committed plans
-compiled to the same bytes as before the move. Not done: JSON Schemas, one place for all limits (the facade names the turning limit
+compiled to the same bytes as before the move. Not done then: JSON Schemas (added 2026-12-05, below); still not done: one place for all limits (the facade names the turning limit
 only), the command-line tools on the facade, `follow`, per-waypoint framing, `eye`.
 
 Suggested steps:
 
 1. Move the core into `camera/` in this repository with `camera/index.ts` as the only import from outside it; the demo and the scripts
    import from there. A test fails if the core imports anything else. No behavior change: the compiled tours must stay byte for byte.
-2. Add the facade (`compileTour`, `check`, `World`) and JSON Schemas of the shot script and the plan.
+2. Add the facade (`compileTour`, `check`, `World`) and JSON Schemas of the shot script and the plan. Done: the facade 2026-12-04; the
+   schemas 2026-12-05, [camera/schema/](../camera/schema/) (draft 2020-12; what lies between fields stays with the reader and the compiler).
 3. Try it on Muroran's three scenes from their data; add `follow` first.
 4. Only then decide on a repository and a package name of its own (CC0, as here).
 

@@ -1,0 +1,46 @@
+{
+  "title": "Muroran landmarks, framed at each place",
+  "intent": "E058: as muroran-scenic.json, with the zoom and pitch hfu/murorantiles gives each place, as height and pitch on an 800 px canvas.",
+  "lines": {
+    "landmarks": {
+      "name": "Muroran landmarks",
+      "path": [
+        [140.992, 42.333],
+        [140.979, 42.331],
+        [140.9687, 42.3308],
+        [140.961, 42.317],
+        [140.9738, 42.3152],
+        [140.9764, 42.3178],
+        [140.985, 42.32],
+        [140.994, 42.319],
+        [140.996, 42.307]
+      ]
+    }
+  },
+  "subjects": {},
+  "beats": [
+    {
+      "purpose": "From the steelworks along the waterfront and through the town toward Cape Chikyu",
+      "subject": "Muroran landmarks",
+      "framing": {
+        "height_m": 782,
+        "pitch_deg": 50
+      },
+      "motion": {
+        "type": "follow",
+        "line": "landmarks",
+        "speed_mps": 45,
+        "framing_at": [
+          { "point": 2, "height_m": 609, "pitch_deg": 52 },
+          { "point": 3, "height_m": 542, "pitch_deg": 54 },
+          { "point": 4, "height_m": 605, "pitch_deg": 49 },
+          { "point": 5, "height_m": 461, "pitch_deg": 55 },
+          { "point": 6, "height_m": 391, "pitch_deg": 56 },
+          { "point": 7, "height_m": 518, "pitch_deg": 53 },
+          { "point": 8, "height_m": 505, "pitch_deg": 51 },
+          { "point": 9, "height_m": 745, "pitch_deg": 49 }
+        ]
+      }
+    }
+  ]
+}

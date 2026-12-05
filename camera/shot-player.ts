@@ -26,6 +26,7 @@
  *   when the player owns the height.
  * - Without terrain, a caller can still own the height: `PlayOptions.groundAt` (for example from the data's own heights) makes
  *   the player set `elevation` as with terrain.
+ * - `eye` (E059) states the camera by where it stands instead (see `EyeShot`).
  * - A shot that does not give a quantity keeps the one the camera already has (the end of the previous shot, or the
  *   map's view when playing starts). A shot whose look-at point differs from where the camera is pointed starts with a
  *   cut, except `traverse`, which travels.
@@ -82,6 +83,18 @@ export interface TrackShot extends ShotBase {
    */
   motion?: TrackMotion;
   timing?: { t: number[]; s: number[] };
+  /**
+   * E057 (proposed): the look-at point takes the height of the camera's base, not of the path under itself, so the camera looks down by
+   * the same angle while it climbs and sinks along a path whose heights follow the ground.
+   */
+  level_gaze?: boolean;
+  /**
+   * E058 (proposed): framing that changes along the track, one value per path point, taken where the camera's base is: `leads_m`, how far
+   * ahead the look-at point runs (in place of `lead_m` and `lead_end_m`; it may not shrink as fast as the path runs, the gaze only goes
+   * forward), and `drops_m`, the camera's height above the look-at point, whose height the path under it then does not give.
+   */
+  leads_m?: number[];
+  drops_m?: number[];
   /** E031 (proposed): a point of interest the camera keeps looking at while it flies along the path (else the path `lead_m` ahead). */
   look_at?: LngLat & { alt?: number };
   /**
@@ -108,7 +121,40 @@ export interface TrackShot extends ShotBase {
   pois_near_m?: number;
   pois_far_m?: number;
 }
-export type Shot = HoldShot | CraneShot | TraverseShot | OrbitShot | DollyShot | TrackShot;
+/** E059: a camera stated by where it stands: its place, its height above sea level, and the way it looks (`pitch` from straight down). */
+export interface EyePose { lng: number; lat: number; alt: number; bearing: number; pitch: number }
+/**
+ * E059 (proposed): the camera moved by its own place instead of a look-at point (a roof's edge, a square seen from a window): from `from`
+ * (default: where the camera is) to `to`, the place and height in a straight line with the shot's easing, the bearing the short way round;
+ * `rise_m` lifts the way by a parabola, highest in the middle (over a parapet between the two).
+ */
+export interface EyeShot extends ShotBase { type: "eye"; from?: EyePose; to: EyePose; rise_m?: number }
+export type Shot = HoldShot | CraneShot | TraverseShot | OrbitShot | DollyShot | TrackShot | EyeShot;
+
+/** E059: how far along its view the look-at point of an eye camera is put: where it meets the ground's level under the eye, within these. */
+export const EYE_LOOK_M: readonly [number, number] = [100, 5000];
+
+/** E059: where a camera stands. */
+export function eyeOf(c: CameraState): EyePose {
+  const h = c.distance * Math.sin(c.pitch * DEG);
+  const lat = c.lat - (h * Math.cos(c.bearing * DEG)) / (EARTH_RADIUS_M * DEG);
+  const lng = c.lng - (h * Math.sin(c.bearing * DEG)) / (EARTH_RADIUS_M * DEG * Math.cos(lat * DEG));
+  return { lng, lat, alt: (c.elevation ?? 0) + c.distance * Math.cos(c.pitch * DEG), bearing: c.bearing, pitch: c.pitch };
+}
+
+/**
+ * E059: the camera standing at `eye`, as the player moves cameras: a look-at point on its view, where the view meets the level of the
+ * ground under the eye (`ground`, metres above sea level), no nearer than `EYE_LOOK_M[0]`: a nearer one would ask the map for a zoom
+ * past what it draws, and the view is the same wherever on it the point is put (it may lie under the ground).
+ */
+export function cameraAtEye(eye: EyePose, ground = 0): CameraState {
+  const p = eye.pitch * DEG;
+  const distance = Math.min(EYE_LOOK_M[1], Math.max(EYE_LOOK_M[0], (eye.alt - ground) / Math.max(Math.cos(p), 0.5)));
+  const h = distance * Math.sin(p);
+  const lat = eye.lat + (h * Math.cos(eye.bearing * DEG)) / (EARTH_RADIUS_M * DEG);
+  const lng = eye.lng + (h * Math.sin(eye.bearing * DEG)) / (EARTH_RADIUS_M * DEG * Math.cos(eye.lat * DEG));
+  return { lng, lat, distance, pitch: eye.pitch, bearing: eye.bearing, elevation: eye.alt - distance * Math.cos(p) };
+}
 
 export interface ShotScript { shots: Shot[]; warnings: string[] }
 
@@ -182,6 +228,18 @@ export function parseShotScript(json: unknown): ShotScript {
         if (to.range_m === undefined || !(to.range_m > 0)) throw new Error(`${where}: dolly needs a positive to.range_m`);
         return { ...base, type: "dolly", look_at: point("look_at", true)!, to: { range_m: to.range_m } };
       }
+      case "eye": {
+        const pose = (k: "from" | "to", required: boolean): EyePose | undefined => {
+          const v = raw[k];
+          if (v === undefined && !required) return undefined;
+          if (!isObject(v) || !finite(v.lng) || !finite(v.lat) || !finite(v.alt) || !finite(v.bearing) || !finite(v.pitch)) throw new Error(`${where}: ${k} must be { lng, lat, alt, bearing, pitch }`);
+          if (!(v.pitch >= 0 && v.pitch <= 85)) throw new Error(`${where}: ${k}.pitch must be between 0 and 85`);
+          return { lng: v.lng, lat: v.lat, alt: v.alt, bearing: v.bearing, pitch: v.pitch };
+        };
+        const from = pose("from", false), rise_m = num(raw, "rise_m");
+        if (rise_m !== undefined && !(rise_m >= 0)) throw new Error(`${where}: rise_m must not be negative`);
+        return { ...base, type: "eye", ...(from ? { from } : {}), to: pose("to", true)!, ...(rise_m !== undefined ? { rise_m } : {}) };
+      }
       case "track": {
         const path = raw.path;
         if (!Array.isArray(path) || path.length < 2) throw new Error(`${where}: track needs a path of at least two [lng, lat, alt?] points`);
@@ -197,11 +255,36 @@ export function parseShotScript(json: unknown): ShotScript {
         const lead_m = num(raw, "lead_m") ?? 0;
         if (lead_m < 0) throw new Error(`${where}: lead_m must not be negative`);
         const shot: TrackShot = { ...base, type: "track", path: points, offset_m: num(raw, "offset_m") ?? 0, alt_m, lead_m };
+        if (raw.level_gaze !== undefined) {
+          if (typeof raw.level_gaze !== "boolean") throw new Error(`${where}: level_gaze must be true or false`);
+          shot.level_gaze = raw.level_gaze;
+        }
         const lead_end_m = num(raw, "lead_end_m");
         if (lead_end_m !== undefined) {
           if (lead_end_m < 0) throw new Error(`${where}: lead_end_m must not be negative`);
           shot.lead_end_m = lead_end_m;
         }
+        // E058: values per path point.
+        const perPoint = (k: "leads_m" | "drops_m"): number[] | undefined => {
+          const v = raw[k];
+          if (v === undefined) return undefined;
+          if (!(Array.isArray(v) && v.length === points.length && v.every((x) => finite(x) && x >= 0))) throw new Error(`${where}: ${k} must give a number of 0 or more for each path point`);
+          return v as number[];
+        };
+        const leads = perPoint("leads_m"), drops = perPoint("drops_m");
+        if (leads) shot.leads_m = leads;
+        if (drops) shot.drops_m = drops;
+        /** E058: with `leads_m`, the lead where the camera's base comes to rest (its look-at point at the path's end) is `lead_end_m`. */
+        const endLead = (): void => {
+          if (!shot.leads_m) return;
+          const lp = localPath(shot.path), v = shot.leads_m;
+          for (let i = 1; i < v.length; i++) if (v[i - 1]! - v[i]! > lp.arc[i]! - lp.arc[i - 1]! + 1e-6) throw new Error(`${where}: leads_m shrinks faster than the path runs at point ${i + 1}: the gaze would go back`);
+          let lo = 0, hi = lp.length;
+          for (let k = 0; k < 60; k++) { const mid = (lo + hi) / 2; if (mid + alongPath(lp, v, mid).v < lp.length) lo = mid; else hi = mid; }
+          shot.lead_m = v[0]!;
+          shot.lead_end_m = lp.length - (lo + hi) / 2;
+        };
+        if (raw.motion === undefined) endLead();
         const poi = point("look_at", false);
         if (poi) {
           // E046: `look_at.alt`, the point's height above sea level, when the script gives it (a compiled plan does, so the heights of the
@@ -247,8 +330,11 @@ export function parseShotScript(json: unknown): ShotScript {
           if (speeds !== undefined && !(Array.isArray(speeds) && speeds.length === points.length && speeds.every((v) => finite(v) && v > 0))) throw new Error(`${where}: speeds_mps must give a positive speed for each path point`);
           const caps = speeds === undefined ? undefined : roundCorners(lp.xy, speeds as number[], motion.radius).extra;
           shot.path = r.xy.map(([x, y], i): PathPoint => (withAlt ? [lp.lng0 + x / lp.kx, lp.lat0 + y / lp.ky, r.extra[i]!] : [lp.lng0 + x / lp.kx, lp.lat0 + y / lp.ky]));
+          if (shot.leads_m) shot.leads_m = roundCorners(lp.xy, shot.leads_m, motion.radius).extra;
+          if (shot.drops_m) shot.drops_m = roundCorners(lp.xy, shot.drops_m, motion.radius).extra;
+          endLead();
           const rounded = localPath(shot.path);
-          const timing = speedProfile(rounded.xy, 0, Math.max(0, rounded.length - Math.min(shot.lead_end_m ?? lead_m, rounded.length)), motion, 2, 25, caps);
+          const timing = speedProfile(rounded.xy, 0, Math.max(0, rounded.length - Math.min(shot.lead_end_m ?? shot.lead_m, rounded.length)), motion, 2, 25, caps);
           shot.motion = motion;
           shot.timing = timing;
           // The planned flight's seconds, shown `timeScale` times faster (the shape of the motion is kept).
@@ -258,7 +344,7 @@ export function parseShotScript(json: unknown): ShotScript {
         return shot;
       }
       default:
-        throw new Error(`${where}: type ${JSON.stringify(raw.type)} is not played (hold, crane, traverse, orbit, dolly and track are)`);
+        throw new Error(`${where}: type ${JSON.stringify(raw.type)} is not played (hold, crane, traverse, orbit, dolly, track and eye are)`);
     }
   });
   return { shots, warnings };
@@ -399,6 +485,18 @@ export function buildTimeline(shots: readonly Shot[], start: CameraState, height
         at = trackCamera(shot, groundAt, e);
         break;
       }
+      case "eye": {
+        const a = shot.from ?? eyeOf(prev), b = shot.to;
+        at = (u) => {
+          const k = e(u);
+          const eye: EyePose = {
+            lng: lerp(a.lng, b.lng, k), lat: lerp(a.lat, b.lat, k), alt: lerp(a.alt, b.alt, k) + (shot.rise_m ?? 0) * 4 * k * (1 - k),
+            bearing: lerpBearing(a.bearing, b.bearing, k), pitch: lerp(a.pitch, b.pitch, k),
+          };
+          return cameraAtEye(eye, groundAt?.(eye.lng, eye.lat) ?? 0);
+        };
+        break;
+      }
       case "dolly": {
         // Along the view axis: pitch and bearing stay, the distance goes to range_m.
         const { distance: d0, pitch, bearing } = prev; // copied now: `prev` moves on to the next shot
@@ -406,7 +504,7 @@ export function buildTimeline(shots: readonly Shot[], start: CameraState, height
         break;
       }
     }
-    if (groundAt && shot.type !== "track") { // a track sets its own heights
+    if (groundAt && shot.type !== "track" && shot.type !== "eye") { // a track and an eye set their own heights
       const flat = at;
       const a = flat(0), b = flat(1);
       const sameAsBefore = a.lng === prev.lng && a.lat === prev.lat;
@@ -437,7 +535,8 @@ function trackCamera(shot: TrackShot, groundAt: GroundAt | undefined, e: (u: num
   // E046: the lead goes from `lead_m` at the start to `lead_end_m` at the end, linearly with the camera's arc length.
   const lead = Math.min(shot.lead_m, p.length), leadEnd = Math.min(shot.lead_end_m ?? shot.lead_m, p.length), w = TRACK_TANGENT_HALF_WIDTH_M;
   const sEnd = p.length - leadEnd;
-  const leadAt = (s: number): number => lead + (leadEnd - lead) * (sEnd > 0 ? Math.min(1, Math.max(0, s / sEnd)) : 1);
+  const { leads_m: leads, drops_m: drops } = shot;
+  const leadAt = (s: number): number => (leads ? alongPath(p, leads, s).v : lead + (leadEnd - lead) * (sEnd > 0 ? Math.min(1, Math.max(0, s / sEnd)) : 1));
   // A point of interest (E031): fixed, at its ground height when known.
   const poi = shot.look_at ? { x: (shot.look_at.lng - p.lng0) * p.kx, y: (shot.look_at.lat - p.lat0) * p.ky, v: shot.look_at.alt ?? groundAt?.(shot.look_at.lng, shot.look_at.lat) ?? 0 } : undefined;
   // E037: points of interest on the way, at their ground height when known.
@@ -515,7 +614,8 @@ function trackCamera(shot: TrackShot, groundAt: GroundAt | undefined, e: (u: num
     const s = shot.timing ? arcAt(shot.timing, time) : e(u) * sEnd;
     const f = frame(s);
     const { base, cx, cy, tx, ty } = f;
-    let look = f.look;
+    const own = poi ? f.look : drops ? { ...f.look, v: base.v + shot.alt_m - alongPath(p, drops, s).v } : shot.level_gaze ? { ...f.look, v: base.v } : f.look;
+    let look = own;
     if (pois.length > 0) {
       const off = offsetAt ? offsetAt(time) : poiOffset(f);
       if (off.a !== 0 || off.dr !== 0 || off.dv !== 0) {
@@ -529,9 +629,9 @@ function trackCamera(shot: TrackShot, groundAt: GroundAt | undefined, e: (u: num
     let camera = base.v + shot.alt_m; // the camera's height (same datum as the ground heights)
     // E053: turned to points of interest, the gaze stays at POI_MAX_PITCH_DEG or steeper (or as the path's own gaze, if flatter):
     // the look-at height is lowered along the line of sight's direction, so the camera does not move.
-    if (!poi && look !== f.look && h > 0) {
-      const own = Math.atan2(Math.hypot(f.look.x - cx, f.look.y - cy), Math.max(TRACK_MIN_HEIGHT_M, camera - f.look.v));
-      const cap = Math.max(POI_MAX_PITCH_DEG * DEG, own);
+    if (!poi && look !== own && h > 0) {
+      const pathPitch = Math.atan2(Math.hypot(own.x - cx, own.y - cy), Math.max(TRACK_MIN_HEIGHT_M, camera - own.v));
+      const cap = Math.max(POI_MAX_PITCH_DEG * DEG, pathPitch);
       if (Math.atan2(h, Math.max(TRACK_MIN_HEIGHT_M, camera - aim.v)) > cap) aim = { ...aim, v: camera - h / Math.tan(cap) };
     }
     if (poi) {
@@ -679,10 +779,12 @@ export function timelineOnMap(map: PlayerMap, script: ShotScript, groundAtOption
   const c = map.getCenter();
   const heightPx = map.getCanvas().clientHeight;
   const terrain = !!map.getTerrain?.() && !!map.queryTerrainElevation && !!map.getCenterElevation;
-  const ownsHeight = (terrain || !!groundAtOption) && !!map.setCenterClampedToGround;
+  // E059: an eye's height is its look-at point's, so a script with one owns the height also on a map without terrain.
+  const eyes = script.shots.some((s) => s.type === "eye");
+  const ownsHeight = (terrain || !!groundAtOption || eyes) && !!map.setCenterClampedToGround;
   const wasClamped = map.getCenterClampedToGround?.() ?? true;
-  const groundAt: GroundAt | undefined = !ownsHeight ? undefined : groundAtOption ?? ((lng, lat) => map.queryTerrainElevation!({ lng, lat }));
-  const startElevation = !ownsHeight ? undefined : groundAtOption ? groundAtOption(c.lng, c.lat) ?? map.getCenterElevation?.() ?? 0 : map.getCenterElevation!();
+  const groundAt: GroundAt | undefined = !ownsHeight ? undefined : groundAtOption ?? (terrain ? (lng, lat) => map.queryTerrainElevation!({ lng, lat }) : () => 0);
+  const startElevation = !ownsHeight ? undefined : groundAtOption ? groundAtOption(c.lng, c.lat) ?? map.getCenterElevation?.() ?? 0 : map.getCenterElevation?.() ?? 0;
   const view = { lng: c.lng, lat: c.lat, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(), ...(startElevation !== undefined ? { elevation: startElevation } : {}) };
   const timeline = buildTimeline(script.shots, cameraOfMapView(view, heightPx), heightPx, groundAt);
   if (ownsHeight) map.setCenterClampedToGround!(false);

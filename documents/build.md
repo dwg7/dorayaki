@@ -407,5 +407,5 @@ per-sheet Lab offsets for ground, middle and raised points from the colors acros
 regional field (`export.py [strength]`), and writes `color-offsets.json` with `color-field.i8` beside it; `measure.py` and
 `gamut.py` check the tables. With `DORAYAKI_COLOR_OFFSETS=<color-offsets.json>` the tile job reads each tile's shards twice, first
 for its local ground, then adding the sheet's offset and the field to every point. Sheets are addressed by their shard index, so a
-table belongs to one codes list; clear `done/` to rebuild a work area with it. The scripts' paths are those of the 2026-12 work
-area. Measurements: EXPERIMENTS.md E051.
+table belongs to one codes list; clear `done/` to rebuild a work area with it. `E051_DIR`, `E051_SHARDS` and `E051_CODES` say where they
+read and write (the defaults are the first run; up to 8,192 sheets). Measurements: EXPERIMENTS.md E051.
