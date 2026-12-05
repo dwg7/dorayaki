@@ -1066,3 +1066,8 @@ that gave 5.8 to 6.9 m/s² vertically. Smoothing the two along the line gave 3.4
 
 `keepCameraClearance` acts on every move, also the player's: a tour's pose 2 m over a plaza was drawn from 7 m looking straight down.
 Off while a tour with an eye plays.
+
+## 2026-12-05: the tile count of a build is a poor guide to its time when jobs run biggest first (stage 4)
+
+The builder runs the z17 tile jobs in order of shard bytes. After 36 min the count (604 of 45,169) pointed to 45 h and the bytes (4.6 %)
+to 13 h; a fit of minutes per tile and per GB, made at 04:50, to an end around 22:15. The tile jobs ended at 19:50, 18.4 h after the start.

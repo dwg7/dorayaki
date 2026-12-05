@@ -938,3 +938,20 @@ All 173 downloaded by 03:00 on 2026-12-02 (no skips; the server was slow, about 
   05:36 to 06:04), size and SHA-256 equal on the host, `rm`, 8 s, `mv -n` at 06:09. Checked: TileJSON with `?v=20261202a` (zoom 6 to 17,
   bounds 129.4986 to 130.2100 E, 32.5468 to 33.3466 N) and tiles at z6, z10, z13, z15 and two at z17 (Isahaya, Nagasaki city) byte-identical
   to the local files. The demo and the site pin `?v=20261202a`. Local copy: `.../archive/pmtiles/dorayaki-nagasaki-s3b.pmtiles`.
+
+#### Stage 4, with the E051 colors (2026-12-04 to 12-05; built, not uploaded)
+
+1,956 sheets more (Higashisonogi 102, Saikai 234, Sasebo 122, Shimabara 769, Hirado-Matsuura 729; 322 GB as LAS), appended to the codes
+of stage 3b: 4,669 sheets. A new work area `nagasaki-s5` started as a copy-on-write clone of the shards and scatter markers of
+`nagasaki-d27`, which was not changed. The color-match table was extended with Shimabara (`--extend`).
+
+- Scatter (`SCATTER_ONLY=1`, 3 lanes): 9,077 s. Shards 863 GB in all.
+- E051: statistics, sheet offsets and field from all shards (E051 in EXPERIMENTS.md), 54 min.
+- Build with `DORAYAKI_COLOR_OFFSETS`, 3 workers on an 8 GB machine: tile jobs 66,115 s for 45,169 z17 tiles (194,120 job seconds, at
+  most 1.98 GB each), gather with the pyramid 2,796 s; 69,955 s (19.4 h) in all. 53.9 billion points.
+- Tiles, 61,786: z17 45,169 (56,414 MB, mean 1.25 MB, max 2.00 MB), z16 11,984, z15 3,263, z14 941, z13 286, z6 to z12 143.
+- Archive: 66,578,290,528 B, SHA-256 `f03c43cef02b3cf678e59ec89da5ff50e8b225aff7df525d2e313bcd115a6c74`, at `/Volumes/dorayaki/data/d27/tiles/dorayaki-nagasaki-s5.pmtiles`. Bounds 129.3338 to
+  130.3940 E, 32.5468 to 33.5116 N; zoom 6 to 17.
+- Memory: swap on the internal disk reached about 8 GB while other programs ran beside the build, and its free space fell to 6.4 GB once.
+  The build itself writes only to the external disk.
+- Not checked: empty tiles, and a tile-by-tile comparison with the previous stage.
