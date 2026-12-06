@@ -159,10 +159,10 @@ DEM or upstream Mapterhorn serves (E048's measurements). The site reads it over 
 
 | file in `data/world/upload/bern/` | bytes | SHA-256 |
 | --- | ---: | --- |
-| `dorayaki-bern-2600-1199.pmtiles` (splats, z6 to z17) | 27,383,088 | `7d1305b02ee798980934387debd9cb777b9b559067f3ab166b3325d8f96b09ec` |
+| `dorayaki-bern-2600-1199.pmtiles` (splats, z6 to z17) | 27,382,107 | `9744068bfb44cdc5afca7277d8e5cf6d3216c4a4a94e3d564e6ded4802b71e4d` |
 | `dorayaki-bern-2600-1199-dtm.pmtiles` (terrain, Terrarium PNG, z8 to z16, 29 tiles) | 2,145,123 | `d3418e9989395297fc27bfef170cb7c0eb76bc048cd765a8b8868bf621521e14` |
 
-Built with `scripts/world/bern/build.sh`; the 67 splat tiles are byte-identical to E062's local build. The terrain was made again from
+The splat archive's metadata was cut to a summary before upload (it named local paths); its tiles are unchanged. Built with `scripts/world/bern/build.sh`; the 67 splat tiles are byte-identical to E062's local build. The terrain was made again from
 the points: the same grid as E062's, a few cells different by up to 1 m (PDAL), so 27 of its 29 PNG tiles differ.
 
 Proposed note to publish with it: one 1 km² sheet of Bern, an experiment; colors from an aerial photograph taken a year after the
