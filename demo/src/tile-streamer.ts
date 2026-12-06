@@ -79,10 +79,16 @@ export interface TileStreamerOptions<T> {
    * it stopped (E063: 30 s with nothing drawn); the timer now runs on, and what it hands over is the latest wanted set.
    */
   liveDelivery?: boolean;
+  /**
+   * E066b: the tiles of a coarse zoom to keep under the view, given the tiles wanted (they are the same tiles for a long stretch of a
+   * pan). They are asked for before everything else, are not cancelled while they cover the view, and are kept apart from the cache; the
+   * consumer draws them beside the delivered set (`coverTiles()`), and hands a delivery over when one arrives. Needs `liveDelivery`.
+   */
+  coverOf?: (wanted: readonly TileAddress[]) => TileAddress[];
 }
 
-/** E050: what a queued load is for, in the order slots are given: the view's own set, a tour's route, a prefetch. */
-const Need = { View: 0, Route: 1, Ahead: 2 } as const;
+/** E050: what a queued load is for, in the order slots are given: (E066b) the cover under the view, the view's own set, a tour's route, a prefetch. */
+const Need = { Cover: -1, View: 0, Route: 1, Ahead: 2 } as const;
 type Need = (typeof Need)[keyof typeof Need];
 /** How long a prefetched tile stays wanted after a prefetch last named it (the tour names its look-ahead every 0.5 s). */
 const AHEAD_KEEP_MS = 1000;
@@ -123,6 +129,9 @@ export class TileStreamer<T> {
   /** The tiles handed over last. */
   private shown: Array<StreamedTile<T>> = [];
   private partialTimer: ReturnType<typeof setTimeout> | undefined;
+  /** E066b: the cover's keys now, and the cover tiles that have arrived. */
+  private coverKeys = new Set<string>();
+  private readonly coverHeld = new Map<string, StreamedTile<T>>();
   /** Loads asked for and not yet settled, queued or started. */
   private readonly inflight = new Map<string, Promise<Outcome<T>>>();
   /** E050: the job of each load in `inflight` (started ones have a controller). */
@@ -187,6 +196,27 @@ export class TileStreamer<T> {
   /** E056: the tiles the last change of the selection asked for. */
   selection(): readonly TileAddress[] {
     return this.chosen;
+  }
+
+  /** E066b: the cover tiles that have arrived and still cover the view (draw them under the delivered set). */
+  coverTiles(): Array<StreamedTile<T>> {
+    return [...this.coverHeld.values()];
+  }
+
+  /** E066b: hand over on the timer that runs, whichever request an arrival belongs to (the delivered set is the latest wanted one). */
+  private scheduleLive(): void {
+    const every = this.opts.progressive;
+    if (every === undefined || this.partialTimer !== undefined) return;
+    this.partialTimer = setTimeout(() => {
+      this.partialTimer = undefined;
+      const now = this.chosen, keys = new Set(now.map(key));
+      const set = this.partialOf(now);
+      for (const [k, r] of this.held) if (!keys.has(k)) { this.remember(k, r); this.held.delete(k); } // out of the set: into the cache
+      if (set.length === 0 && this.coverHeld.size === 0) return;
+      this.shown = set;
+      this.delivered = true;
+      this.opts.onReady(set, now.length > 0 ? Math.max(...now.map((t) => t.z)) : 0);
+    }, every);
   }
 
   /** E056: every tile held with its data, in the present set or kept after it. */
@@ -390,6 +420,18 @@ export class TileStreamer<T> {
     this.lastSignature = signature;
     const generation = ++this.generation;
     this.presentKeys = new Set(wanted.map(key));
+    if (this.opts.coverOf) {
+      // E066b: the cover is asked for first and stays wanted (not cancelled, not evicted) while it covers what is wanted now.
+      const cover = this.opts.coverOf(wanted);
+      this.coverKeys = new Set(cover.map(key));
+      for (const k of this.coverKeys) this.presentKeys.add(k);
+      for (const k of [...this.coverHeld.keys()]) if (!this.coverKeys.has(k)) this.coverHeld.delete(k);
+      for (const t of cover) {
+        const k = key(t), have = this.known(k);
+        if (have) this.coverHeld.set(k, have);
+        else if (have === undefined && !this.inflight.has(k)) void this.loadOne(t, Need.Cover).then((r) => { if (r && r !== CANCELLED && this.coverKeys.has(k)) { this.coverHeld.set(k, r); this.scheduleLive(); } });
+      }
+    }
     this.chosen = wanted;
     let done = 0;
     this.opts.onProgress?.({ zoom, wanted: wanted.length, done });
@@ -415,18 +457,7 @@ export class TileStreamer<T> {
       if (live) {
         // E066: an arrival, whichever request asked for it, may be for the latest wanted set: hand it over on the timer that is running.
         if (generation === this.generation) this.opts.onProgress?.({ zoom, wanted: wanted.length, done: ++done });
-        if (every !== undefined && this.partialTimer === undefined) {
-          this.partialTimer = setTimeout(() => {
-            this.partialTimer = undefined;
-            const now = this.chosen, keys = new Set(now.map(key));
-            const set = this.partialOf(now);
-            for (const [k, r] of this.held) if (!keys.has(k)) { this.remember(k, r); this.held.delete(k); } // out of the set: into the cache
-            if (set.length === 0) return;
-            this.shown = set;
-            this.delivered = true;
-            this.opts.onReady(set, Math.max(...now.map((t) => t.z)));
-          }, every);
-        }
+        this.scheduleLive();
         return;
       }
       if (generation !== this.generation) return;

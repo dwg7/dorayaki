@@ -3870,7 +3870,7 @@ The baseline for phase 1. hfu decided (2026-12-06) that the time limit of the ne
 
 ## E066: a coarse cover under the view, so a pan is never empty (design, 2026-12-06)
 
-Status: **a design with an off-browser replay; E066a's two flags (`?order=coarse`, `?live=1`) are implemented and measured below, the cover is not.** It follows E063 (what a slow link looks like) and
+Status: **a design with an off-browser replay; E066a's two flags (`?order=coarse`, `?live=1`) and E066b's `?cover=<zoom>` are implemented and measured below.** It follows E063 (what a slow link looks like) and
 E065 (what the renderer can do about it).
 
 ### Question
@@ -3970,8 +3970,34 @@ by default, E063's `pan` once each over the same local link (4 MB/s, 0.09 s to t
 - Zoom in (E063's `zoomIn`, once each): no change from the order (no holes there to begin with).
 - One run each. The order alone did not matter here; live delivery did. The next step to measure is the cover.
 
+### E066b in the browser (2026-12-06): the cover took the pan's hole area from 40 s to 0.1 s
+
+`?cover=<zoom>` (off by default, implies `?live=1`; `tile-streamer.ts` `coverOf`, `main.ts`): the tiles of that zoom over every wanted tile are
+asked for before all else, kept (never cancelled, apart from the cache) while they cover the wanted tiles, drawn beside the delivered set while the camera
+moves and until every tile of the set has been drawn (`layer.onFirstDraw`), then let go; the finer tiles over a drawn cover tile carry it as `replaces`.
+E063's `pan` once each, the same local link (4 MB/s, 0.09 s to the first byte):
+
+| | hole area, s | longest hole, s | mean `cAny` | worst `cAny` | mean `cTarget` | fetched MB | settled after rest, s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| as before | 40.5 | 50 | 0.21 | 0 | 0.16 | 137 | 5.7 |
+| `?live=1&order=coarse` | 13.8 | 50 | 0.73 | 0.29 | 0.64 | 148 | 5.9 |
+| `?cover=10&order=coarse` | **0.1** | 1.5 | 0.998 | 0.91 | 0.64 | 152 | 5.7 |
+| `?cover=11&order=coarse` | 0.7 | 2.8 | 0.987 | 0.64 | 0.63 | 154 | 5.9 |
+| `?cover=10` | **0.1** | 1.0 | 0.999 | 0.93 | 0.47 | 138 | 5.9 |
+
+- The browser agrees with the replay (about 1 s for a z10 cover). A cover at z10 asked for first is enough by itself: the order of the rest
+  (`?order=coarse`) adds nothing to the hole area and 14 MB of fetching (11 %); the cover alone costs 1 % more bytes.
+- Time to settle after the camera rests did not change (5.7 to 5.9 s): the fine tiles still come at the link's pace. What changed is
+  what is on screen while they come.
+- The drawn set changes about every 0.3 s (171 changes in the pan), as with `?live=1`.
+- Frames (the pan, 46 km in 45 s, `ui=none`, one run; `/Volumes/dorayaki/data/e066b/cover10/` on aalto): at 32 s the land is covered by the cover's large patches, none
+  empty, coasts included (large discs extend a little over the water at the coast); at 50 s fine tiles and cover patches are drawn together and the patches show through
+  as pale, flat areas over the detail (the doubled splats the design expected); at 62 s, settled, the cover is gone and nothing of it shows.
+- The doubling is the renderer's to settle (E065: fade or draw behind). One run each; the pan is faster than any hand; tours, zoom, other archives
+  and frame times with the cover are not measured.
+
 ### Decision
-None yet: whether `?live=1` becomes the default for a camera that moves at every frame, and whether the cover (E066b) goes next, is hfu's.
+None yet: whether `?cover=10` with `?live=1` becomes the default for a camera that moves at every frame (tours, scripted moves), and what to do about the doubled splats at the border, are hfu's.
 
 ### E065 step 1: the layer's entry points (2026-12-06, hfu: the entry points first)
 `LayerTile.replaces`, `layer.setLoadState({ moving, settled })` (with `getLoadState`), `layer.onFirstDraw(tile, ms)` and `layer.replacesOf(tile)`

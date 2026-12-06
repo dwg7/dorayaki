@@ -16,7 +16,7 @@ import { loadTileJson, tileUrl, type TileSource } from "./tilejson.js";
 import { decodeSizeTable, type SizeTable } from "./size-table.js";
 import { listIndex, type TileIndex } from "./tile-index.js";
 import { RETAIN, SurfelLayer } from "./surfel-layer.js";
-import { TileStreamer } from "./tile-streamer.js";
+import { TileStreamer, type StreamedTile } from "./tile-streamer.js";
 import { keepZoomAcrossPans } from "./pan-zoom-keeper.js";
 import { LIFT_PX, terrainLift } from "./terrain-lift.js";
 import { keepCameraClearance } from "./camera-clearance.js";
@@ -626,6 +626,10 @@ map.on("load", () => {
     return { lng: c.lng, lat: c.lat, zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch(), width: canvas.clientWidth, height: canvas.clientHeight, centreZ: map.queryTerrainElevation(c) ?? 0, ...groundOfView };
   };
   let loaded: LoadedTile[] = [];
+  /** E066b (`?cover=<zoom>`, with `?mixed=1`; off by default): the zoom of the cover kept under the view, and whether it is drawn now. */
+  const coverZoom = Number(flag("cover", tileset));
+  const coverOn = mixed && !RENDER && Number.isFinite(coverZoom) && coverZoom > 0;
+  let coverShown = true;
   // Class codes: the hide checkbox hides vegetation (plus `?hide=3,4,...` codes), the select colors by class. The class planes of the
   // tiles are inflated only when one of them is used (a tile without a plane has the guess of vegetation.ts instead).
   // Inflate a gzip payload but never produce more than `max` bytes (the plane's count): a hostile payload cannot expand without bound.
@@ -694,7 +698,13 @@ map.on("load", () => {
     // E050: at most `?inflight=` loads at once (default 6 with `?mixed=1`, 0: no limit), the view's set first, and started loads nobody
     // wants any more aborted while the view's tiles wait (`?cancel=0` keeps them). Not for the frame renderer (`?render=`), unchanged.
     ...(inflightCap > 0 ? { maxInflight: inflightCap, cancelStale: flag("cancel", tileset) !== "0", coarseFirst: flag("order", tileset) === "coarse" } : {}),
-    ...(mixed && !RENDER && flag("live", tileset) === "1" ? { liveDelivery: true } : {}),
+    ...(mixed && !RENDER && (flag("live", tileset) === "1" || coverOn) ? { liveDelivery: true } : {}),
+    // E066b (`?cover=<zoom>`): the tiles of that zoom over everything wanted, asked for first and kept under the view.
+    ...(coverOn ? { coverOf: (wanted: readonly TileAddress[]): TileAddress[] => {
+      const seen = new Map<string, TileAddress>();
+      for (const t of wanted) if (t.z > coverZoom) { const a = { z: coverZoom, x: t.x >> (t.z - coverZoom), y: t.y >> (t.z - coverZoom) }; if (tiles.has(a)) seen.set(sizeKey(a), a); }
+      return [...seen.values()];
+    } } : {}),
     onInflight: (n) => showQueue(n, streamer.oldestInflightMs()),
     onProgress: ({ zoom, wanted, done }) => {
       progress = { wanted, done };
@@ -705,22 +715,49 @@ map.on("load", () => {
     onReady: (set, zoom) => {
       settled = progress.done >= progress.wanted; // the whole set, not a progressive part of it or the coarser first stage
       deliveries.push({ ms: Math.round(performance.now()), zoom, tiles: set.length, bytes: set.reduce((n, x) => n + x.data.byteLength, 0) });
-      loaded = set.map((x) => x.data);
+      lastSet = set; lastZoom = zoom;
+      present();
+    },
+  });
+  /** E066b: the delivered set and its zoom, drawn again when the cover comes or goes. */
+  let lastSet: Array<StreamedTile<LoadedTile>> = [], lastZoom = 0;
+  function present(): void {
+    const set = lastSet, zoom = lastZoom;
+    {
+      const cover = coverOn && coverShown ? streamer.coverTiles() : [];
+      loaded = [...set.map((x) => x.data), ...cover.map((x) => x.data)];
       for (const t of loaded) e050.shown.add(sizeKey(t.tile));
       if (churn) {
         const view = visibleBounds(currentView());
         churn.set(performance.now(), loaded.map((t) => ({ tile: t.tile, bytes: t.byteLength, splats: t.count })), chosenFor.camera, chosenFor.cause,
           (t) => !(tileLongitude(t, 1) <= view[0] || tileLongitude(t, 0) >= view[2] || tileLatitude(t, 0) <= view[1] || tileLatitude(t, 1) >= view[3]));
       }
-      layer.setTiles(loaded.map((t) => ({ tile: t.tile, packed: t.packed, ...(t.classes ? { classes: t.classes } : {}), levels: t.levels })));
+      // A finer tile over a cover tile that is drawn replaces it (E065): the layer keeps the pairs for the looks to come.
+      layer.setTiles(loaded.map((t) => ({ tile: t.tile, packed: t.packed, ...(t.classes ? { classes: t.classes } : {}), levels: t.levels,
+        ...(coverOn && coverShown && t.tile.z > coverZoom ? { replaces: [{ z: coverZoom, x: t.tile.x >> (t.tile.z - coverZoom), y: t.tile.y >> (t.tile.z - coverZoom) }] } : {}) })));
       // The tiles keep their data: the cache may hand one over again after the layer has freed its buffers (E055).
       const bytes = loaded.reduce((n, t) => n + t.byteLength, 0);
       const count = loaded.reduce((n, t) => n + t.count, 0);
       void ensureClasses();
       showLoaded(zoom, loaded.length, bytes, count);
       showProgress(0, 0);
-    },
-  });
+    }
+  }
+  if (coverOn) {
+    // The cover is drawn while the camera moves and until the tiles wanted have been drawn; then it goes (a settled view shows no
+    // doubled splats). `onFirstDraw` says when a tile has been drawn: the cover goes only when every tile of the set has been.
+    const drawn = new Set<string>();
+    layer.onFirstDraw = (t) => { drawn.add(sizeKey(t)); };
+    let lastMove = -Infinity;
+    map.on("move", () => { lastMove = performance.now(); });
+    setInterval(() => {
+      const moving = performance.now() - lastMove < 400;
+      const settledNow = !moving && streamer.inflightCount === 0 && progress.done >= progress.wanted && lastSet.every((x) => drawn.has(sizeKey(x.tile)));
+      layer.setLoadState({ moving, settled: settledNow });
+      const show = !settledNow;
+      if (show !== coverShown) { coverShown = show; present(); }
+    }, 250);
+  }
   if (flag("measure", tileset) === "1") setInterval(() => {
     e050.samples.push({ ms: Math.round(performance.now()), inflight: streamer.inflightCount, active: streamer.activeCount, oldestMs: Math.round(streamer.oldestInflightMs()), wanted: progress.wanted, done: progress.done });
     e050.cancelled = { ...streamer.cancelled };
