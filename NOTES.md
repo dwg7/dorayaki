@@ -1109,3 +1109,10 @@ copies a source's TileJSON, metadata included, for each request. The 66.6 GB Nag
 all our per-tile list: about 370 ms of CPU a request, against 4 to 10 ms for an archive with 36 kB; on one tile, about 89 ms a MB.
 The metadata also named the build machine's LAS paths. Nothing in the demo or the scripts reads either. The builder now writes a
 summary of a few kB (src/tileset-metadata.ts), and scripts/ops/slim-metadata.py makes such a copy of an existing archive.
+
+## 2026-12-06: removing a served archive before renaming the new one leaves 404 answers in caches
+
+The stars agent tried both on a separate Martin 2.0.0 (about 12 MB archives, six readers; its figures): 20 overwrites with `mv -f`,
+83,166 requests all answered with correct bytes; 7 rounds of `rm`, 1 s, `mv`: 12,608 answers of 404 "Source does not exist", sent with
+`cache-control: public, max-age=14400`. `upload-archive.sh swap` now renames over the served file. Not tried at 66 GB; a rename does
+not depend on size.

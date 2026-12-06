@@ -32,11 +32,12 @@ case "$cmd" in
     name=${2:?name}; tag=${3:?tag}; rollback=${4:?rollback copy}
     tmp="$REMOTE_DIR/.$name.pmtiles.new.$tag"; live="$REMOTE_DIR/$name.pmtiles"
     old=$(size_of "$rollback")
-    # the served file goes only if a local copy of the same bytes exists and the new one is there
+    # the served file is overwritten only if a local copy of the same bytes exists and the new one is there
     r=$($SSH "$REMOTE" "sha256sum '$live' | cut -d' ' -f1; test -f '$tmp' && echo new-present")
     [ "$r" = "$(shasum -a 256 "$rollback" | cut -d' ' -f1)
 new-present" ] || { echo "refused: the rollback copy ($old B) is not what is served, or the upload is missing"; exit 1; }
-    $SSH "$REMOTE" "set -e; rm '$live'; sleep 8; mv -n '$tmp' '$live'; test ! -e '$tmp'; ls -l '$live'"
+    # one atomic rename over the served file: removing it first left readers 404 answers, which caches keep (NOTES.md 2026-12-06)
+    $SSH "$REMOTE" "set -e; mv -f '$tmp' '$live'; test ! -e '$tmp'; ls -l '$live'"
     echo "$(date '+%F %T') swapped; verify with scripts/ops/verify-served.py, then pin a new ?v="
     ;;
   *) echo "unknown command $cmd"; exit 2 ;;

@@ -97,8 +97,9 @@ REMOTE=<host> REMOTE_DIR=<dir> scripts/ops/upload-archive.sh swap <name> <tag> <
 python3 -I scripts/ops/verify-served.py <tileset url> <local tile dir> --version <new v>
 ```
 
-Prefer the local network to a tunnel (stage 4: 66.6 GB in 42 min). The swap removes the served file and renames the new one; the name
-is gone for about 8 s. Then pin the version (below). Rolling back is the same two steps with the old copy.
+Prefer the local network to a tunnel (stage 4: 66.6 GB in 42 min). The swap renames the new file over the served one in one step (`mv -f`):
+the name never goes away. (Until 2026-12-06 it was removed and the new one renamed 8 s later.) With a tile server, tell its keeper
+before the swap, so that the new file can be checked beside the old one. Then pin the version (below). Rolling back is the same two steps with the old copy.
 
 ## The archive's metadata
 
