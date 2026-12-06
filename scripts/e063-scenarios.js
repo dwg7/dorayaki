@@ -65,15 +65,16 @@ export const zoomIn = (label, o = {}) => moved(label, { center: [129.722, 33.157
 /** The page's tour (`?shots=sasebo`), from navigation until it has finished. */
 export async function tour(label) {
   const s = performance.now();
-  let playing = false;
+  let playing = false, lastT = -1, since = 0;
   while (performance.now() - s < 400000) {
     const t = d().e028.tour.s;
     if (t >= 0) playing = true;
-    const text = document.body.innerText;
-    if (playing && /Finished/.test(text)) break;
+    // The control shows the time and a sign now, not the word "Finished": the tour is over when its clock stops for 10 s.
+    if (t !== lastT) { lastT = t; since = performance.now(); }
+    if (playing && t > 0 && performance.now() - since > 10000) break;
     await sleep(500);
   }
   const first = d().e028.samples.find((x) => x.tourS >= 0);
   const t0 = first ? first.ms : 0;
-  return { label, opening: opening(), plan: d().e028.plan, finished: /Finished/.test(document.body.innerText), ...report(t0, performance.now(), d().e028.fetches.findIndex((f) => f.endMs >= t0), { queued: 0, started: 0 }) };
+  return { label, opening: opening(), plan: d().e028.plan, finished: playing && lastT > 0, ...report(t0, performance.now(), d().e028.fetches.findIndex((f) => f.endMs >= t0), { queued: 0, started: 0 }) };
 }
