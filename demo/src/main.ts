@@ -32,7 +32,7 @@ import { vegetationFlags } from "./vegetation.js";
 import { classStyle } from "./class-palette.js";
 import { decodeClassPlane, readClassPlane, VEGETATION_CLASSES, CLASS_DERIVED_CANOPY, CLASS_UNCLASSIFIED, type ClassPlane } from "../../src/class-plane.js";
 import { extractClassPlanes } from "../../src/mlt-frame.js";
-import { formatMegabytes, formatSplats, formatTiles } from "./status-format.js";
+import { bufferingState, formatMegabytes, formatSplats, formatTiles } from "./status-format.js";
 import { applyLayoutC, type LayoutC } from "./layout-c.js";
 import { mountPlacePanel } from "./place-panel.js";
 import { placeById, tilesetUrls } from "./places.js";
@@ -856,7 +856,7 @@ map.on("load", () => {
             // before any tile of this archive had arrived, and a new recipe's tiles are smaller than the default guess).
             const sized = needs.map((n) => ({ ...n, bytes: knownBytes(n.tile) ?? guessTileBytes(n.tile.z) }));
             const wait = waitBeforePlaying(sized, (k) => streamer.state(k) === "have", elapsed > 1 ? arrived / elapsed : 0);
-            control.show({ kind: "buffering", elapsed, wait });
+            control.show(bufferingState(elapsed, wait));
             if (wait <= 0 || elapsed >= 30) {
               tourStart = now;
               e028.plan!.waitS = +elapsed.toFixed(1);
