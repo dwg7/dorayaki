@@ -3892,4 +3892,4 @@ None yet: hfu chooses whether E066a (a change of order only) goes first.
 (demo/src/surfel-layer.ts). Nothing is drawn differently: `replaces` and the load state are kept for the looks to come; `onFirstDraw` is
 told once for each tile of the set after the first frame that submitted its draw calls (the CPU time of the submission, not of the GPU),
 and again for a tile that left the set and came back. A throwing callback is logged and does not stop the frame. Tests: `test/surfel-layer.test.ts`
-(348 pass). The viewer's part (computing `settled`, filling `replaces`, writing the per-tile record) is み ちゆき's and not done.
+(348 pass). The viewer's part (computing `settled`, filling `replaces`, writing the per-tile record) is みちゆき's and not done.
