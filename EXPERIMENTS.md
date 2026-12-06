@@ -3886,3 +3886,10 @@ splats drawn (the cover at z10: some 20,000 splats a tile); no doubled splats vi
 
 ### Decision
 None yet: hfu chooses whether E066a (a change of order only) goes first.
+
+### E065 step 1: the layer's entry points (2026-12-06, hfu: the entry points first)
+`LayerTile.replaces`, `layer.setLoadState({ moving, settled })` (with `getLoadState`), `layer.onFirstDraw(tile, ms)` and `layer.replacesOf(tile)`
+(demo/src/surfel-layer.ts). Nothing is drawn differently: `replaces` and the load state are kept for the looks to come; `onFirstDraw` is
+told once for each tile of the set after the first frame that submitted its draw calls (the CPU time of the submission, not of the GPU),
+and again for a tile that left the set and came back. A throwing callback is logged and does not stop the frame. Tests: `test/surfel-layer.test.ts`
+(348 pass). The viewer's part (computing `settled`, filling `replaces`, writing the per-tile record) is みちゆき's and not done.

@@ -86,3 +86,47 @@ test("E055: class codes reach a tile that left before they could be applied", ()
   layer.render(gl, options as never);
   assert.equal(calls.uploads - before, 2, "the new tile's records and the retained tile's codes");
 });
+
+test("E065: onFirstDraw tells each tile once, after the frame that drew it, and again when it comes back", () => {
+  const { layer, gl, show } = setup();
+  const told: string[] = [];
+  layer.onFirstDraw = (t) => told.push(`${t.x}`);
+  show(tile(1));
+  show(tile(1), tile(2));
+  layer.render(gl, options as never);
+  assert.deepEqual(told, ["1", "2"]);
+  show(tile(2));
+  show(tile(1), tile(2));
+  assert.deepEqual(told, ["1", "2", "1"]);
+});
+
+test("E065: a tile that is not drawn this frame is not told, and a throwing callback does not stop the frame", () => {
+  const { layer, show } = setup();
+  const told: number[] = [];
+  const other: LayerTile = { tile: { z: 15, x: 1, y: 1 }, packed: tile(1).packed! }; // the layer draws the zoom the map is at: 16
+  layer.onFirstDraw = (t, ms) => { told.push(t.z); assert.ok(ms > 0); throw new Error("the viewer's bug"); };
+  const log = console.error;
+  console.error = () => {};
+  try {
+    show(tile(1), other);
+  } finally { console.error = log; }
+  assert.deepEqual(told, [16]);
+  assert.equal(layer.lastDraw?.tiles, 1);
+});
+
+test("E065: replaces and the load state are kept for the looks to come, and change nothing drawn", () => {
+  const { layer, calls, show } = setup();
+  const cover = { z: 14, x: 1, y: 6250 };
+  show({ ...tile(1), replaces: [cover] });
+  assert.deepEqual(layer.replacesOf(tile(1).tile), [cover]);
+  show(bare(tile(1)));
+  assert.deepEqual(layer.replacesOf(tile(1).tile), []);
+  assert.deepEqual(layer.replacesOf(tile(9).tile), []);
+  assert.deepEqual(layer.getLoadState(), { moving: false, settled: false });
+  const state = { moving: true, settled: false };
+  layer.setLoadState(state);
+  state.moving = false;
+  assert.deepEqual(layer.getLoadState(), { moving: true, settled: false });
+  assert.equal(layer.lastDraw?.surfels, 100);
+  assert.equal(calls.uploads, 1);
+});
