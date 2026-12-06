@@ -67,6 +67,12 @@ export interface TileStreamerOptions<T> {
    * (default false; only with `maxInflight`). A cancelled load is not tried again and not remembered: a later set asks for it anew.
    */
   cancelStale?: boolean;
+  /**
+   * E066a: within the view's set (and within any other need) the coarsest tiles are asked for, and started, first, then the nearer finer
+   * ones, instead of the nearest first (default false; only with `maxInflight`). Coarse tiles are small and cover much ground: a camera
+   * that moves faster than the link delivers fine tiles has something drawn sooner. A change of order only.
+   */
+  coarseFirst?: boolean;
 }
 
 /** E050: what a queued load is for, in the order slots are given: the view's own set, a tour's route, a prefetch. */
@@ -246,7 +252,7 @@ export class TileStreamer<T> {
       else if (keep) queued.push(j);
       else { this.cancelled.queued++; j.drop(); }
     }
-    queued.sort((a, b) => a.need - b.need || a.since - b.since);
+    queued.sort((a, b) => a.need - b.need || (this.opts.coarseFirst ? a.tile.z - b.tile.z : 0) || a.since - b.since);
     const short = queued.length - (cap - active); // wanted loads that find no free slot
     if (this.opts.cancelStale && short > 0 && stale.length > 0) {
       stale.sort((a, b) => a.since - b.since);
@@ -322,6 +328,8 @@ export class TileStreamer<T> {
 
   /** Fetch the tiles (reusing held, recent and in-flight ones); `arrived` is called once per tile as it becomes available. */
   private fetchSet(wanted: readonly TileAddress[], arrived?: () => void): Promise<Array<Outcome<T>>> {
+    // E066a: asked for in the order they should start (a free slot is taken by the first asked), then collected in the set's own order.
+    if (this.opts.coarseFirst) for (const t of [...wanted].sort((a, b) => a.z - b.z)) if (this.known(key(t)) === undefined) void this.loadOne(t);
     return Promise.all(wanted.map((t): Promise<Outcome<T>> => {
       const have = this.known(key(t));
       if (have !== undefined) { arrived?.(); return Promise.resolve(have); }
