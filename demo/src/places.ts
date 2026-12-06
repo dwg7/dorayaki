@@ -115,7 +115,7 @@ export const PLACES: readonly Place[] = [
       "the ground is drawn flat at 530 m. Not for surveying or navigation.",
     flags: { ...AREA, dem: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-bern-2600-1199-dtm.pmtiles" },
   },
-  // Local builds and test addresses (the dev page only).
+  // Published from a host of the author's own (documents/datasets.md); the dev page keeps the local build.
   {
     id: "ueno-akiba", title: "Ueno to Akihabara", group: "japan", published: true,
     url: "https://z.yuiseki.net/static/dorayaki/dorayaki-ueno-akiba.pmtiles?v=20261206c", dev: "tiles/ueno-akiba/tilejson.json",
@@ -124,6 +124,7 @@ export const PLACES: readonly Place[] = [
     startView: { center: [139.7755, 35.7020], zoom: 15.9, bearing: 10, pitch: 65 }, // from south of Akihabara, looking north up the tracks to Ueno
     flags: AREA,
   },
+  // Local builds and test addresses (the dev page only).
   ...([
     ["sasebo-stars", "https://stars.optgeo.org/dorayaki-sasebo?v=20261128a"],
     ["sasebo-168", "tiles/sasebo-168/tilejson.json"],
