@@ -966,3 +966,20 @@ of stage 3b: 4,669 sheets. A new work area `nagasaki-s5` started as a copy-on-wr
   keeper too), put in place with one `mv -f`; a TileJSON of 1,193 characters. Pinned `?v=20261206a`, because a cache held the old
   TileJSON under `?v=20261205a`. Sasebo and Kawazu were replaced the same way at 11:56 (`?v=` unchanged). Local copies of all three:
   `data/d27/slim/`; the larger archives they replace stay as the rollback copies.
+
+## Tokyo: Ueno to Akihabara (2026-12-06, `?v=20261206c`)
+
+Tokyo's 23-ward point cloud (東京都デジタルツイン実現プロジェクト 区部点群データ, the 2024 release, airborne `lp`; CC BY on the dataset page
+`https://www.geospatial.jp/ckan/dataset/tokyopc-23ku-2024`, checked by hand). One zip per survey mesh of about 400 x 300 m holds one LAS 1.2 file
+(point format 3, colored, JGD2011 zone IX); the zips download directly from `https://gic-tokyo.s3.ap-northeast-1.amazonaws.com/2024/dig/lp/<mesh>.zip`.
+
+- Area: 27 meshes, three columns by nine rows, 09LD0845 to 09LD1827: from Ueno park down the JR lines to Akihabara, Chuo-dori its western edge (about 1.2 x 2.7 km).
+- Recipe: Rotterdam's (`scripts/world/tokyo/build.sh <name> <las dir> <mesh> ...`, zone 9).
+- Result: 176.4 million points become 118 tiles, a 102 MB archive; the largest tile 1.8 MB, under the 2 MB cap of D31. The build takes well under a minute (4 workers).
+- Hosted at `https://z.yuiseki.net/static/dorayaki/dorayaki-ueno-akiba.pmtiles` (range requests, CORS), read straight from the archive (E052).
+- Density: 55 points/m² on 09LD1816 (Akihabara station), five times Sasebo's. Where the ground holds something taller than 15 m, 69 % of the points lie
+  above 12 m and 14 % between 3 and 12 m: roofs and ground are dense, walls thin.
+- What it shows: the canopy of Ueno park reads as trees, as Nagasaki's forests do; the towers of Akihabara read as boxes whose walls are speckled with
+  horizontal stripes (the scan lines that grazed them). Halving the z17 cell (`DORAYAKI_Z17_CELL_SCALE=1`, one mesh) made the speckles smaller and the
+  gaps plainer, 1.24 times the bytes, and met the 2 MB cap: not kept. Mobile mapping (as at Kawazu) would be what fills the walls; this release has none.
+

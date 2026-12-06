@@ -194,7 +194,7 @@ Columns: what Dorayaki needs. "pts/m²" is the source's density, all returns unl
 | New Zealand, LINZ | most of New Zealand by region | not found | not found | yes | point clouds on OpenTopography; the AWS bucket `nz-elevation` has **no point clouds** ("not included in the initial release") | NZTM2000 (EPSG:2193) + NZVD2016 (**claimed**) | CC BY 4.0 (**page**, for the DEMs) | OpenTopography per dataset | **page** |
 | Australia, ELVIS (Geoscience Australia; states) | patchy, by project (e.g. all of the ACT, NSW) | NSW spec: ≥ 4 | not found | yes | LAZ 1.4 (NSW), LAS 1.4 (ACT) | GDA2020 MGA zones + AHD (ACT also ellipsoidal and AVWS) | CC BY 4.0 for the ACT; CC BY 3.0 AU and 4.0 conflict for NSW marine | elevation.fsdf.org.au (a JavaScript app) | **claimed** |
 | **Japan, GSI 点群データ** (国土地理院) | about 15,000 km² as of 2025-11-28 (Hokkaido Oshima and Hiyama, the Iwate and Miyagi coast, Noto, Chuetsu, …); more planned for spring 2026 | not stated | **yes**: "color information" and simple classes (ground, water, other) | ground, water, other | not stated; 3rd-order mesh (about 1 km) units | not stated (JGD2011 assumed, **claimed**) | **sold**: 13,900 yen a 2nd-order mesh (about 10 km), USB, from the Japan Map Center; redistribution terms not read | `https://net.jmc.or.jp/mapdata/3d/tengun.html` | **page** (gsi.go.jp press release of 2025-11-27) |
-| Japan, Tokyo (東京都デジタルツイン) | the 23 wards (published 2024-10-31), Tama and the islands | not found | not found | not found | not found (LAS and PLY for a 2021 subway-station trial) | JGD2011 zone IX (**claimed**) | open data, any secondary use (**claimed**, press release) | G空間情報センター (refused automated reads: 403) | **claimed** |
+| Japan, Tokyo (東京都デジタルツイン) | the 23 wards (published 2024-10-31), Tama and the islands | 55 (airborne `lp`, one mesh at Akihabara, measured) | **yes** (every point) | 1, 2 and a few 3 | LAS 1.2, point format 3, one zip per survey mesh of about 400 x 300 m | JGD2011 zone IX (coordinates checked) | **CC BY** (the dataset page `tokyopc-23ku-2024`, checked by hand 2026-12-06) | `https://gic-tokyo.s3.ap-northeast-1.amazonaws.com/2024/dig/lp/<mesh>.zip`, downloads directly | **measured**: Ueno to Akihabara (datasets.md) |
 | Japan, Hyogo (全県土) | whole prefecture | 1 m grids, 0.5 m in mountains | not stated | n/a | **gridded DSM/DEM as text**, not a point cloud | not stated | any secondary use (**page**) | G空間情報センター | **page**; not a point source for Dorayaki |
 | Japan, PLATEAU | 306 cities | n/a | n/a | n/a | CityGML; **no point clouds** | | | | **page** |
 | Japan, Noto earthquake (2024) | Noto | not stated | not stated | ground filtering only | not stated | | provided to authorities, not published (**page**, GSI 2024-07-03) | | **page** |
@@ -404,8 +404,8 @@ Each experiment is small enough for one PR. The builder stays the same until exp
    sparse.
 5. **IGN LiDAR HD**, once its current download URLs and whether it has RGB are confirmed. It is the largest dense national programme, but the tiles are 0.5 to 2 GB and
    the colors are unconfirmed.
-6. **Japan beyond Nagasaki**: Tokyo's 23-ward point cloud (needs a check by hand on G空間情報センター, which refused automated reads) and GSI's 点群データ (colored but
-   sold; hfu's call on cost and terms). These need no CRS work, and Tokyo would put Dorayaki's bridge and overhang case into a dense city.
+6. **Japan beyond Nagasaki**: Tokyo's 23-ward point cloud is **done for Ueno to Akihabara** (27 meshes, datasets.md; CC BY, checked by hand). GSI's 点群データ (colored but
+   sold; hfu's call on cost and terms) remains. Neither needs CRS work.
 7. **Done (E048): Hong Kong, one CEDD 2020 sheet.** Next there: orthophoto color and the demo's terrain. As proposed (the section above): no code beyond E047 (PDAL to UTM 50N, heights shifted by 1.23 m); the sheet is ordered
    by hfu by hand on the CEDD portal (CAPTCHA). It tests a dense high-rise city with elevated roads, and probably orthophoto colorization.
 
