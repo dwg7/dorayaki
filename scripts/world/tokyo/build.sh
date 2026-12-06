@@ -4,7 +4,7 @@
 #   sh scripts/world/tokyo/build.sh <name> <las dir> <mesh> [<mesh> ...]     e.g. ueno <las dir> 09LD0856 09LD0857 09LD0866 09LD0867
 # <las dir> holds the unzipped <mesh>.las files (one zip per survey mesh of about 400 x 300 m, from
 # https://gic-tokyo.s3.ap-northeast-1.amazonaws.com/2024/dig/lp/<mesh>.zip). The recipe is Rotterdam's (scripts/world/rotterdam/build.sh).
-# The licence is CC BY (the dataset page names CC BY, linking http://www.opendefinition.org/licenses/cc-by/, without a version; checked by hand on 2026-12-06). The attribution must agree with places.ts. Nothing is uploaded.
+# The license is CC BY (the dataset page names CC BY, linking http://www.opendefinition.org/licenses/cc-by/, without a version; checked by hand on 2026-12-06). The attribution must agree with places.ts. Nothing is uploaded.
 set -e
 name=${1:?name}; D=$(cd "${2:?las dir}" && pwd); shift 2
 [ $# -gt 0 ] || { echo "no meshes" >&2; exit 1; }
