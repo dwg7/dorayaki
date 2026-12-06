@@ -145,9 +145,11 @@ MD5 `6354b93f98fdd529617c19b4ebfa875b`; `SHA256SUMS` beside it. PMTiles v3, tile
 4.4412, 51.8646, 4.5181, 51.9239. It is the E047 sheet build with only the metadata's attribution changed (the tile data checked
 identical). It contains sub-tile 37HN1_09, so the single sub-tile archive is not needed. **No DEM to upload**: on this flat sheet stars'
 DEM or upstream Mapterhorn serves (E048's measurements). The site reads it over HTTP ranges (E052; Source Cooperative answers them with CORS).
-## Publishing Bern: prepared 2026-12-06, not uploaded
+## Publishing Bern: uploaded 2026-12-06
 
-**State**: the upload copies are built; nothing is on Source Cooperative or the site. An upload needs the owner's go for each file.
+**State**: both files are on Source Cooperative (`https://data.source.coop/smartmaps/foil4gr1/dorayaki/`), uploaded with the owner's go at
+11:25 JST on 2026-12-06 and checked: size, the host's ETag equal to the local files' (multipart for the splats, MD5 for the terrain), a
+range request answered 206 with CORS. The site lists the place `bern` once the pull request that adds it is merged.
 
 - Terms, read 2026-12-06 ([swisstopo, terms for free geodata](https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices),
   published 2022-08-26, version 1.3.2021): use, distribution, processing and commercial use are allowed; naming the source is
@@ -168,9 +170,6 @@ the points: the same grid as E062's, a few cells different by up to 1 m (PDAL), 
 Proposed note to publish with it: one 1 km² sheet of Bern, an experiment; colors from an aerial photograph taken a year after the
 laser scan; what lies under bridges, canopies and eaves carries the color of what is above; walls are thinly sampled and speckled;
 the river is mostly without data; outside the sheet the ground is drawn flat at 530 m. Not for surveying or navigation.
-
-Left to do on the owner's go: upload the two files; add the place to `demo/src/places.ts` (published, with the note; the terrain as
-`dem`), rebuild the site; check the live page. How it looks beside the others is the viewer owner's to agree.
 
 ## Sources
 
