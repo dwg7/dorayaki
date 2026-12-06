@@ -3806,3 +3806,40 @@ The layer's CPU time is 0.4 ms or less a frame. Load average during the run 3 to
 
 ### Decision
 The baseline for phase 1. hfu decided (2026-12-06) that the time limit of the new look is the soft look's frame time, today's default for real data, not 1.5 times the flat look's; beyond it the comparison is also made at equal frame time.
+
+## E065: hiding tile delay with the renderer: what it can and cannot do (design, proposed, 2026-12-06)
+
+### Question
+hfu's idea: tile delay and drawing time need not add up; draw what has arrived while the rest is on its way, and the end user sees about
+half the delay. What can the renderer contribute, and what does it need from tile loading (みちゆき, E063)?
+
+### What the measurements say (E055, E063, E064; nothing new measured here)
+- Waiting for tiles is seconds: a fast pan leaves the needed ground undrawn for 50 of 52 seconds at 4 MB/s, the Sasebo tour waits 27 to
+  30 seconds before playing, a still view takes 1.3 to 7.7 seconds to complete (E063, みちゆき).
+- A frame is 18 to 40 ms (E064), and applying a whole set of arrived tiles to the GPU took at most 9 ms (E055). Together under 2 % of those
+  waits, and they already overlap with the fetching: the layer draws each set as it arrives.
+- So the delay cannot be halved by overlapping drawing with fetching; there is almost nothing left to overlap. What the renderer can change
+  is how the delay looks, and what drawing costs once the picture is complete.
+
+### Proposals (none implemented; each is one experiment)
+1. **Handshake (no change to drawing).** The layer reports each tile's first drawn frame (`onFirstDraw(tile, ms)`) and takes the load state
+   (`setLoadState({ moving, settled })`, 300 ms without camera change and nothing loading, computed by みちゆき). Selection keeps an
+   ancestor until the tiles that replace it have been drawn, not only handed over: the swap then leaves no hole. Gives the per-tile
+   timeline asked in E063 (`firstDrawMs`).
+2. **Tiles blend in (needs phase 1).** `LayerTile` gains `replaces?: TileAddress[]`, the held ancestors a tile covers. A tile fades in
+   over a fixed time with a weight that rises from 0 to 1 while its ancestors' weight falls. This works with weighted accumulation (the
+   normalization makes any mix of weights a clean blend) and not with opaque flat drawing (a fade would need screen-door noise, E017). It
+   also serves みちゆき's coarse underlay: the underlay and the tiles over it stop being drawn twice. Off by default, `?fade=<ms>`; none for
+   the frame renderer (E039 draws every tile and needs the same picture every run).
+3. **Cheap while moving, full when still (only if needed).** If the new look exceeds the soft look's frame time on a view, draw it with
+   one pass while `moving` and in full once `settled` (QSplat's rule, lineage.md). Not needed on a view where the new look is within the
+   limit.
+4. **Upload budget (only if measured).** Not justified by E055's 9 ms; to be taken up only if phase 1's buffers make an upload cost more.
+5. **A persistent accumulation buffer** (add arriving tiles to it while the camera is still): after 2 and 3, if at all.
+
+### Order
+Proposal 1 does not change drawing and can be agreed with みちゆき now (names and types: the layer's, `main.ts` changes minimal and his).
+Proposal 2 follows phase 1. Nothing goes in before hfu says so.
+
+### Decision
+Open.
