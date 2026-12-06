@@ -960,3 +960,9 @@ of stage 3b: 4,669 sheets. A new work area `nagasaki-s5` started as a copy-on-wr
   (42 min, 22:02 to 22:44 on 2026-12-05), size and SHA-256 equal on the host, `rm`, 8 s, `mv -n` at 22:52. Checked: TileJSON with
   `?v=20261205a` (zoom 6 to 17, bounds as above) and tiles at z6, z10, z13, z14, z15 and four at z17 byte-identical to the local
   files. The demo and the site pin `?v=20261205a`.
+  **2026-12-06 15:50, the same tiles with small metadata** (a 4,070 kB metadata made the tile server copy 4 MB for every request, about
+  370 ms; hfu approved the replacement): the archive is 66,577,700,681 B, SHA-256 `3037b55c3ee537e2dc05e2d4abedc23b0f66e6db9022558208621bff9091c3ed`
+  (`scripts/ops/slim-metadata.py`: root and leaf directories and tile data equal to the archive above, checked on the host by its
+  keeper too), put in place with one `mv -f`; a TileJSON of 1,193 characters. Pinned `?v=20261206a`, because a cache held the old
+  TileJSON under `?v=20261205a`. Sasebo and Kawazu were replaced the same way at 11:56 (`?v=` unchanged). Local copies of all three:
+  `data/d27/slim/`; the larger archives they replace stay as the rollback copies.
