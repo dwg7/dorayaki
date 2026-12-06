@@ -386,6 +386,9 @@ map.on("load", () => {
   // The soft look (E018, tuned 2026-11-22: core 0.85 until 2026-11-22 evening, then 1.0 to close the dark dots on flat ground; size 2, edge 5.5; 52 against 56 frames per second on an M1) is the default for
   // the point-cloud tilesets; `?look=flat` draws opaque ellipses, `?look=soft` forces the soft look on the synthetic fixtures.
   const softOf = (look: string | null): boolean => (look === null ? isExternal(tileset) : look === "soft");
+  /** E067: `?look=surface`, surface splatting (surface-splat.ts), with `?surfeps=` (depth tolerance in splat radii) and `?surfw=` (weight exponent). */
+  const surfaceLook = flag("look", tileset) === "surface";
+  const surfaceNumber = (name: string, fallback: number): number => { const v = Number(flag(name, tileset)); return flag(name, tileset) !== null && Number.isFinite(v) && v > 0 ? v : fallback; };
   const tuneDefaults = tuneFrom(false);
   const tune = { ...tuneFrom(true), soft: softOf(flag("look", tileset)) };
   // Fade the basemap from zoom 15.5 (to 20 % at zoom 19) so the splats stand out; `?fade=0` keeps it as is.
@@ -489,7 +492,9 @@ map.on("load", () => {
     l.jitter = tune.jitter;
     l.shade = tune.shade;
     l.extent = tune.extent;
-    l.look = tune.soft ? "soft" : "flat";
+    l.look = surfaceLook ? "surface" : tune.soft ? "soft" : "flat";
+    l.surfaceEps = surfaceNumber("surfeps", 0.04);
+    l.surfaceFalloff = surfaceNumber("surfw", 4);
     l.coreScale = tune.softcore;
     l.softScale = tune.softscale;
     l.softFalloff = tune.softfalloff;
@@ -561,7 +566,8 @@ map.on("load", () => {
     q.delete("look");
     const { soft: _soft, ...numbers } = tune;
     for (const [k, v] of changedParams(numbers, tuneDefaults)) q.set(k, v);
-    if (tune.soft !== softOf(placeById(tileset)?.flags?.look ?? null)) q.set("look", tune.soft ? "soft" : "flat");
+    if (surfaceLook) q.set("look", "surface");
+    else if (tune.soft !== softOf(placeById(tileset)?.flags?.look ?? null)) q.set("look", tune.soft ? "soft" : "flat");
     const url = `${location.pathname}${q.size ? `?${q}` : ""}${location.hash}`;
     history.replaceState(null, "", url);
     return url;

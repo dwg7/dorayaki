@@ -130,3 +130,32 @@ test("E065: replaces and the load state are kept for the looks to come, and chan
   assert.equal(layer.lastDraw?.surfels, 100);
   assert.equal(calls.uploads, 1);
 });
+
+test("E067: the surface look has an offscreen pass only while it is on, draws and composites, and reports first draws", () => {
+  const { layer, gl, show } = setup();
+  assert.equal(layer.prerender, undefined);
+  layer.look = "surface";
+  assert.equal(typeof layer.prerender, "function");
+  const told: number[] = [];
+  layer.onFirstDraw = (t) => told.push(t.x);
+  layer.setTiles([tile(1), tile(2)]);
+  layer.prerender!(gl, options as never);
+  layer.render(gl, options as never);
+  assert.equal(layer.lastDraw?.tiles, 2);
+  assert.equal(layer.lastDraw?.surfels, 200);
+  assert.deepEqual(told, [1, 2]);
+  show(tile(1), tile(2)); // a frame whose offscreen pass did not run is drawn flat, and tiles are not told twice
+  assert.deepEqual(told, [1, 2]);
+  layer.look = "flat";
+  assert.equal(layer.prerender, undefined);
+});
+
+test("E067: without depth testing the surface look draws flat", () => {
+  const { layer, gl } = setup();
+  layer.look = "surface";
+  layer.depthTest = false;
+  layer.setTiles([tile(1)]);
+  layer.prerender!(gl, options as never);
+  layer.render(gl, options as never);
+  assert.equal(layer.lastDraw?.surfels, 100);
+});

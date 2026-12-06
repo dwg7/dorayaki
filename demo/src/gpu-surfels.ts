@@ -12,6 +12,7 @@
  */
 import { classPaletteArray } from "./class-palette.js";
 import { cameraAxes } from "./splat-instances.js";
+import { depthSlope } from "./surface-splat.js";
 
 /**
  * Color grade of the stored splat colors, before shading (`?vivid=`, E023): brightness, contrast around mid gray, then
@@ -51,10 +52,18 @@ in vec2 v_corner;
 in vec3 v_color;
 uniform float u_soft;       // 1: Gaussian-feathered, blended pass (the soft look); 0: opaque
 uniform float u_falloff;    // exponent of the Gaussian falloff over the quad (soft pass)
+uniform float u_surface;    // E067, surface splatting: 0 off; 1 visibility pass (depth only); 2 attribute pass (weighted color, weight)
+uniform float u_surface_falloff; // exponent of the Gaussian weight over the quad in the attribute pass (4 by default; 2 is a Gaussian out to 2 sigma)
 out vec4 fragColor;
 void main() {
   float r2 = dot(v_corner, v_corner);
   if (r2 > 1.0) discard;
+  if (u_surface > 1.5) {
+    float w = exp(-u_surface_falloff * r2);
+    fragColor = vec4(v_color * w, w);
+    return;
+  }
+  if (u_surface > 0.5) { fragColor = vec4(0.0); return; }
   if (u_soft > 0.5) {
     // Gaussian weight of the distance from the centre (r2 = 1 at the quad's edge), premultiplied.
     float a = 0.95 * exp(-u_falloff * r2);
@@ -115,6 +124,10 @@ in vec2 a_corner;
 in float a_class;           // class code of the splat (u_has_class says whether the tile has them)
 in uvec3 a_rec;             // the 12-byte record as three little-endian words
 uniform float u_scale_base; // log2 of the metres of scale code 0
+uniform float u_surface;      // E067: 2 in the attribute pass of surface splatting, whose splats come toward the viewer by u_surface_eps
+uniform float u_surface_eps;  // the tolerance, in splat radii
+uniform float u_depth_k;      // dz/dw of the matrix (surface-splat.ts depthSlope)
+uniform float u_w_per_m;      // w units a metre along the camera's forward axis
 // \`len\` bits (at most 25) at bit \`off\` of the 96-bit record.
 uint bits(uint off, uint len) {
   uint w = off >> 5u;
@@ -172,11 +185,13 @@ void main() {
   uint cmax = max(codes[0], max(codes[1], codes[2]));
   vec3 centre = vec3(pos.xy * u_tile_width, pos.z);
   vec3 u, v;
+  float rad = 0.0;
   float shade;
   if (cmax - cmin <= 3u) {
     float r = max(2.0 * sqrt(sa * sb) * u_extent, u_min_radius);
     u = u_right * r;
     v = u_up * r;
+    rad = r;
     shade = mix(1.0, 0.8, u_shade);
   } else {
     u = aa * 2.0 * sa;
@@ -192,8 +207,12 @@ void main() {
   float jgrow = 1.0 + u_jitter * 0.5 * jh.z;
   u *= jgrow;
   v *= jgrow;
+  rad = (cmax - cmin <= 3u) ? rad * jgrow : max(length(u), length(v));
   vec3 p = centre + a_corner.x * u + a_corner.y * v;
   gl_Position = u_matrix * vec4(p, 1.0);
+  // E067: the attribute pass draws each splat toward the viewer by a tolerance in its own radius, along its ray: the screen position
+  // stays, the depth of the plane changes, so the pass accepts what lies within that distance behind the nearest surface.
+  if (u_surface > 1.5) gl_Position.z -= u_depth_k * u_surface_eps * rad * u_w_per_m;
   v_corner = a_corner;
   vec3 base = (u_class_color > 0.5 && u_has_class > 0.5) ? u_palette[min(uint(a_class + 0.5), 127u)] : rgb;
   bool byClass = u_class_color > 0.5 && u_has_class > 0.5;
@@ -238,6 +257,11 @@ export interface SurfelProgram {
   uZOrigin: WebGLUniformLocation;
   uZStep: WebGLUniformLocation;
   uScaleBase: WebGLUniformLocation;
+  uSurface: WebGLUniformLocation;
+  uSurfaceFalloff: WebGLUniformLocation;
+  uSurfaceEps: WebGLUniformLocation;
+  uDepthK: WebGLUniformLocation;
+  uWPerM: WebGLUniformLocation;
 }
 
 export interface SurfelBuffers {
@@ -322,6 +346,11 @@ export function createSurfelProgram(gl: WebGL2RenderingContext): SurfelProgram {
     uZOrigin: uniform("u_z_origin"),
     uZStep: uniform("u_z_step"),
     uScaleBase: uniform("u_scale_base"),
+    uSurface: uniform("u_surface"),
+    uSurfaceFalloff: uniform("u_surface_falloff"),
+    uSurfaceEps: uniform("u_surface_eps"),
+    uDepthK: uniform("u_depth_k"),
+    uWPerM: uniform("u_w_per_m"),
   };
 }
 
@@ -371,7 +400,7 @@ export interface DrawOptions {
    * Gaussian-feathered, alpha-blended splats grown by `softScale` on top, testing depth but not writing it. Default
    * `"flat"`: opaque splats of the full extent.
    */
-  pass?: "flat" | "core" | "soft";
+  pass?: "flat" | "core" | "soft" | "visibility" | "attribute";
   /** Bit c of the 128 bits: skip the splats of class code c (hideMaskOf; needs the tile's class codes, E021). */
   hideMask?: Uint32Array;
   /** Color by class (palette in class-palette.ts) instead of the stored color, for tiles that have class codes. */
@@ -386,6 +415,9 @@ export interface DrawOptions {
   jitter?: number;
   /** Exponent of the Gaussian falloff over the quad in the soft pass (default 3.5 here; the layer uses 6.5, a Gaussian over 3.6 sigma across). */
   falloff?: number;
+  /** E067, the attribute pass: the tolerance of the depth test in splat radii (default 0.04) and the exponent of the Gaussian weight (default 4). */
+  surfaceEps?: number;
+  surfaceFalloff?: number;
 }
 
 export function drawSurfels(
@@ -404,7 +436,14 @@ export function drawSurfels(
   gl.uniform1f(p.uZStep, b.z.step);
   gl.uniform1f(p.uScaleBase, b.z.scaleBase);
   const soft = opts.pass === "soft";
+  const visibility = opts.pass === "visibility", attribute = opts.pass === "attribute";
   gl.uniform1f(p.uSoft, soft ? 1 : 0);
+  gl.uniform1f(p.uSurface, visibility ? 1 : attribute ? 2 : 0);
+  gl.uniform1f(p.uSurfaceFalloff, opts.surfaceFalloff ?? 4);
+  gl.uniform1f(p.uSurfaceEps, opts.surfaceEps ?? 0.04);
+  const slope = depthSlope(opts.matrix);
+  gl.uniform1f(p.uDepthK, slope.k);
+  gl.uniform1f(p.uWPerM, slope.wPerMetre);
   gl.uniform1f(p.uShade, opts.shade ?? 1);
   gl.uniform1f(p.uVivid, opts.vivid ?? 0);
   gl.uniform1f(p.uJitter, opts.jitter ?? 0);
@@ -417,7 +456,7 @@ export function drawSurfels(
   if (opts.depthTest) {
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
-    gl.depthMask(!soft);
+    gl.depthMask(!soft && !attribute);
   } else {
     gl.disable(gl.DEPTH_TEST);
   }
@@ -426,13 +465,20 @@ export function drawSurfels(
   if (soft) {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); // premultiplied
+  } else if (attribute) {
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE); // sums of weighted color and weight (E067)
+  } else if (visibility) {
+    gl.disable(gl.BLEND);
+    gl.colorMask(false, false, false, false);
   }
   gl.bindVertexArray(b.vao);
   gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.min(b.count, opts.count ?? b.count));
   gl.bindVertexArray(null);
-  if (soft) {
-    if (!blendWas) gl.disable(gl.BLEND);
+  if (soft || attribute || visibility) {
+    if (blendWas) gl.enable(gl.BLEND); else gl.disable(gl.BLEND);
     gl.depthMask(true);
+    gl.colorMask(true, true, true, true);
   }
 }
 

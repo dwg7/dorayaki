@@ -28,8 +28,8 @@ const VIEWS = [
   { name: "sasebo-close", fixture: "nagasaki-local", camera: "17.5/33.1648/129.7222/-30/60" },
   { name: "inasa-slope", fixture: "nagasaki-local", camera: "16.2/32.753/129.8505/-70/65" },
   { name: "inasa-close", fixture: "nagasaki-local", camera: "18/32.7525/129.8515/-70/60" },
-  { name: "bern-bridge", fixture: "bern-photo", camera: "17.2/46.944/7.4478/20/62" },
-  { name: "bern-bridge-close", fixture: "bern-photo", camera: "18.3/46.9453/7.4474/75/72" },
+  { name: "bern-bridge", fixture: "bern", camera: "17.2/46.944/7.4478/20/62" },
+  { name: "bern-bridge-close", fixture: "bern", camera: "18.3/46.9453/7.4474/75/72" },
   { name: "rotterdam", fixture: "ahn-37hn1", camera: "16.5/51.9166/4.4497/20/60" },
   { name: "rotterdam-close", fixture: "ahn-37hn1", camera: "18/51.9166/4.4497/-40/62" },
 ];
@@ -85,9 +85,13 @@ async function pageSettle(move) {
   }
 }
 
-function pageShot(look) {
+function pageShot(spec) {
   const m = window.dorayaki.map, layer = window.dorayaki.layer;
+  // A look is `flat`, `soft` or `surface`, optionally with layer settings: `surface@eps=0.2@w=3` (surfaceEps, surfaceFalloff).
+  const [look, ...settings] = spec.split("@");
   layer.look = look;
+  const names = { eps: "surfaceEps", w: "surfaceFalloff" };
+  for (const kv of settings) { const [k, v] = kv.split("="); layer[names[k] ?? k] = Number(v); }
   m.redraw();
   m.redraw();
   return m.getCanvas().toDataURL("image/png");
@@ -95,6 +99,12 @@ function pageShot(look) {
 
 async function pageFrames(looks, rounds, perRound) {
   const m = window.dorayaki.map, layer = window.dorayaki.layer;
+  const applyLook = (layer, spec) => {
+    const [look, ...settings] = spec.split("@");
+    layer.look = look;
+    const names = { eps: "surfaceEps", w: "surfaceFalloff" };
+    for (const kv of settings) { const [k, v] = kv.split("="); layer[names[k] ?? k] = Number(v); }
+  };
   const gl = m.getCanvas().getContext("webgl2");
   const ext = gl.getExtension("EXT_disjoint_timer_query_webgl2");
   const pixel = new Uint8Array(4);
@@ -115,7 +125,7 @@ async function pageFrames(looks, rounds, perRound) {
   for (let r = 0; r < rounds; r++) {
     for (const mode of modes) {
       if (mode === "none") layer.render = () => {};
-      else { layer.render = wrapped; layer.look = mode; }
+      else { layer.render = wrapped; applyLook(layer, mode); }
       for (let i = 0; i < 5; i++) draw();
       queries = [];
       for (let i = 0; i < perRound; i++) {
@@ -183,7 +193,7 @@ try {
       if (shots) {
         for (const look of looks) {
           const data = await run(pageShot, look);
-          writeFileSync(join(out, `${v.name}-${look}.png`), Buffer.from(data.slice(data.indexOf(",") + 1), "base64"));
+          writeFileSync(join(out, `${v.name}-${look.replace(/[@=]/g, "_")}.png`), Buffer.from(data.slice(data.indexOf(",") + 1), "base64"));
         }
       }
       if (frames) {
