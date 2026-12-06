@@ -29,6 +29,7 @@ import { encodeClassPlane } from "../src/class-plane.js";
 import { parseZone, zoneToLatLng } from "../src/geodesy/transverse-mercator.js";
 import { TileFramer } from "../src/geodesy/tile-frame.js";
 import { PmtilesCompression, PmtilesTileType } from "../src/pmtiles.js";
+import { tilesetSummary } from "../src/tileset-metadata.js";
 import { writePmtilesFile } from "../src/pmtiles-file.js";
 import { PLANE_CLASS_SLOTS, planeClassSlot, planeOpacityOf, planeSlotToCode } from "../src/pointcloud/class-slots.js";
 import { forEachLasRecord, parseLasHeader } from "../src/pointcloud/las.js";
@@ -434,7 +435,7 @@ async function orchestrate(argv: string[]): Promise<void> {
       name: `${name}: tile-aligned build, aggregated z${LOWER_ZOOMS.join(",")}, maxzoom z${ZOOM}`,
       attribution: process.env.DORAYAKI_ATTRIBUTION ?? "点群: 静岡県 VIRTUAL SHIZUOKA (CC BY) を加工して作成", // `DORAYAKI_ATTRIBUTION` for other sources
       verticalDatum: "orthometric height (標高), metres, as in the source LAS",
-      centre: [origin.lng, origin.lat], maxzoom: ZOOM, tiles: manifestTiles, bounds, stats,
+      centre: [origin.lng, origin.lat] as [number, number], maxzoom: ZOOM, tiles: manifestTiles, bounds, stats,
     };
     writeFileSync(`${out}/manifest.json`, JSON.stringify(manifest, null, 2) + "\n");
     writeFileSync(`${out}/tilejson.json`, JSON.stringify({ tilejson: "3.0.0", name: manifest.name, attribution: manifest.attribution, tiles: ["{z}/{x}/{y}.mlt"], minzoom: MIN_ZOOM, maxzoom: ZOOM, bounds, center: [origin.lng, origin.lat, ZOOM] }, null, 2) + "\n");
@@ -445,7 +446,7 @@ async function orchestrate(argv: string[]): Promise<void> {
     })), {
       tileType: PmtilesTileType.Mlt, bounds, ...(gzipTiles ? { tileCompression: PmtilesCompression.Gzip } : {}), center: [origin.lng, origin.lat, ZOOM],
       internal: { compression: PmtilesCompression.Gzip, compress: (b) => new Uint8Array(gzipSync(b)) },
-      metadata: { name: manifest.name, attribution: manifest.attribution, dorayaki: manifest },
+      metadata: { name: manifest.name, attribution: manifest.attribution, dorayaki: tilesetSummary(manifest) },
     });
     console.log(JSON.stringify({
       ...stats, pmtilesBytes: archiveBytes, shardBytes, seconds: stage,

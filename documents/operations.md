@@ -100,6 +100,13 @@ python3 -I scripts/ops/verify-served.py <tileset url> <local tile dir> --version
 Prefer the local network to a tunnel (stage 4: 66.6 GB in 42 min). The swap removes the served file and renames the new one; the name
 is gone for about 8 s. Then pin the version (below). Rolling back is the same two steps with the old copy.
 
+## The archive's metadata
+
+Keep it to a few kB: a tile server may copy it for every request (NOTES.md 2026-12-06), and it is public. The builder writes only a
+summary (`src/tileset-metadata.ts`); the per-tile list and the input paths stay in the local `manifest.json`. For an archive built
+before 2026-12-06, `python3 -I scripts/ops/slim-metadata.py <in> <out>` makes a copy with the same tiles; serving it is a replacement
+like any other (the rollback copy is the served file's local copy).
+
 ## Pinning a version and the site
 
 Edit the address and `?v=` in `demo/src/places.ts`, record the stage in datasets.md, `npm run site`, commit `docs/`, pull request.

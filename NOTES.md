@@ -1101,3 +1101,11 @@ is covered points, not downward faces. Walls look speckled. swisstopo's terms al
 The Open Nagasaki downloader was reported as running through 12-05 while nothing had arrived since 12-04 17:55: the publisher's
 announced stop (12-04 18:00 to 12-06 18:00). Its retry rule gave up one sheet about every 3.3 h (11 by 12-06 06:00). The downloader
 now holds while the origin is unusable and its health is the age of the last successful file (documents/operations.md).
+
+## 2026-12-06: the archive's metadata is a cost for every request on a tile server
+
+Measured on stars by its agent (hfu/stars, benchmarks/20261206T0159Z-dorayaki-latency; its figures, not repeated here): Martin 1.14.0
+copies a source's TileJSON, metadata included, for each request. The 66.6 GB Nagasaki archive carried 4,070 kB of metadata, almost
+all our per-tile list: about 370 ms of CPU a request, against 4 to 10 ms for an archive with 36 kB; on one tile, about 89 ms a MB.
+The metadata also named the build machine's LAS paths. Nothing in the demo or the scripts reads either. The builder now writes a
+summary of a few kB (src/tileset-metadata.ts), and scripts/ops/slim-metadata.py makes such a copy of an existing archive.
