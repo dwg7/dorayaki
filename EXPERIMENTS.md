@@ -3806,3 +3806,83 @@ The layer's CPU time is 0.4 ms or less a frame. Load average during the run 3 to
 
 ### Decision
 The baseline for phase 1. hfu decided (2026-12-06) that the time limit of the new look is the soft look's frame time, today's default for real data, not 1.5 times the flat look's; beyond it the comparison is also made at equal frame time.
+
+## E066: a coarse cover under the view, so a pan is never empty (design, 2026-12-06)
+
+Status: **a design with an off-browser replay; nothing is implemented in the viewer.** It follows E063 (what a slow link looks like) and
+E065 (what the renderer can do about it).
+
+### Question
+E063: in a pan of 46 km in 45 s over a 4 MB/s link the view had nothing drawn for about 30 s; most loads asked for were cancelled before they
+were needed. The selection already starts from the coarsest tiles that touch the view, but a coarse tile is dropped from the wanted set when
+finer tiles replace it, nearest tiles are asked for first (the fine, large ones), and a tile that has not arrived draws nothing. What
+if the coarse tiles were asked for first, and kept under the view whatever the selection says?
+
+### Method
+`npm run simulate:loading -- <archive>` (`scripts/simulate-loading.ts`): the camera of E063's `pan` (z14, pitch 60, bearing turning, flat
+ground), the budgeted selection of the viewer (40 MB, 4 million splats, tile sizes exact from the archive's directories), a link of 4 MB/s
+shared by at most 6 loads, 0.1 s to the first byte, queued loads nobody wants dropped and started ones aborted, the layer's partial set as
+`tile-streamer.ts` hands it over, `cAny` as E028. Three pans, each followed by 30 s at rest. Policies: **now** (the selection's order:
+nearest first), **coarse first** (the same tiles, the coarsest asked for first), and **cover zN** (coarse first, plus the tiles of zoom N
+over every wanted tile, asked for first, kept while they cover the view, drawn under what is finer).
+
+### Measurements (stage 4 archive, one run each; a model, not the browser)
+
+| pan | policy | holes, s (longest) | hole area, s | mean `cAny` | fetched MB | settled after rest, s |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 46 km in 45 s | now | 52.5 (52.5) | 32.4 | 0.57 | 137 | 7.5 |
+| | coarse first | 50.5 (50.5) | 13.5 | 0.82 | 157 | 5.8 |
+| | cover z10 | 2.3 (1.0) | **1.1** | 0.985 | 154 | 6.0 |
+| | cover z11 | 8.8 (2.3) | 2.4 | 0.97 | 154 | 5.8 |
+| | cover z12 | 22.5 (5.0) | 6.5 | 0.91 | 159 | 5.8 |
+| 10 km in 30 s | now | 29.3 (16.3) | 10.0 | 0.83 | 94 | 2.0 |
+| | coarse first | 26.0 (9.8) | 4.3 | 0.93 | 93 | 2.0 |
+| | cover z10 | 1.0 (1.0) | **0.6** | 0.99 | 95 | 2.0 |
+| | cover z11 | 1.3 (1.3) | 1.1 | 0.98 | 94 | 2.0 |
+| | cover z12 | 52.0 (42.8) | 12.9 | 0.79 | 171 | not within 30 s |
+| 3 km in 15 s | now | 13.3 (12.0) | 7.7 | 0.83 | 45 | 0.5 |
+| | coarse first | 12.0 (8.5) | 3.3 | 0.93 | 42 | 0.5 |
+| | cover z10 | 1.0 (1.0) | **0.6** | 0.99 | 44 | 0.5 |
+| | cover z11 | 1.3 (1.3) | 1.1 | 0.98 | 44 | 0.5 |
+| | cover z12 | 45.3 (45.3) | 20.8 | 0.54 | 121 | not within 30 s |
+
+- The model's "now" for the 46 km pan has a hole area of 32 s; E063 measured 41 s in the browser (a different clock and an approximate
+  draw model, but the same size of problem).
+- Asking the coarse tiles first halves the hole area; keeping a cover at z10 takes it to about 1 s in every pan, for at most 12 % more bytes
+  (the cover's tiles: 2.9 MB along the 46 km corridor at z10, 8.9 MB at z11, 23 MB at z12).
+- The cover must be coarse. At z12 its tiles (about 0.8 MB each) compete with the view's own: the short pans did worse than without it. The
+  cover's zoom is a parameter of the view's (here z14, four coarser): to be measured at z13 to z17.
+
+### Design (proposed)
+
+1. **E066a, coarse first** (`tile-streamer.ts`, a flag): within the view's set, the queue orders by zoom, coarsest first, then by distance.
+   A change of the order of requests only; nothing is drawn differently.
+2. **E066b, a cover** (`?cover=<zoom>`, off by default): the tiles of that zoom over the wanted set (and a margin ahead of a moving camera)
+   are asked for first, protected from the cache's eviction while they cover the view, and handed to the layer beside the selected tiles.
+   Needs the renderer: a cover tile and the finer tiles over it are drawn together, the finer ones in front. This is E065's
+   `LayerTile.replaces` (the cover tile is the one a finer tile replaces; it is let go when its replacers have been drawn,
+   `onFirstDraw`). Without it the overlap draws two sets of splats at the same surfaces. The viewer's part is the choice of the cover and its
+   protection; the layer's part is the drawing (えし).
+3. **E066c, the cover's zoom by the view's**, once E066b works: z(view) minus 4, within the archive's zooms.
+
+### What would show it worked
+In E063's scenarios, in the browser, one run before and after: the pan's hole area from about 41 s to under 4 s; the ten-kilometer pan
+under 2 s; the tour's holes (14 s) and its wait before playing (27 s) falling; bytes fetched at most 15 % more; no more than a few percent more
+splats drawn (the cover at z10: some 20,000 splats a tile); no doubled splats visible at the border between cover and finer tiles.
+
+### Risks and what is not known
+- The replay's draw model is simple: a tile either draws or it does not. Doubled splats, popping when the cover tile is let go, and the
+  cost of drawing the cover are for the browser to show.
+- The cover's tiles (z10) hold much coarser splats: a view held on them alone looks blurred, not empty (E063's frames at the lowest zoom
+  show the whole city in blobs).
+- One archive, one link rate. Tours (a known route: the cover can be planned from it) and an archive without coarse zooms are not covered.
+- Hysteresis, retention of finer tiles when the camera returns, and the pace of a tour by what has arrived are other experiments (E063's
+  proposals 3 to 5).
+
+### Asked of others
+- えし (renderer): `replaces` and `onFirstDraw` (E065) used for the cover; draw the cover behind finer tiles without doubled splats.
+- たくみ (tiles): nothing yet. If the cover works, a lighter coarse zoom (z10 to z12 tiles of 0.1 to 0.2 MB) would make it cheaper; not asked
+  until the measurements say so.
+
+### Decision
+None yet: hfu chooses whether E066a (a change of order only) goes first.
