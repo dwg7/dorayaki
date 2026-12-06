@@ -312,6 +312,7 @@ documents/director.md        from human intent to camerawork: the merged design 
 documents/camera-api.md     where the camera went: dwg7/michiyuki (2026-12-05)
 documents/camera-product.md  the proposal to split it out (2026-12-05; done the same day)
 documents/recording.md      recording ordinary use on a real machine (`?record=1`, Japanese)
+documents/rendering.md       drawing splats as a continuous surface: survey of implementations and research, render targets, shortlist and plan (2026-12-06)
 documents/lineage.md         where surfels and splats come from (1985 to 2024) and what Dorayaki can take from it
 documents/world.md           open point clouds beyond Japan (2026-11-30): sources, what was checked, approaches and a ranked shortlist
 EXPERIMENTS.md               experiments E001, E002, ...: question, measurements, decision

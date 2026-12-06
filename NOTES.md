@@ -1101,3 +1101,10 @@ is covered points, not downward faces. Walls look speckled. swisstopo's terms al
 The Open Nagasaki downloader was reported as running through 12-05 while nothing had arrived since 12-04 17:55: the publisher's
 announced stop (12-04 18:00 to 12-06 18:00). Its retry rule gave up one sheet about every 3.3 h (11 by 12-06 06:00). The downloader
 now holds while the origin is unusable and its health is the age of the last successful file (documents/operations.md).
+
+## 2026-12-06: float render targets on the M1, and no multisampling today
+
+A WebGL2 probe on an Apple M1 (headless Brave with ANGLE Metal, and WKWebView) rendered additively into `RGBA16F` and `RGBA32F`
+framebuffers with a 24-bit depth texture without error and with exact sums; `EXT_color_buffer_float` and `EXT_float_blend` are present
+in both, GPU timer queries only in Brave. Not tried: iPhone, Safari itself, Intel, Windows. MapLibre GL JS 6.16.0 creates its context
+without antialiasing by default and the demo does not turn it on (read in the source). documents/rendering.md.
