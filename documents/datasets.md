@@ -236,7 +236,7 @@ DORAYAKI_KAWAZU_TILEJSON='https://stars.optgeo.org/dorayaki-kawazu?v=20261122a' 
 The demo opens Kawazu with terrain on (lowered by 2 m) and splat scale 1.3 by
 default (`?terrain=0`, `?extent=1` switch them off).
 
-### Data licence
+### Data license
 
 The source point clouds are Shizuoka Prefecture's VIRTUAL SHIZUOKA (CC BY); the
 archive's attribution says so.
