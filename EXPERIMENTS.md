@@ -3996,6 +3996,25 @@ E063's `pan` once each, the same local link (4 MB/s, 0.09 s to the first byte):
 - The doubling is the renderer's to settle (E065: fade or draw behind). One run each; the pan is faster than any hand; tours, zoom, other archives
   and frame times with the cover are not measured.
 
+### E066b on a tour (2026-12-06): the Sasebo tour, with and without the cover
+
+E063's `tour` (`?shots=sasebo` on the local Nagasaki archive, 4 MB/s, 0.09 s to the first byte), once each, with `?live=1&cover=10`:
+
+| | wait before playing, s | holes, s (longest) | hole area, s | mean `cAny` | fetched MB | drawn set changes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| as before | 30 (the cap) | 7.0 (4.2) | 3.8 | 0.990 | 122 | 253 |
+| `?live=1&cover=10` | 25.8 | 1.5 (1.2) | 1.3 | 0.997 | 132 | 276 |
+
+- The holes shrink to a fifth in seconds; the bytes grow 9 %. The wait before playing hardly moves (30 s is the cap on the wait; 25.8 s):
+  it is the tour's own tiles, which the route-aware fetch (E029) loads first; the cover adds nothing to that.
+- The one hole left is at a cut (about 32 s into the tour, `cAny` 0 in both runs): after a cut the whole view is new ground, and the cover is chosen
+  from the tiles wanted now, so it has not been asked for yet. The tour knows its route: the cover's tiles along it could be in the
+  plan that is fetched before playing (a few MB at z10), which would close that hole. Not done.
+- `scripts/e063-scenarios.js` looked for the word "Finished" to end the `tour` run; the control shows a time and signs now (michiyuki 0.2), so it
+  ended at its 400 s limit, with the tour over long before. The holes counted are from samples with `cAny` under 0.99, which idle
+  samples do not add to, but the run's length and the means are over the idle time too. The script now ends a run when the tour's clock has stopped for 10 s.
+- One run each, one tour, one archive.
+
 ### Decision
 None yet: whether `?cover=10` with `?live=1` becomes the default for a camera that moves at every frame (tours, scripted moves), and what to do about the doubled splats at the border, are hfu's.
 
