@@ -362,6 +362,25 @@ test("liveDelivery: tiles that arrive while the camera keeps asking for new sets
   assert.ok(await run(true) >= 2, "with liveDelivery the timer runs on");
 });
 
+test("coverOf: the cover is asked for first, kept while it covers the wanted tiles, and handed over when it arrives", async () => {
+  const L = abortableLoader();
+  const cover: TileAddress = { z: 10, x: 1, y: 1 }, near: TileAddress[] = [{ z: 14, x: 16, y: 16 }, { z: 14, x: 17, y: 16 }];
+  const ready: number[] = [];
+  const s = new TileStreamer<string>({ candidates: [cover, ...near], load: L.load, limit: 9, maxInflight: 1, progressive: 10, liveDelivery: true,
+    select: () => near, coverOf: (wanted) => (wanted.length > 0 ? [cover] : []), onReady: (set) => ready.push(set.length) });
+  s.update(14, [0, 0, 1, 1]);
+  assert.deepEqual(L.calls, ["10/1/1"], "the cover takes the free slot before the view's own tiles");
+  L.finish(cover); await new Promise((r) => setTimeout(r, 30));
+  assert.equal(s.coverTiles().length, 1, "it has arrived and is kept");
+  assert.ok(ready.length >= 1, "a delivery was handed over for the cover alone");
+  assert.equal(L.calls[1], "14/16/16");
+  assert.equal(s.cancelled.started + s.cancelled.queued, 0, "the cover is not cancelled by the set that follows");
+  // Nothing wanted any more under it: it is let go.
+  const empty = new TileStreamer<string>({ candidates: [cover], load: L.load, select: () => [], coverOf: (wanted) => (wanted.length > 0 ? [cover] : []), onReady: () => {} });
+  empty.update(14, [0, 0, 1, 1]);
+  assert.equal(empty.coverTiles().length, 0);
+});
+
 test("coarseFirst: the coarsest tiles of a set start first, whatever order the selection gives", async () => {
   const L = abortableLoader();
   const near: TileAddress[] = [{ z: 17, x: 4, y: 4 }, { z: 17, x: 5, y: 4 }], far: TileAddress[] = [{ z: 12, x: 1, y: 1 }, { z: 14, x: 9, y: 9 }];
