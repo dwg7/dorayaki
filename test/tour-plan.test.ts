@@ -56,6 +56,26 @@ test("E029 planTour: every tile a held view wants, once, at the first time it is
   assert.ok(needs.every((n, i) => i === 0 || needs[i - 1]!.t <= n.t));
 });
 
+test("E066c planTour with coverZoom: the cover of the route is due at the start and kept as long as the route passes over it", () => {
+  // Two z17 tiles a long way apart (different z14 parents), a z14 parent each: a cut from one to the other at 2 s.
+  const a: TileAddress = { z: 17, x: 112760, y: 52720 }, b: TileAddress = { z: 17, x: 112960, y: 52720 };
+  const parent = (t: TileAddress): TileAddress => ({ z: 14, x: t.x >> 3, y: t.y >> 3 });
+  const candidates = [a, b, parent(a), parent(b)];
+  const at = (t: TileAddress) => ({ lng: ((t.x + 0.5) / 2 ** 17) * 360 - 180, lat: (Math.atan(Math.sinh(Math.PI * (1 - (2 * (t.y + 0.5)) / 2 ** 17))) * 180) / Math.PI });
+  const hold = (t: TileAddress) => ({ type: "hold", duration_s: 2, look_at: at(t), camera: { zoom: 18.5, pitch: 0, bearing: 0 } });
+  const script = parseShotScript({ shots: [hold(a), hold(b)] });
+  const start = cameraOfMapView({ ...at(a), zoom: 18.5, pitch: 0, bearing: 0 }, 600);
+  const base = { candidates, width: 400, height: 300, maxBytes: 40e6, maxSplats: 4e6, knownBytes: () => 1e6, priorBytes: () => 1e6 };
+  const without = planTour(script.shots, start, base), withCover = planTour(script.shots, start, { ...base, coverZoom: 14 });
+  assert.equal(without.filter((n) => n.tile.z === 14).length, 0);
+  const covers = withCover.filter((n) => n.tile.z === 14);
+  assert.equal(covers.length, 2, "one cover tile for each place the route reaches");
+  assert.ok(covers.every((n) => n.t === 0), "both due at the start, though the second place comes at 2 s");
+  const second = covers.find((n) => n.key === `14/${parent(b).x}/${parent(b).y}`)!;
+  assert.ok(second.until >= 3.5, "kept to the end of its place");
+  assert.equal(withCover.length, without.length + 2);
+});
+
 test("E043 nextRequests: a tile the tour is done with is not requested again", () => {
   const needs = [need("17/0/0", 0, 1e6, 5), need("17/1/0", 0, 1e6, 30)];
   const none = (): "none" => "none";

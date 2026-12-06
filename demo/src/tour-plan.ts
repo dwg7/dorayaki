@@ -9,7 +9,7 @@ import { visibleBounds, type View } from "michiyuki";
 import { selectBudgetedTiles } from "./mixed-selection.js";
 import { buildTimeline, mapViewOf, sampleTimeline, type CameraState, type GroundAt, type Shot } from "michiyuki";
 import type { TileAddress } from "../../src/tile-geometry.js";
-import type { TileIndex } from "./tile-index.js";
+import { asIndex, type TileIndex } from "./tile-index.js";
 
 export interface TourNeed {
   tile: TileAddress;
@@ -35,6 +35,12 @@ export interface TourPlanOptions {
   canopy?: number;
   /** Sampling step in seconds (default 0.25). */
   dt?: number;
+  /**
+   * E066c: the zoom of the cover kept under the view (`?cover=`): the tiles of that zoom over every tile the tour wants join the plan, due at the
+   * start (they are few and small: the cover of a whole route, a few megabytes at z10) and kept as long as the route still passes over them, so the
+   * cover is there from the first frame, and after a cut the new ground already has one.
+   */
+  coverZoom?: number;
 }
 
 const keyOf = (t: TileAddress): string => `${t.z}/${t.x}/${t.y}`;
@@ -43,6 +49,7 @@ const keyOf = (t: TileAddress): string => `${t.z}/${t.x}/${t.y}`;
 export function planTour(shots: readonly Shot[], start: CameraState, o: TourPlanOptions): TourNeed[] {
   const timeline = buildTimeline(shots, start, o.height, o.groundAt);
   const dt = o.dt ?? 0.25;
+  const index = asIndex(o.candidates);
   const seen = new Map<string, TourNeed>();
   for (let t = 0; t <= timeline.duration + 1e-9; t += dt) {
     const v = mapViewOf(sampleTimeline(timeline, t).camera, o.height);
@@ -53,6 +60,12 @@ export function planTour(shots: readonly Shot[], start: CameraState, o: TourPlan
       const had = seen.get(key);
       if (had) had.until = t;
       else seen.set(key, { tile, key, t, until: t, bytes: o.knownBytes(tile) ?? o.priorBytes(tile.z) });
+      if (o.coverZoom !== undefined && tile.z > o.coverZoom) {
+        const cover = { z: o.coverZoom, x: tile.x >> (tile.z - o.coverZoom), y: tile.y >> (tile.z - o.coverZoom) };
+        const ck = keyOf(cover), have = seen.get(ck);
+        if (have) have.until = t;
+        else if (index.has(cover)) seen.set(ck, { tile: cover, key: ck, t: 0, until: t, bytes: o.knownBytes(cover) ?? o.priorBytes(cover.z) });
+      }
     }
   }
   return [...seen.values()].sort((a, b) => a.t - b.t);
