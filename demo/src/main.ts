@@ -694,6 +694,7 @@ map.on("load", () => {
     // E050: at most `?inflight=` loads at once (default 6 with `?mixed=1`, 0: no limit), the view's set first, and started loads nobody
     // wants any more aborted while the view's tiles wait (`?cancel=0` keeps them). Not for the frame renderer (`?render=`), unchanged.
     ...(inflightCap > 0 ? { maxInflight: inflightCap, cancelStale: flag("cancel", tileset) !== "0", coarseFirst: flag("order", tileset) === "coarse" } : {}),
+    ...(mixed && !RENDER && flag("live", tileset) === "1" ? { liveDelivery: true } : {}),
     onInflight: (n) => showQueue(n, streamer.oldestInflightMs()),
     onProgress: ({ zoom, wanted, done }) => {
       progress = { wanted, done };

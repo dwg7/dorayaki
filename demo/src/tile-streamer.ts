@@ -73,6 +73,12 @@ export interface TileStreamerOptions<T> {
    * that moves faster than the link delivers fine tiles has something drawn sooner. A change of order only.
    */
   coarseFirst?: boolean;
+  /**
+   * E066: with `progressive`, hand over what has arrived every `progressive` ms even while the camera keeps moving (default false). Each
+   * change of the wanted set used to restart the timer, so a camera that moved at every frame (a tour, a scripted pan) saw nothing new until
+   * it stopped (E063: 30 s with nothing drawn); the timer now runs on, and what it hands over is the latest wanted set.
+   */
+  liveDelivery?: boolean;
 }
 
 /** E050: what a queued load is for, in the order slots are given: the view's own set, a tour's route, a prefetch. */
@@ -402,11 +408,29 @@ export class TileStreamer<T> {
       });
     }
 
-    if (this.partialTimer !== undefined) { clearTimeout(this.partialTimer); this.partialTimer = undefined; }
+    const live = this.opts.liveDelivery === true;
+    if (!live && this.partialTimer !== undefined) { clearTimeout(this.partialTimer); this.partialTimer = undefined; }
     void this.fetchSet(wanted, () => {
+      const every = this.opts.progressive;
+      if (live) {
+        // E066: an arrival, whichever request asked for it, may be for the latest wanted set: hand it over on the timer that is running.
+        if (generation === this.generation) this.opts.onProgress?.({ zoom, wanted: wanted.length, done: ++done });
+        if (every !== undefined && this.partialTimer === undefined) {
+          this.partialTimer = setTimeout(() => {
+            this.partialTimer = undefined;
+            const now = this.chosen, keys = new Set(now.map(key));
+            const set = this.partialOf(now);
+            for (const [k, r] of this.held) if (!keys.has(k)) { this.remember(k, r); this.held.delete(k); } // out of the set: into the cache
+            if (set.length === 0) return;
+            this.shown = set;
+            this.delivered = true;
+            this.opts.onReady(set, Math.max(...now.map((t) => t.z)));
+          }, every);
+        }
+        return;
+      }
       if (generation !== this.generation) return;
       this.opts.onProgress?.({ zoom, wanted: wanted.length, done: ++done });
-      const every = this.opts.progressive;
       if (every !== undefined && done < wanted.length && this.partialTimer === undefined) {
         this.partialTimer = setTimeout(() => {
           this.partialTimer = undefined;

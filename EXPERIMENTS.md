@@ -3870,7 +3870,7 @@ The baseline for phase 1. hfu decided (2026-12-06) that the time limit of the ne
 
 ## E066: a coarse cover under the view, so a pan is never empty (design, 2026-12-06)
 
-Status: **a design with an off-browser replay; nothing is implemented in the viewer.** It follows E063 (what a slow link looks like) and
+Status: **a design with an off-browser replay; E066a's two flags (`?order=coarse`, `?live=1`) are implemented and measured below, the cover is not.** It follows E063 (what a slow link looks like) and
 E065 (what the renderer can do about it).
 
 ### Question
@@ -3945,5 +3945,30 @@ splats drawn (the cover at z10: some 20,000 splats a tile); no doubled splats vi
 - たくみ (tiles): nothing yet. If the cover works, a lighter coarse zoom (z10 to z12 tiles of 0.1 to 0.2 MB) would make it cheaper; not asked
   until the measurements say so.
 
+### E066a in the browser (2026-12-06): the order alone did nothing; what blocked the view was the timer
+
+`?order=coarse` (the coarsest tiles of a view asked for and started first; `tile-streamer.ts`, `coarseFirst`) and `?live=1` (below), both off
+by default, E063's `pan` once each over the same local link (4 MB/s, 0.09 s to the first byte; `scripts/e063-scenarios.js`):
+
+| | hole area, s | mean `cAny` | worst `cAny` | drawn set changes | fetched MB | settled after rest, s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| as before | 40.5 | 0.21 | 0 | 14 | 137 | 5.7 |
+| `?order=coarse` | 41.6 | 0.23 | 0 | 21 | 139 | 8.3 |
+| `?live=1` | **19.3** | 0.63 | 0.25 | 171 | 137 | 5.7 |
+| `?live=1&order=coarse` | **13.8** | 0.73 | 0.29 | 169 | 148 | 5.9 |
+
+- The replay above predicted that asking the coarse tiles first would halve the hole area; the browser showed no change. The replay handed
+  over every arrival at once; the viewer does not. `tile-streamer.ts` hands over what has arrived on a 250 ms timer (`progressive`), and
+  **every new set the camera asks for restarts that timer**. A camera that moves at every frame (a tour, a scripted pan: each `jumpTo` ends a
+  move) asks for a new set every frame, so the timer never ran out and nothing was drawn until the camera stopped: `cAny` was 0 from 15 s to 45 s.
+  (A hand drag does not ask during the drag at all: the viewer chooses tiles at the end of a move.)
+- `?live=1` (`liveDelivery`): the timer is not restarted, and what it hands over is the latest wanted set. The hole area falls to half,
+  and `cAny` never reaches 0. Together with the coarse-first order it falls to a third (13.8 s), for 8 % more bytes fetched. The cost: the drawn
+  set changes about every 0.3 s instead of a few times in the pan (more tiles appearing; E065's fade is for that).
+- The hole is not gone: `cAny` is 0.35 to 0.9 through most of the pan. What the replay's cover gives (about 1 s) is still the aim:
+  tiles of a coarse zoom under everything (E066b).
+- Zoom in (E063's `zoomIn`, once each): no change from the order (no holes there to begin with).
+- One run each. The order alone did not matter here; live delivery did. The next step to measure is the cover.
+
 ### Decision
-None yet: hfu chooses whether E066a (a change of order only) goes first.
+None yet: whether `?live=1` becomes the default for a camera that moves at every frame, and whether the cover (E066b) goes next, is hfu's.
