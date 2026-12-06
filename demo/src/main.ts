@@ -875,6 +875,7 @@ map.on("load", () => {
           const needs = planTour(script.shots, cameraOfMapView({ lng: c.lng, lat: c.lat, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(), ...(terrain > 0 ? { elevation: map.getCenterElevation() } : {}) }, canvas.clientHeight), {
             candidates: tiles, width: canvas.clientWidth, height: canvas.clientHeight, maxBytes: budgetMB * 1e6, maxSplats: budgetSplats,
             knownBytes, priorBytes: guessTileBytes, ...(terrain > 0 ? { groundAt: ground } : {}), ...(groundOfView.canopy ? { canopy: groundOfView.canopy } : {}),
+            ...(coverOn ? { coverZoom } : {}), // E066c: the cover of the whole route is asked for first and kept
           });
           e028.plan = { tiles: needs.length, bytes: needs.reduce((n, x) => n + x.bytes, 0) };
           streamer.protect(keptTiles(needs, 0, 120e6));

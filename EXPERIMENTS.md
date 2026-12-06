@@ -4015,8 +4015,25 @@ E063's `tour` (`?shots=sasebo` on the local Nagasaki archive, 4 MB/s, 0.09 s to 
   samples do not add to, but the run's length and the means are over the idle time too. The script now ends a run when the tour's clock has stopped for 10 s.
 - One run each, one tour, one archive.
 
+### E066c on a tour (2026-12-07): the cover of the route in the plan
+
+The tour's plan (E029, `tour-plan.ts`) now adds the tiles of the cover zoom over every tile the tour wants (`coverZoom`, set when `?cover=` is):
+they are due at the start (few and small) and kept as long as the route passes over them, so the cover is there from the first frame and after a
+cut the new ground already has one. The Sasebo tour (E063's `tour`, local Nagasaki archive, 4 MB/s, once each):
+
+| | wait before playing, s | holes, s (longest) | hole area, s | mean `cAny` | fetched MB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| as before | 30 (the cap) | 7.0 (4.2) | 3.8 | 0.990 | 122 |
+| `?cover=10` (the cover from the view only) | 25.8 | 1.5 (1.2) | 1.3 | 0.997 | 132 |
+| `?cover=10` with the route's cover in the plan | 30 (the cap) | **0.5 (0.3)** | **0.3** | 0.998 | 108 |
+
+- The hole at the cut (about 32 s into the tour) is gone; what is left is 0.5 s in all. The wait before playing did not change (it hit its
+  30 s cap): the tour's own tiles dominate it. The fetched bytes vary between runs by tens of MB (the tour's look-ahead); one run each.
+- Not measured: the radio department tour with it (its archive is on a host that is not ours; a local copy was used for the tour itself, not for this
+  comparison), other tours, a hand drag.
+
 ### Decision
-None yet: whether `?cover=10` with `?live=1` becomes the default for a camera that moves at every frame (tours, scripted moves), and what to do about the doubled splats at the border, are hfu's.
+None yet: whether `?cover=10` (with its `?live=1`) becomes the default for tours and scripted moves, and what to do about the doubled splats at the border, are hfu's.
 
 ### E065 step 1: the layer's entry points (2026-12-06, hfu: the entry points first)
 `LayerTile.replaces`, `layer.setLoadState({ moving, settled })` (with `getLoadState`), `layer.onFirstDraw(tile, ms)` and `layer.replacesOf(tile)`
