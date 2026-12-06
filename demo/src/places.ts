@@ -102,8 +102,8 @@ export const PLACES: readonly Place[] = [
   // Local builds and test addresses (the dev page only).
   {
     id: "ueno-akiba", title: "Ueno to Akihabara", group: "japan", published: true,
-    url: "https://z.yuiseki.net/static/dorayaki/dorayaki-ueno-akiba.pmtiles?v=20261206a", dev: "tiles/ueno-akiba/tilejson.json",
-    summary: "From Ueno station down to Akihabara station along the JR lines, from Tokyo's 23-ward point cloud (16 survey meshes, about 0.8 x 2.4 km).",
+    url: "https://z.yuiseki.net/static/dorayaki/dorayaki-ueno-akiba.pmtiles?v=20261206b", dev: "tiles/ueno-akiba/tilejson.json",
+    summary: "From Ueno station down to Akihabara station along the JR lines, from Tokyo's 23-ward point cloud (24 survey meshes, about 1.2 x 2.4 km, from Chuo-dori east).",
     attribution: TOKYO,
     startView: { center: [139.7755, 35.7020], zoom: 15.9, bearing: 10, pitch: 65 }, // from south of Akihabara, looking north up the tracks to Ueno
     flags: AREA,
