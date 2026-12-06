@@ -45,10 +45,13 @@ const ROTTERDAM = `Sources: ${link("https://www.ahn.nl/", "AHN5")}, Het Watersch
 /** documents/world.md, "Publishing Hong Kong" (2026-12-04), the same text as in the upload copies' metadata. */
 const HONG_KONG = `Source: 2020 airborne LiDAR data (points) and its digital terrain model (terrain), <a href="https://sdportal.cedd.gov.hk/">CEDD Spatial Data Portal</a>, Civil Engineering and Development Department, Government of the Hong Kong Special Administrative Region. The Government owns the intellectual property rights in the data and in all copies (<a href="https://sdportal.cedd.gov.hk/templates/terms-and-conditions-of-use/tcu_en.html">terms</a>) · reprojected, colored by class and converted to Gaussian splat and terrain tiles by <a href="https://github.com/dwg7/dorayaki">Dorayaki</a>, an experiment, whose own contribution is <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>; that does not extend to the Government's rights. The Government's data may not be re-sold (<a href="https://data.gov.hk/en/faq">DATA.GOV.HK FAQ</a>, Q4)`;
 
+/** documents/world.md, "Publishing Bern" (2026-12-06), the same text as in the upload copies' metadata. */
+const BERN = 'Source: <a href="https://www.swisstopo.admin.ch/">©swisstopo</a> (swissSURFACE3D 2023 lidar, SWISSIMAGE 2024 orthophoto; <a href="https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices">terms</a>) · colored from the orthophoto, reprojected and converted to Gaussian splat and terrain tiles by <a href="https://github.com/dwg7/dorayaki">Dorayaki</a>, an experiment, whose own contribution is <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>';
+
 export const PLACES: readonly Place[] = [
   {
     id: "nagasaki", title: "Nagasaki", group: "japan", published: true,
-    url: "https://stars.optgeo.org/dorayaki-nagasaki?v=20261205a",
+    url: "https://stars.optgeo.org/dorayaki-nagasaki?v=20261206a",
     summary: "The growing prefecture tileset: Sasebo harbour, Nagasaki city, Unzen, Hirado and more, colors matched across surveys.",
     attribution: OPEN_NAGASAKI,
     startView: { center: [129.722, 33.152], zoom: 14.25, bearing: 20, pitch: 60 }, // Sasebo harbour from the south, the town and its names behind
@@ -96,6 +99,19 @@ export const PLACES: readonly Place[] = [
     // On the dev page `?dem=tiles/hk-central-dem/{z}/{x}/{y}.png` takes the ground model made from the LiDAR's ground class.
     flags: { ...AREA, dem: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-hk-central-dtm.pmtiles" },
   },
+  {
+    id: "bern", title: "Bern", group: "world", published: true,
+    // Source Cooperative, read straight from the archives (E052); the dev page keeps the local build (E062).
+    url: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-bern-2600-1199.pmtiles", dev: "tiles/bern-photo/tilejson.json",
+    // The summary and the note are documents/world.md's note to publish with it.
+    summary: "One square kilometer of Bern, colored from an aerial photograph, an experiment.",
+    attribution: BERN,
+    startView: { center: [7.4474, 46.9452], zoom: 16.2, bearing: 30, pitch: 60 }, // the Kirchenfeld bridge over the Aare
+    note: "The colors come from an aerial photograph taken a year after the laser scan; what lies under bridges, tree crowns and eaves carries the " +
+      "color of what is above it; walls are thinly sampled and speckled; the river is mostly without data. Outside this sheet there is no data: " +
+      "the ground is drawn flat at 530 m. Not for surveying or navigation.",
+    flags: { ...AREA, dem: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-bern-2600-1199-dtm.pmtiles" },
+  },
   // Local builds and test addresses (the dev page only).
   ...([
     ["sasebo-stars", "https://stars.optgeo.org/dorayaki-sasebo?v=20261128a"],
@@ -109,11 +125,6 @@ export const PLACES: readonly Place[] = [
     id: "hk-central-pmtiles", title: "hk-central-pmtiles", group: "world", published: false, dev: "tiles/dorayaki-hk-central.pmtiles",
     summary: "A local or test build.", attribution: "", note: "Colors are placeholders by point class, not photographed.",
     flags: { ...AREA, dem: "tiles/dorayaki-hk-central-dtm.pmtiles" },
-  },
-  {
-    id: "bern-photo", title: "bern-photo", group: "world", published: false, dev: "tiles/bern-photo/tilejson.json",
-    summary: "A local or test build (E062: one swissSURFACE3D sheet of Bern, colored from the orthophoto).", attribution: "",
-    flags: { ...AREA, dem: "tiles/bern-dem/{z}/{x}/{y}.png", demmaxzoom: "16" },
   },
   {
     id: "bern-class", title: "bern-class", group: "world", published: false, dev: "tiles/bern-class/tilejson.json",

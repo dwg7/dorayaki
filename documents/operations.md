@@ -108,6 +108,10 @@ summary (`src/tileset-metadata.ts`); the per-tile list and the input paths stay 
 before 2026-12-06, `python3 -I scripts/ops/slim-metadata.py <in> <out>` makes a copy with the same tiles; serving it is a replacement
 like any other (the rollback copy is the served file's local copy).
 
+Done on 2026-12-06 for Nagasaki (4,070 kB to 589 B of metadata; the TileJSON from 4.07 MB to 1.2 kB), Sasebo and Kawazu, swapped with `mv -f`
+after the tile server's keeper had checked the new files; Martin 2.0.0 logged only "Updated source" and 120 random tiles matched
+(datasets.md). The site's `?v=` for Nagasaki moved to `20261206a` so that caches drop the old 4 MB TileJSON.
+
 ## Pinning a version and the site
 
 Edit the address and `?v=` in `demo/src/places.ts`, record the stage in datasets.md, `npm run site`, commit `docs/`, pull request.
@@ -122,7 +126,7 @@ either side, `npm install` (dependencies pinned by Git tags change), `npm run si
 | --- | --- |
 | The formats: changing the binary layout means format description, encoder, decoder, fixtures and tests together, and saying whether compatibility breaks | format.md, AGENTS.md (Change discipline) |
 | The viewer's GPU buffers and caches (E055). Loading and tile selection are another role's since 2026-12-06; a size table made with each stage may join the stage steps (E061) | EXPERIMENTS.md E050, E055; scripts/e055-*.{js,mjs,swift} |
-| Foreign sources; Rotterdam and Hong Kong (published from Source Cooperative): credits must agree in archive metadata, places.ts and world.md; every upload needs the owner. Rotterdam rebuilds with `scripts/world/rotterdam/{download,build}.sh <data dir>` | world.md |
+| Foreign sources; Rotterdam and Hong Kong (published from Source Cooperative): credits must agree in archive metadata, places.ts and world.md; every upload needs the owner. Rebuilds: `scripts/world/{rotterdam,hong-kong,bern}/build.sh` (see each head) | world.md |
 
 ## Lessons (2026-11-27 to 12-06) and what was done
 
@@ -141,6 +145,6 @@ either side, `npm install` (dependencies pinned by Git tags change), `npm run si
 
 - The ledger of places read at run time instead of being compiled into `docs/viewer.html`, so a new `?v=` is a one-line change.
 - Typecheck and tests run on pull requests (the repository has no checks).
-- The conversion steps of the foreign sources other than Rotterdam (`scripts/world/rotterdam/`) as scripts in the repository.
+- A vertical-datum text the builder takes from the environment, so a foreign archive needs no hand edit of its metadata.
 - A notification to the owner when the download or a build goes stale, instead of a line in a log.
 - With the owner: which old work areas go, and how the next disk is used.
