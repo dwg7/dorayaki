@@ -23,7 +23,8 @@ import { keepCameraClearance } from "./camera-clearance.js";
 import { groundOf } from "michiyuki";
 import { recolorRouteShield } from "./route-shield.js";
 import { renderFrames, type RenderPlan } from "./frame-render.js";
-import { cameraOfMapView, parseShotScript, playShots, scriptDuration, type GroundAt, type MapView, type TourHandle } from "michiyuki";
+import { cameraOfMapView, parseShotScript, playShots, scriptDuration, timelineOnMap, tourTrack, type GroundAt, type MapView, type TourHandle } from "michiyuki";
+import { TrackLayer } from "michiyuki/maplibre";
 import { keptTiles, nextRequests, planTour, waitBeforePlaying } from "./tour-plan.js";
 import { isShotControlEvent, ShotControl } from "michiyuki";
 import { buildSliders } from "./controls.js";
@@ -792,6 +793,7 @@ map.on("load", () => {
   const shotsParam = new URLSearchParams(location.search).get("shots") ?? placeById(tileset)?.tour;
   const autoplay = new URLSearchParams(location.search).has("shots");
   // The tiles the view would choose at these camera views, fetched ahead (a tour's 1.5 and 3 s ahead; the renderer's next frames).
+  let rails: TrackLayer | undefined;
   const prefetchViews = (views: readonly MapView[], max: number): void => {
     const canvas = map.getCanvas();
     for (const v of views) {
@@ -868,6 +870,15 @@ map.on("load", () => {
           tourPlaying = true;
           console.info(`shots: playing ${script.shots.length} shot(s) from ${url}`);
           eyeTourPlaying = script.shots.some((s) => s.type === "eye");
+          // `?path=1`: the tour's path as the rails of a roller coaster under the camera's own track, bright ahead and dim behind (michiyuki 0.2).
+          if (flag("path", tileset) === "1") {
+            const { timeline, restore } = timelineOnMap(map, script, terrain > 0 ? ground : undefined);
+            restore();
+            rails ??= new TrackLayer();
+            rails.setTrack(tourTrack(timeline));
+            rails.setTime(0);
+            if (!map.getLayer(rails.id)) map.addLayer(rails);
+          }
           stop = playShots(map, script, {
             ...(terrain > 0 ? { groundAt: ground } : {}), // D32: the one ground
             // Load the tiles the camera will need 1.5 and 3 s from now (with `?mixed=1`, as the view would choose them there).
@@ -878,6 +889,7 @@ map.on("load", () => {
             onFrame: (t, d) => {
               time = t; duration = d;
               e028.tour.s = t;
+              rails?.setTime(t);
               control.show({ kind: "playing", index, count: script.shots.length, type: script.shots[index]!.type, time: t, duration: d, rate: stop?.rate() ?? control.rate });
             },
             onEnd: (reason) => {
