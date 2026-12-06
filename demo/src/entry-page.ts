@@ -22,7 +22,7 @@ function card(p: Place): string {
   return `      <li class="card">
         <h3><a href="${view}">${esc(p.title)}</a></h3>
         <p>${esc(p.summary)}</p>${p.note ? `\n        <p class="note">${esc(p.note)}</p>` : ""}
-        <p class="credit">${p.attribution}</p>${p.tour ? `\n        <p class="tour"><a href="${view}&amp;shots=${p.tour}">Play the camera tour</a></p>` : ""}
+        <p class="credit">${p.attribution}</p>${p.tour ? `\n        <p class="tour"><a href="${view}&amp;shots=${p.tour}">${esc(p.tourLabel ?? "Play the camera tour")}</a></p>` : ""}
       </li>`;
 }
 

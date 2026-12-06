@@ -27,6 +27,8 @@ export interface Place {
   startView?: { center: [number, number]; zoom: number; bearing: number; pitch: number };
   /** A camera tour (demo/shots/<name>.json) offered with a Play button. */
   tour?: string;
+  /** The words of the entry card's link to the tour (default "Play the camera tour"). */
+  tourLabel?: string;
   /** Defaults of the viewer's query flags; the address overrides them. */
   flags?: Readonly<Record<string, string>>;
 }
@@ -122,6 +124,8 @@ export const PLACES: readonly Place[] = [
     summary: "From the trees of Ueno park down to the towers of Akihabara along the JR lines, from Tokyo's 23-ward airborne point cloud (27 survey meshes, about 1.2 x 2.7 km).",
     attribution: TOKYO,
     startView: { center: [139.7755, 35.7020], zoom: 15.9, bearing: 10, pitch: 65 }, // from south of Akihabara, looking north up the tracks to Ueno
+    // The radio department tour (michiyuki's examples/radio-department, 92 s): the card's link opens the viewer and plays it. `?shots=yamanote-akiba` is the other.
+    tour: "radio-department", tourLabel: "Play the movie: Radio Department (92 s)",
     flags: AREA,
   },
   // Local builds and test addresses (the dev page only).
