@@ -51,6 +51,21 @@ export interface LayerTile {
   classes?: Uint8Array;
   /** Level table; omitted means one level holding every surfel. */
   levels?: readonly number[];
+  /**
+   * E065: held coarser tiles that this tile covers (the cover under the view, E066). The layer keeps the list; nothing is drawn
+   * differently yet. A later look draws the tile in front of them and lets them go once this one has been drawn (`onFirstDraw`).
+   */
+  replaces?: readonly TileAddress[];
+}
+
+/**
+ * E065: what the viewer tells the layer about loading. `moving`: the camera is changing now; `settled`: it has not changed for a
+ * moment and nothing is loading. The viewer computes both (a tour moves the camera every frame, so `map.isMoving()` is not enough).
+ * No look reads it yet.
+ */
+export interface LoadState {
+  moving: boolean;
+  settled: boolean;
 }
 
 /** What the last frame drew. */
@@ -68,6 +83,10 @@ interface TileState {
   widthMetres: number;
   model: Mat4;
   buffers: SurfelBuffers | undefined;
+  /** E065: the held coarser tiles this one covers, as the viewer last said. */
+  replaces: readonly TileAddress[];
+  /** E065: the layer has drawn this tile since it entered the set (`onFirstDraw` has been told). */
+  drawn: boolean;
 }
 
 export class SurfelLayer implements CustomLayerInterface {
@@ -112,6 +131,15 @@ export class SurfelLayer implements CustomLayerInterface {
   private pendingClasses = new Map<string, { tile: TileAddress; codes: Uint8Array }>();
   /** Factor on every splat's semi-axes (`?extent=` in the demo); 1 draws the 2-sigma ellipse. */
   extent = 1;
+
+  /**
+   * E065: told once for each tile of the set, after the first frame that submitted its draw calls, with `performance.now()` at the end
+   * of that `render()`: CPU time of the submission, not of the GPU finishing. A tile that leaves the set and comes back is told again.
+   * The viewer may let go of a tile this one replaces once it has been told (so a swap leaves no hole). A callback that throws is
+   * logged and does not stop the frame.
+   */
+  onFirstDraw: ((tile: TileAddress, ms: number) => void) | undefined;
+  private loadState: LoadState = { moving: false, settled: false };
 
   private tiles: TileState[] = [];
   /** E055: buffers of tiles that have left the set. */
@@ -191,15 +219,15 @@ export class SurfelLayer implements CustomLayerInterface {
     for (const [k, gone] of have) {
       if (gone.buffers) for (const b of this.retained.put(k, gone.buffers, surfelBufferBytes(gone.buffers))) deleteSurfelBuffers(gl, b);
     }
-    this.tiles = next.map(({ tile, packed, classes, levels }, i): TileState => {
+    this.tiles = next.map(({ tile, packed, classes, levels, replaces }, i): TileState => {
       const { kept, buffers: back } = found[i]!;
-      if (kept) return kept;
+      if (kept) { kept.replaces = replaces ?? []; return kept; }
       const widthMetres = tileWidthMetres(tile);
       const model = metricToMercatorMatrix(tile, widthMetres);
       if (this.zOffset) model[14] = this.zOffset * model[10]!;
       const buffers = back ?? (packed ? uploadPacked(gl, packed.records, packed.count, packed.zOrigin, packed.zStep, packed.scaleLog2Min, classes) : undefined);
       const count = buffers ? buffers.count : 0;
-      return { tile, levels: levels ?? [count], widthMetres, model, buffers };
+      return { tile, levels: levels ?? [count], widthMetres, model, buffers, replaces: replaces ?? [], drawn: false };
     });
     gl.finish(); // include the driver's copy in the measurement
     this.uploadMs = (this.uploadMs ?? 0) + (performance.now() - t0);
@@ -241,6 +269,7 @@ export class SurfelLayer implements CustomLayerInterface {
     if (this.tiles.length === 0) return;
     const zoom = selectZoom(this.tiles.map((t) => t.tile.z), displayZoom);
     let drawn = 0, count = 0;
+    const first: TileState[] = [];
     let plan: TileDraw = { count: 0, levelsDrawn: 1, minRadius: 0 };
     const passes: Array<{ pass: "flat" | "core" | "soft"; scale: number }> = this.look === "soft"
       ? [{ pass: "core", scale: this.coreScale }, { pass: "soft", scale: this.softScale }]
@@ -268,11 +297,16 @@ export class SurfelLayer implements CustomLayerInterface {
           classColor: this.classColor,
           ...(this.tiltColor ? { tiltColor: this.tiltColor } : {}),
         });
-        if (pi === 0) { drawn++; count += plan.count; }
+        if (pi === 0) { drawn++; count += plan.count; if (!t.drawn) first.push(t); }
       }
     }
     this.lastDraw = { zoom, tiles: drawn, surfels: count, levelsDrawn: plan.levelsDrawn, minRadius: plan.minRadius };
-    this.lastRenderMs = performance.now() - t0;
+    const now = performance.now();
+    this.lastRenderMs = now - t0;
+    for (const t of first) {
+      t.drawn = true;
+      try { this.onFirstDraw?.(t.tile, now); } catch (e) { console.error("onFirstDraw:", e); }
+    }
   }
 
   onRemove(_map: MapLibreMap, gl: WebGL2RenderingContext): void {
@@ -315,6 +349,21 @@ export class SurfelLayer implements CustomLayerInterface {
   setClassColor(on: boolean): void {
     this.classColor = on;
     this.map?.triggerRepaint();
+  }
+
+  /** E065: the viewer's word on the camera and loading (LoadState); stored, no look reads it yet. */
+  setLoadState(state: LoadState): void {
+    this.loadState = { moving: state.moving, settled: state.settled };
+  }
+
+  getLoadState(): LoadState {
+    return { ...this.loadState };
+  }
+
+  /** E065: the held tiles the given tile covers, as last handed over; empty for a tile not in the set. */
+  replacesOf(tile: TileAddress): readonly TileAddress[] {
+    const t = this.tiles.find((x) => x.tile.z === tile.z && x.tile.x === tile.x && x.tile.y === tile.y);
+    return t ? t.replaces : [];
   }
 
   setDepthTest(enabled: boolean): void {

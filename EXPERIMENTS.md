@@ -3972,3 +3972,10 @@ by default, E063's `pan` once each over the same local link (4 MB/s, 0.09 s to t
 
 ### Decision
 None yet: whether `?live=1` becomes the default for a camera that moves at every frame, and whether the cover (E066b) goes next, is hfu's.
+
+### E065 step 1: the layer's entry points (2026-12-06, hfu: the entry points first)
+`LayerTile.replaces`, `layer.setLoadState({ moving, settled })` (with `getLoadState`), `layer.onFirstDraw(tile, ms)` and `layer.replacesOf(tile)`
+(demo/src/surfel-layer.ts). Nothing is drawn differently: `replaces` and the load state are kept for the looks to come; `onFirstDraw` is
+told once for each tile of the set after the first frame that submitted its draw calls (the CPU time of the submission, not of the GPU),
+and again for a tile that left the set and came back. A throwing callback is logged and does not stop the frame. Tests: `test/surfel-layer.test.ts`
+(348 pass). The viewer's part (computing `settled`, filling `replaces`, writing the per-tile record) is みちゆき's and not done.
