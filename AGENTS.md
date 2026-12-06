@@ -276,6 +276,8 @@ scripts/build-tiled.ts       the builder: scatter, tile jobs, gather, archive
 scripts/produce-opennagasaki.sh  Open Nagasaki sheets -> build:tiled, with a run report
 scripts/opennagasaki/        the downloader (fetch.py: holds while the origin is down), downloader.sh (start, stop, status, watcher), health.py (judged by the last successful file)
 scripts/world/rotterdam/     AHN5 37HN1: download.sh, convert.py (PDAL: crop, UTM 31N), build.sh
+scripts/world/hong-kong/     sheet 11-SW-8B: convert.py (UTM 50N, class colors), dtm.py, build.sh (tileset and terrain)
+scripts/world/bern/          swisstopo sheet 2600-1199: convert.py (orthophoto colors, ground raster), fill.py, build.sh
 scripts/ops/                 stage.sh (a stage's phases), build-progress.py, upload-archive.sh and verify-served.py (replacing a served archive)
 scripts/shots/shipyards.py   E036: the waypoints of the shipyards tour -> demo/shots/shipyards.json (python3; joined tracks, heights from the splats)
 scripts/video-plan.ts        E039: frame times of a tour video; scripts/video-frames.ts the frames' receiver; scripts/shots/shipyards-video.py the shipyards video's clips and assembly
@@ -313,6 +315,7 @@ documents/camera-api.md     where the camera went: dwg7/michiyuki (2026-12-05)
 documents/camera-product.md  the proposal to split it out (2026-12-05; done the same day)
 documents/recording.md      recording ordinary use on a real machine (`?record=1`, Japanese)
 documents/lineage.md         where surfels and splats come from (1985 to 2024) and what Dorayaki can take from it
+documents/japan.md           the line within Japan after Nagasaki: remaining sheets, Shizuoka, Hiroshima, Nagano; publishing on Source Cooperative (study, 2026-12-06)
 documents/world.md           open point clouds beyond Japan (2026-11-30): sources, what was checked, approaches and a ranked shortlist
 EXPERIMENTS.md               experiments E001, E002, ...: question, measurements, decision
 NOTES.md                     observed experimental findings (chronological)

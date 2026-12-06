@@ -101,7 +101,8 @@ Read from Source Cooperative by the site since 2026-12-04.
 ## Publishing Rotterdam: terms, attribution and the file (2026-12-04; published)
 
 **State**: on Source Cooperative (`https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-ahn-37hn1.pmtiles`) and on the site since 2026-12-04; size, metadata and 8 sampled
-tiles checked equal to the local upload copy, the whole file's hash not computed. What follows was written while preparing.
+tiles checked equal to the local upload copy. On 2026-12-06 the whole file was checked too: the host's multipart ETag equals the one computed from
+the local copy with 8 MiB parts (109 parts). What follows was written while preparing.
 
 Overseas tilesets are to go to Source Cooperative (`smartmaps/foil4gr1`) as PMTiles read directly by the client, Rotterdam first. Each upload
 needs hfu's go.
@@ -144,6 +145,32 @@ MD5 `6354b93f98fdd529617c19b4ebfa875b`; `SHA256SUMS` beside it. PMTiles v3, tile
 4.4412, 51.8646, 4.5181, 51.9239. It is the E047 sheet build with only the metadata's attribution changed (the tile data checked
 identical). It contains sub-tile 37HN1_09, so the single sub-tile archive is not needed. **No DEM to upload**: on this flat sheet stars'
 DEM or upstream Mapterhorn serves (E048's measurements). The site reads it over HTTP ranges (E052; Source Cooperative answers them with CORS).
+## Publishing Bern: uploaded 2026-12-06
+
+**State**: both files are on Source Cooperative (`https://data.source.coop/smartmaps/foil4gr1/dorayaki/`), uploaded with the owner's go at
+11:25 JST on 2026-12-06 and checked: size, the host's ETag equal to the local files' (multipart for the splats, MD5 for the terrain), a
+range request answered 206 with CORS. The site lists the place `bern` once the pull request that adds it is merged.
+
+- Terms, read 2026-12-06 ([swisstopo, terms for free geodata](https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices),
+  published 2022-08-26, version 1.3.2021): use, distribution, processing and commercial use are allowed; naming the source is
+  mandatory, "©swisstopo" among the accepted forms. The page also points to the general terms of the Federal Spatial Data
+  Infrastructure (geo.admin.ch/terms-of-use), which were not read. No indemnity and no restriction on re-publication on that page.
+- Credit in both archives: "Source: ©swisstopo (swissSURFACE3D 2023 lidar, SWISSIMAGE 2024 orthophoto; terms) · colored from the
+  orthophoto, reprojected and converted to Gaussian splat and terrain tiles by Dorayaki, an experiment, whose own contribution is
+  CC0 1.0" (with links).
+
+| file in `data/world/upload/bern/` | bytes | SHA-256 |
+| --- | ---: | --- |
+| `dorayaki-bern-2600-1199.pmtiles` (splats, z6 to z17) | 27,382,107 | `9744068bfb44cdc5afca7277d8e5cf6d3216c4a4a94e3d564e6ded4802b71e4d` |
+| `dorayaki-bern-2600-1199-dtm.pmtiles` (terrain, Terrarium PNG, z8 to z16, 29 tiles) | 2,145,123 | `d3418e9989395297fc27bfef170cb7c0eb76bc048cd765a8b8868bf621521e14` |
+
+The splat archive's metadata was cut to a summary before upload (it named local paths); its tiles are unchanged. Built with `scripts/world/bern/build.sh`; the 67 splat tiles are byte-identical to E062's local build. The terrain was made again from
+the points: the same grid as E062's, a few cells different by up to 1 m (PDAL), so 27 of its 29 PNG tiles differ.
+
+Proposed note to publish with it: one 1 km² sheet of Bern, an experiment; colors from an aerial photograph taken a year after the
+laser scan; what lies under bridges, canopies and eaves carries the color of what is above; walls are thinly sampled and speckled;
+the river is mostly without data; outside the sheet the ground is drawn flat at 530 m. Not for surveying or navigation.
+
 ## Sources
 
 Columns: what Dorayaki needs. "pts/m²" is the source's density, all returns unless noted. The **evidence** column says how each row was established.
@@ -386,6 +413,10 @@ Deferred: LAZ inside Node (until PDAL is the bottleneck), E57 (terrestrial and i
 exists).
 
 ## Reproduce
+
+Published and prepared sheets rebuild with `scripts/world/{rotterdam,hong-kong,bern}/` (the head of each `build.sh`). On 2026-12-06
+Hong Kong's was run: its splat tiles and its terrain archive came out byte-identical to the published ones (the splat archive's
+metadata differs in the name and in the vertical datum text, which was edited by hand before publishing). Rotterdam's was not run.
 
 E047 (Rotterdam) is in EXPERIMENTS.md with its PDAL pipeline and build command.
 
