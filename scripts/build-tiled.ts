@@ -358,6 +358,18 @@ async function orchestrate(argv: string[]): Promise<void> {
   const shardBytes = scatterStats.reduce((n, s) => n + s.kept * SHARD_RECORD_BYTES, 0);
 
   // tile jobs, biggest first
+  // A tile that lost every point (a sheet scattered again with DORAYAKI_NOCOLOR=drop left nothing in it): its tile, marker and pieces go, and it is not built.
+  const emptied: string[] = [];
+  for (const d of readdirSync(`${work}/shards`)) {
+    if (readdirSync(`${work}/shards/${d}`).some((f) => f.endsWith(".bin"))) continue;
+    const [x, y] = d.split("_").map(Number) as [number, number];
+    rmSync(`${work}/done/${d}.json`, { force: true });
+    rmSync(`${out}/${ZOOM}/${x}/${y}.mlt`, { force: true });
+    for (const piece of piecePaths(x, y, LOWER_ZOOMS, ZOOM)) rmSync(`${work}/${piece}`, { force: true });
+    rmSync(`${work}/shards/${d}`, { recursive: true, force: true });
+    emptied.push(d);
+  }
+  if (emptied.length > 0) console.log(`${emptied.length} tile(s) have no points left and are dropped`);
   const tiles = readdirSync(`${work}/shards`).map((d) => {
     const bytes = readdirSync(`${work}/shards/${d}`).reduce((n, f) => n + statSync(`${work}/shards/${d}/${f}`).size, 0);
     const [x, y] = d.split("_").map(Number) as [number, number];
@@ -403,6 +415,7 @@ async function orchestrate(argv: string[]): Promise<void> {
         const splats: Splat[] = [];
         // In the order of the source tiles (y, then x), so the tile does not depend on which job finished first.
         const parts = readdirSync(d).map((f) => f.replace(".f64.gz", "").split("_").map(Number) as [number, number]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+        if (parts.length === 0) continue; // every source tile of it was dropped
         for (const [sx, sy] of parts) {
           const raw = gunzipSync(readFileSync(`${d}/${sx}_${sy}.f64.gz`));
           const f = new Float64Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)); // a copy: the buffer is not 8-byte aligned
