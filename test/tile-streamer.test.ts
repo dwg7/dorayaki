@@ -345,6 +345,40 @@ test("maxInflight: at most that many loads start; the rest wait and start as slo
   assert.equal(ready[0]!.length, 5);
 });
 
+test("liveDelivery: tiles that arrive while the camera keeps asking for new sets are handed over on the running timer; without it nothing is until it pauses", async () => {
+  const run = async (liveDelivery: boolean): Promise<number> => {
+    const L = abortableLoader();
+    const all = row(0, 30);
+    const ready: number[] = [];
+    const s = new TileStreamer<string>({ candidates: all, load: L.load, limit: 9, progressive: 20, ...(liveDelivery ? { liveDelivery: true } : {}), select: (_z, b) => all.filter((t) => t.x >= b[0] && t.x < b[2]), onReady: (set) => ready.push(set.length) });
+    for (let i = 0; i < 12; i++) {                      // a camera that moves at every frame: each frame a set shifted by one tile
+      s.update(17, [i, 0, i + 3, 1]);
+      L.finish(all[i]!);                                  // a tile of the set just asked for arrives
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    return ready.length;
+  };
+  assert.equal(await run(false), 0, "the timer is restarted by every set: nothing handed over while the camera moves");
+  assert.ok(await run(true) >= 2, "with liveDelivery the timer runs on");
+});
+
+test("coarseFirst: the coarsest tiles of a set start first, whatever order the selection gives", async () => {
+  const L = abortableLoader();
+  const near: TileAddress[] = [{ z: 17, x: 4, y: 4 }, { z: 17, x: 5, y: 4 }], far: TileAddress[] = [{ z: 12, x: 1, y: 1 }, { z: 14, x: 9, y: 9 }];
+  const want = [...near, ...far]; // as the budgeted selection sorts: nearest to the view's centre first
+  const s = new TileStreamer<string>({ candidates: want, load: L.load, limit: 9, maxInflight: 1, coarseFirst: true, select: () => want, onReady: () => {} });
+  s.update(17, [0, 0, 1, 1]);
+  assert.deepEqual(L.calls, ["12/1/1"], "the free slot goes to the coarsest");
+  L.finish(far[0]!); await tick();
+  assert.equal(L.calls[1], "14/9/9");
+  L.finish(far[1]!); await tick();
+  assert.deepEqual(L.calls.slice(2), ["17/4/4"], "then the nearer finer ones, in the order asked");
+  const N = abortableLoader();
+  const plain = new TileStreamer<string>({ candidates: want, load: N.load, limit: 9, maxInflight: 1, select: () => want, onReady: () => {} });
+  plain.update(17, [0, 0, 1, 1]);
+  assert.deepEqual(N.calls, ["17/4/4"], "without the flag: the nearest first, as before");
+});
+
 test("maxInflight: the view's set goes before prefetches", async () => {
   const L = abortableLoader();
   const view = row(0, 2), ahead = row(10, 3);

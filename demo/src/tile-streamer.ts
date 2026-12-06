@@ -67,6 +67,18 @@ export interface TileStreamerOptions<T> {
    * (default false; only with `maxInflight`). A cancelled load is not tried again and not remembered: a later set asks for it anew.
    */
   cancelStale?: boolean;
+  /**
+   * E066a: within the view's set (and within any other need) the coarsest tiles are asked for, and started, first, then the nearer finer
+   * ones, instead of the nearest first (default false; only with `maxInflight`). Coarse tiles are small and cover much ground: a camera
+   * that moves faster than the link delivers fine tiles has something drawn sooner. A change of order only.
+   */
+  coarseFirst?: boolean;
+  /**
+   * E066: with `progressive`, hand over what has arrived every `progressive` ms even while the camera keeps moving (default false). Each
+   * change of the wanted set used to restart the timer, so a camera that moved at every frame (a tour, a scripted pan) saw nothing new until
+   * it stopped (E063: 30 s with nothing drawn); the timer now runs on, and what it hands over is the latest wanted set.
+   */
+  liveDelivery?: boolean;
 }
 
 /** E050: what a queued load is for, in the order slots are given: the view's own set, a tour's route, a prefetch. */
@@ -246,7 +258,7 @@ export class TileStreamer<T> {
       else if (keep) queued.push(j);
       else { this.cancelled.queued++; j.drop(); }
     }
-    queued.sort((a, b) => a.need - b.need || a.since - b.since);
+    queued.sort((a, b) => a.need - b.need || (this.opts.coarseFirst ? a.tile.z - b.tile.z : 0) || a.since - b.since);
     const short = queued.length - (cap - active); // wanted loads that find no free slot
     if (this.opts.cancelStale && short > 0 && stale.length > 0) {
       stale.sort((a, b) => a.since - b.since);
@@ -322,6 +334,8 @@ export class TileStreamer<T> {
 
   /** Fetch the tiles (reusing held, recent and in-flight ones); `arrived` is called once per tile as it becomes available. */
   private fetchSet(wanted: readonly TileAddress[], arrived?: () => void): Promise<Array<Outcome<T>>> {
+    // E066a: asked for in the order they should start (a free slot is taken by the first asked), then collected in the set's own order.
+    if (this.opts.coarseFirst) for (const t of [...wanted].sort((a, b) => a.z - b.z)) if (this.known(key(t)) === undefined) void this.loadOne(t);
     return Promise.all(wanted.map((t): Promise<Outcome<T>> => {
       const have = this.known(key(t));
       if (have !== undefined) { arrived?.(); return Promise.resolve(have); }
@@ -394,11 +408,29 @@ export class TileStreamer<T> {
       });
     }
 
-    if (this.partialTimer !== undefined) { clearTimeout(this.partialTimer); this.partialTimer = undefined; }
+    const live = this.opts.liveDelivery === true;
+    if (!live && this.partialTimer !== undefined) { clearTimeout(this.partialTimer); this.partialTimer = undefined; }
     void this.fetchSet(wanted, () => {
+      const every = this.opts.progressive;
+      if (live) {
+        // E066: an arrival, whichever request asked for it, may be for the latest wanted set: hand it over on the timer that is running.
+        if (generation === this.generation) this.opts.onProgress?.({ zoom, wanted: wanted.length, done: ++done });
+        if (every !== undefined && this.partialTimer === undefined) {
+          this.partialTimer = setTimeout(() => {
+            this.partialTimer = undefined;
+            const now = this.chosen, keys = new Set(now.map(key));
+            const set = this.partialOf(now);
+            for (const [k, r] of this.held) if (!keys.has(k)) { this.remember(k, r); this.held.delete(k); } // out of the set: into the cache
+            if (set.length === 0) return;
+            this.shown = set;
+            this.delivered = true;
+            this.opts.onReady(set, Math.max(...now.map((t) => t.z)));
+          }, every);
+        }
+        return;
+      }
       if (generation !== this.generation) return;
       this.opts.onProgress?.({ zoom, wanted: wanted.length, done: ++done });
-      const every = this.opts.progressive;
       if (every !== undefined && done < wanted.length && this.partialTimer === undefined) {
         this.partialTimer = setTimeout(() => {
           this.partialTimer = undefined;
