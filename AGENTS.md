@@ -248,6 +248,7 @@ src/splat.ts                 splat geometry: rotations, disc <-> splat conversio
 src/mlt-frame.ts             experimental MLT frame wrapper (tags 0xD0 surfel block, 0xD1 class plane)
 src/class-plane.ts           class plane: one class code per splat beside the block
 src/tile-geometry.ts         tile address -> lng/lat and tile width in metres
+src/tileset-metadata.ts      what an archive's metadata says beyond name and attribution: small, no per-tile list, no paths
 src/tiling.ts                centre-ownership split of a tile block into tiles (fixtures)
 src/pmtiles.ts               minimal PMTiles v3 writer in memory (leaf directories when the root exceeds 16 KiB); pmtilesHead
 src/pmtiles-file.ts          streaming PMTiles writer (Node): the archive written from tile files one at a time (used by build:tiled)
@@ -276,7 +277,9 @@ scripts/build-tiled.ts       the builder: scatter, tile jobs, gather, archive
 scripts/produce-opennagasaki.sh  Open Nagasaki sheets -> build:tiled, with a run report
 scripts/opennagasaki/        the downloader (fetch.py: holds while the origin is down), downloader.sh (start, stop, status, watcher), health.py (judged by the last successful file)
 scripts/world/rotterdam/     AHN5 37HN1: download.sh, convert.py (PDAL: crop, UTM 31N), build.sh
-scripts/ops/                 stage.sh (a stage's phases), build-progress.py, upload-archive.sh and verify-served.py (replacing a served archive)
+scripts/world/hong-kong/     sheet 11-SW-8B: convert.py (UTM 50N, class colors), dtm.py, build.sh (tileset and terrain)
+scripts/world/bern/          swisstopo sheet 2600-1199: convert.py (orthophoto colors, ground raster), fill.py, build.sh
+scripts/ops/                 stage.sh (a stage's phases), build-progress.py, upload-archive.sh and verify-served.py (replacing a served archive), slim-metadata.py (a copy of an archive with small metadata, tiles unchanged)
 scripts/shots/shipyards.py   E036: the waypoints of the shipyards tour -> demo/shots/shipyards.json (python3; joined tracks, heights from the splats)
 scripts/video-plan.ts        E039: frame times of a tour video; scripts/video-frames.ts the frames' receiver; scripts/shots/shipyards-video.py the shipyards video's clips and assembly
 scripts/poi-tour.ts          E037: the points-of-interest tour generator; scripts/shots/pois.mjs (the basemap's names of things in an area), scripts/shots/sasebo-pois.route.json
@@ -312,7 +315,9 @@ documents/director.md        from human intent to camerawork: the merged design 
 documents/camera-api.md     where the camera went: dwg7/michiyuki (2026-12-05)
 documents/camera-product.md  the proposal to split it out (2026-12-05; done the same day)
 documents/recording.md      recording ordinary use on a real machine (`?record=1`, Japanese)
+documents/rendering.md       drawing splats as a continuous surface: survey of implementations and research, render targets, shortlist and plan (2026-12-06)
 documents/lineage.md         where surfels and splats come from (1985 to 2024) and what Dorayaki can take from it
+documents/japan.md           the line within Japan after Nagasaki: remaining sheets, Shizuoka, Hiroshima, Nagano; publishing on Source Cooperative (study, 2026-12-06)
 documents/world.md           open point clouds beyond Japan (2026-11-30): sources, what was checked, approaches and a ranked shortlist
 EXPERIMENTS.md               experiments E001, E002, ...: question, measurements, decision
 NOTES.md                     observed experimental findings (chronological)

@@ -1101,3 +1101,25 @@ is covered points, not downward faces. Walls look speckled. swisstopo's terms al
 The Open Nagasaki downloader was reported as running through 12-05 while nothing had arrived since 12-04 17:55: the publisher's
 announced stop (12-04 18:00 to 12-06 18:00). Its retry rule gave up one sheet about every 3.3 h (11 by 12-06 06:00). The downloader
 now holds while the origin is unusable and its health is the age of the last successful file (documents/operations.md).
+
+## 2026-12-06: float render targets on the M1, and no multisampling today
+
+A WebGL2 probe on an Apple M1 (headless Brave with ANGLE Metal, and WKWebView) rendered additively into `RGBA16F` and `RGBA32F`
+framebuffers with a 24-bit depth texture without error and with exact sums; `EXT_color_buffer_float` and `EXT_float_blend` are present
+in both, GPU timer queries only in Brave. Not tried: iPhone, Safari itself, Intel, Windows. MapLibre GL JS 6.16.0 creates its context
+without antialiasing by default and the demo does not turn it on (read in the source). documents/rendering.md.
+
+## 2026-12-06: the archive's metadata is a cost for every request on a tile server
+
+Measured on stars by its agent (hfu/stars, benchmarks/20261206T0159Z-dorayaki-latency; its figures, not repeated here): Martin 1.14.0
+copies a source's TileJSON, metadata included, for each request. The 66.6 GB Nagasaki archive carried 4,070 kB of metadata, almost
+all our per-tile list: about 370 ms of CPU a request, against 4 to 10 ms for an archive with 36 kB; on one tile, about 89 ms a MB.
+The metadata also named the build machine's LAS paths. Nothing in the demo or the scripts reads either. The builder now writes a
+summary of a few kB (src/tileset-metadata.ts), and scripts/ops/slim-metadata.py makes such a copy of an existing archive.
+
+## 2026-12-06: removing a served archive before renaming the new one leaves 404 answers in caches
+
+The stars agent tried both on a separate Martin 2.0.0 (about 12 MB archives, six readers; its figures): 20 overwrites with `mv -f`,
+83,166 requests all answered with correct bytes; 7 rounds of `rm`, 1 s, `mv`: 12,608 answers of 404 "Source does not exist", sent with
+`cache-control: public, max-age=14400`. `upload-archive.sh swap` now renames over the served file. Not tried at 66 GB; a rename does
+not depend on size.
