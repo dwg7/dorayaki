@@ -6,17 +6,30 @@ tiles — and draw them in MapLibre GL JS.**
 An experiment, not a standard. [日本語の要約は下](#日本語)
 
 **[Try it in your browser →](https://dwg7.unopengis.org/dorayaki/)** (needs
-WebGL2): Sasebo and its surroundings in Nagasaki prefecture, 994 sheets of
-Open Nagasaki's airborne laser points, color-matched across surveys, with a
-camera tour past the Sasebo shipyard, Huis Ten Bosch, the Hario radio towers
-and the Oshima shipyard (Tour, then Play) · [the first Sasebo tileset, 17 km2](https://dwg7.unopengis.org/dorayaki/?fixture=sasebo)
-· [the Kawazu loop bridge](https://dwg7.unopengis.org/dorayaki/?fixture=kawazu)
-· [a real point cloud at Numazu, Japan](https://dwg7.unopengis.org/dorayaki/?fixture=numazu#map=20/35.13419/138.81596/0/60)
-· [a bridge with its underside](https://dwg7.unopengis.org/dorayaki/?fixture=bridge)
-· [an overhang](https://dwg7.unopengis.org/dorayaki/?fixture=overhang)
+WebGL2). The entry page lists the places; each opens in the viewer.
+
+- **[Nagasaki prefecture](https://dwg7.unopengis.org/dorayaki/viewer.html?fixture=nagasaki)**,
+  a tileset that grows stage by stage: 4,669 sheets of Open Nagasaki's airborne
+  laser points (Sasebo, Nagasaki city, Isahaya, Shimabara, Hirado and more),
+  color-matched across surveys, with a camera tour past the Sasebo and Oshima
+  shipyards (Tour, then Play).
+- **[Ueno to Akihabara](https://dwg7.unopengis.org/dorayaki/viewer.html?fixture=ueno-akiba)**
+  from Tokyo's 23-ward airborne point cloud, and
+  **[a movie over it](https://dwg7.unopengis.org/dorayaki/viewer.html?fixture=ueno-akiba&shots=radio-department)**
+  (92 s, the radio department tour: a dive, a run along Chuo-dori, the radio
+  buildings seen sideways). Add `&path=1` to see its path as the rails of a roller coaster.
+- Beyond Japan: [Rotterdam](https://dwg7.unopengis.org/dorayaki/viewer.html?fixture=ahn-37hn1),
+  [Hong Kong Central](https://dwg7.unopengis.org/dorayaki/viewer.html?fixture=hk-central) and
+  [Bern](https://dwg7.unopengis.org/dorayaki/viewer.html?fixture=bern), each one map sheet.
+- The first tilesets: [Sasebo, 17 km2](https://dwg7.unopengis.org/dorayaki/viewer.html?fixture=sasebo),
+  [the Kawazu loop bridge](https://dwg7.unopengis.org/dorayaki/viewer.html?fixture=kawazu),
+  [a real point cloud at Numazu](https://dwg7.unopengis.org/dorayaki/viewer.html?fixture=numazu#map=20/35.13419/138.81596/0/60),
+  and the synthetic [bridge with its underside](https://dwg7.unopengis.org/dorayaki/viewer.html?fixture=bridge) and
+  [overhang](https://dwg7.unopengis.org/dorayaki/viewer.html?fixture=overhang).
 
 Drag to pan, right-drag or Ctrl-drag to rotate and tilt. The camera is in
-the URL, so you can share a view.
+the URL, so you can share a view. Every place is an experiment with its own
+credit and limits, shown with it.
 
 ## The idea
 
@@ -69,6 +82,28 @@ scales, a rotation and a color. Here it is quantized into **12 bytes**
   times at Kawazu's, because they keep splats (occupied cells), not points;
   the individual points are given up. See
   [documents/datasets.md](documents/datasets.md).
+- **A whole prefecture, growing.** The Nagasaki tileset is built in stages by
+  the same recipe (`build:tiled`, `produce:opennagasaki`; stage 4: 4,669
+  sheets, 61,786 tiles at z6 to z17), colors matched across surveys, served
+  from stars (Martin on a Raspberry Pi). See [documents/datasets.md](documents/datasets.md)
+  and [documents/operations.md](documents/operations.md).
+- **Other countries and other kinds of data.** Rotterdam (AHN5, colored from
+  aerial photos), Hong Kong Central (a LiDAR sheet colored by class), Bern
+  (swissSURFACE3D colored from the orthophoto) and the Ueno to Akihabara stretch
+  of Tokyo's 2024 point cloud were converted with the same code, one map sheet
+  or a few at a time; the first three are served as PMTiles read straight from
+  Source Cooperative. See [documents/world.md](documents/world.md).
+- **Camera tours.** A tour is a camera as a function of time, written as a
+  director plan or a shot script and compiled ahead of time, checked before
+  it plays (speed, acceleration, turning, clearance over the ground). The
+  camera is its own package, [michiyuki](https://github.com/dwg7/michiyuki);
+  Dorayaki's tours are in `demo/plans/` and `demo/shots/`
+  ([documents/director.md](documents/director.md),
+  [documents/camera-api.md](documents/camera-api.md)).
+- **Loading over a slow link.** Experiments E050 to E066 in
+  [EXPERIMENTS.md](EXPERIMENTS.md) measured what a viewer shows while tiles
+  are late (a queue by need, cancelling loads nobody wants, handing tiles over
+  while the camera moves); some are URL flags, off by default.
 - **Ordinary delivery.** The Numazu tiles are served from a normal HTTP tile
   endpoint ([TileJSON](https://stars.optgeo.org/dorayaki-numazu), backed by
   PMTiles) and drawn by a MapLibre GL JS custom layer, with pan, zoom,
@@ -105,20 +140,25 @@ Please read this before depending on anything here.
 - **Not an MLT assignment.** Frame tag `0xD0` is a local, unassigned value
   chosen for the experiment. The upstream MapLibre Tile implementation is
   unmodified.
-- **Three real datasets.** Numazu (one mesh), Kawazu (nine meshes, 1.08
-  km2) and Sasebo (32 sheets, about 17 km2). Size figures for a whole
-  prefecture are extrapolations from these.
-- **Tile selection** follows the camera's distance under a budget on Sasebo
-  (`?mixed=1`, its default); elsewhere it follows the map zoom, so tilted views
-  at close range there can pick the wrong detail.
+- **Real datasets, mostly small.** Numazu (one mesh), Kawazu (nine meshes,
+  1.08 km2), Sasebo (32 sheets), the growing Nagasaki prefecture tileset,
+  Ueno to Akihabara (27 survey meshes, about 1.2 x 2.7 km), and one map
+  sheet each of Rotterdam, Hong Kong and Bern. The colors of Hong Kong are
+  placeholders by class; Bern's come from a photograph a year younger than
+  the laser scan. None is for surveying or navigation.
+- **Tile selection** follows the camera's distance under a budget (`?mixed=1`,
+  the default of the larger places); on the others it follows the map zoom,
+  so tilted views at close range there can pick the wrong detail.
 - **A rendering form, not a survey product.** Positions are quantized (about
   1.6 cm at z17 in version 6) and merged further on flat ground; accuracy
   against ground truth has not been evaluated.
 - **Frame time** was 16 to 17 ms (the display rate) at the Kawazu views
-  tried on one Apple M1, which says little about weaker GPUs. Browser
-  decoding measured about 0.23 µs per splat on a warm 389,000-splat tile
-  (E011, [datasets.md](documents/datasets.md)); a first,
-  cold call on a small tile was about 3 µs (NOTES.md).
+  tried on one Apple M1, which says little about weaker GPUs. On the real
+  views of E064 (1 to 3.3 million splats, 1920 x 1080, M1) a frame took 11
+  to 22 ms in the flat look and 16 to 40 ms in the soft look that is the
+  default for real data. Browser decoding measured about 0.23 µs per splat on
+  a warm 389,000-splat tile (E011, [datasets.md](documents/datasets.md)); a
+  first, cold call on a small tile was about 3 µs (NOTES.md).
 - **Mercator only**: no globe. Terrain is needed for data far above sea
   level (the camera is otherwise relative to 0 m): the Kawazu demo turns it
   on by default (lowered by 2 m); elsewhere it is the `?terrain=1` flag. Heights are orthometric (標高); the geoid
@@ -137,6 +177,11 @@ in [EXPERIMENTS.md](EXPERIMENTS.md).
 | [documents/build.md](documents/build.md) | building tilesets tile by tile (`build:tiled`): streaming fit, merging, lower zooms |
 | [documents/demo.md](documents/demo.md) | the demo, URL flags, modules, the Pages site, the dark basemap, camera direction and tours |
 | [documents/datasets.md](documents/datasets.md) | Numazu, Kawazu, Sasebo, Open Nagasaki: recipes, hosting, size and scale, against 3D Tiles |
+| [documents/world.md](documents/world.md) | open point clouds beyond Japan: sources, terms, what was built (Rotterdam, Hong Kong, Bern, Tokyo) |
+| [documents/operations.md](documents/operations.md) | the production runbook: downloads, stages, uploads |
+| [documents/director.md](documents/director.md), [documents/camera-api.md](documents/camera-api.md) | tours: from intent to camerawork; the camera package michiyuki |
+| [documents/rendering.md](documents/rendering.md), [documents/recording.md](documents/recording.md) | drawing splats as a continuous surface (a survey); recording ordinary use on a real machine |
+| [documents/lineage.md](documents/lineage.md) | where surfels and splats come from (1985 to 2024) |
 | [documents/decisions.md](documents/decisions.md) | decisions with reasons and open items |
 | [AGENTS.md](AGENTS.md) | project goals and working method |
 
@@ -159,7 +204,8 @@ npm run demo        # generate tiles, bundle, serve the demo locally
 Source layout: `src/surfel-block.ts` (codec), `src/mlt-frame.ts` (frame),
 `src/pointcloud/` (point cloud → Gaussians → tiles, built tile by tile),
 `src/fixtures/` (deterministic synthetic data), `demo/` (browser demo),
-`test/`.
+`test/`. The camera (plans, shots, the player, the tour checks) is the
+package [michiyuki](https://github.com/dwg7/michiyuki), installed from a Git tag.
 
 ## 日本語
 
@@ -176,10 +222,14 @@ Source layout: `src/surfel-block.ts` (codec), `src/mlt-frame.ts` (frame),
 同じ点を 3D Tiles の点タイルで持つより、佐世保の密度で 1.5〜3 倍、河津で 45〜85 倍
 小さくなります(点そのものは保持しません)。表示範囲のタイルだけを読み込みます。
 サイズの県全体への換算は、これらからの外挿です。
-いまの既定は、長崎県を段階的に育てていくタイルセットの第一段階で、佐世保とその周辺
-(オープンナガサキの 994 図郭、事業ごとの色の違いを佐世保・佐々の色に合わせたもの)です。
-佐世保の造船所、ハウステンボス、針尾送信所の電波塔、大島の造船所を巡るカメラツアーが
-あります(Tour から Play)。[ブラウザで試す](https://dwg7.unopengis.org/dorayaki/)。
+長崎県のタイルセットは段階的に育てています(いまは第4段階: オープンナガサキの 4,669 図郭、
+ズーム 6〜17、事業ごとの色の違いを揃えたもの)。佐世保の造船所と大島の造船所を巡る
+カメラツアーがあります(Tour から Play)。東京都の区部点群(2024年)から作った上野〜秋葉原もあり、
+その上空を飛ぶムービー(92 秒、ラジオデパート)を再生できます。ロッテルダム、香港、ベルンは
+それぞれ 1 図郭です。カメラは別のパッケージ [michiyuki](https://github.com/dwg7/michiyuki)
+で、ツアーは再生前に速度・加速度・旋回・地面との間隔を検査します。タイルの到着が遅いときに
+画面に何が出るかの実験(E050〜E066)もあります。
+[ブラウザで試す](https://dwg7.unopengis.org/dorayaki/)。
 
 ## License
 

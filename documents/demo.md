@@ -106,13 +106,13 @@ Kept separate as AGENTS.md requires.
 | `decode-tile.ts` | MLT frame extraction + Surfel Block decoding |
 | `tile-selection.ts` | choose zoom and level prefix |
 | `tile-matrix.ts` | tile-local to Web Mercator placement (float64) |
-| `camera.ts` | the map view's camera (as MapLibre's), effective zoom of a point, visible ground |
+| `camera.ts` | (michiyuki's `src/camera.ts` since 2026-12-05) the map view's camera (as MapLibre's), effective zoom of a point, visible ground |
 | `pan-zoom-keeper.ts` | keep the zoom across a pan drag over terrain (workaround; `?keepzoom=0` switches it off) |
 | `mixed-selection.ts` | tiles of several zooms by distance (`?mixed=1`) |
-| `shot-player.ts` | shot scripts played as a camera (`?shots=`), step 1 of documents/demo.md |
+| `shot-player.ts` | (michiyuki's `src/shot-player.ts` since 2026-12-05) shot scripts played as a camera (`?shots=`), step 1 of documents/demo.md |
 | `frame-render.ts` | E039: a tour rendered frame by frame to a local receiver, each frame with its whole tile set (`?render=`; "A video of a tour") |
 | `layout-c.ts` | layout C (the default; `?ui=panel` for the old panel): moves the page's own elements into a left control column and a bottom display; the tour control's buttons and status are placed apart (`ShotControl.parts`) |
-| `shot-control.ts` | the tour's status control: playing / finished / stopped, progress (seekable), Play tour / Stop / Replay, Pause, playback rate |
+| `shot-control.ts` | (michiyuki's `src/shot-control.ts` since 2026-12-05) the tour's status control: playing / finished / stopped, progress (seekable), play, stop, again and pause as signs, playback rate |
 | `status-format.ts` | the panel's status figures in bounded widths (MB with one decimal, splats in k or M): the panel shows a loaded and a drawn row in fixed columns and a loading bar, so it keeps its size while a tour plays (2026-11-28) |
 | `splat-instances.ts` | camera axes for the shader, and per-splat instance math kept as the reference for the packed shader's decoding (tests) |
 | `gpu-surfels.ts` | shader decoding the 12-byte version 6 records, buffer upload, instanced draw |
