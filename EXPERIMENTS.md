@@ -3753,3 +3753,56 @@ downward-facing surfaces is needed for this kind of data.** The real error is **
 color above. Proposed, not implemented: give points well under a bridge deck, or under any higher surface, the color of nearby uncovered
 points of their class, or a class color; whether that is worth it is untested. Walls need a better source than a nadir photo. Nothing is
 published.
+
+## E064: fixed views and frame times of the two looks, before any change to drawing (2026-12-06)
+
+### Question
+Phase 0b of the rendering work (documents/rendering.md): from fixed cameras, how do the flat and the soft look draw, and what does a
+frame cost? No change to drawing.
+
+### Method
+`scripts/render-views.mjs`: headless Brave (Chromium 158, ANGLE Metal), Apple M1 with 8 GB, macOS 27.2.1, a 1920 x 1080 canvas at device
+pixel ratio 1, one page load a view, the looks switched on the layer so that both draw the same tiles from the same camera. Defaults as
+the viewer sets them (real data: vivid 1.5, extent 1.3, terrain, tiles of several zooms under the 40 MB budget; fixtures: as they are).
+A frame is a synchronous `map.redraw()` and a one-pixel `readPixels`, so CPU and GPU in series, not capped by the display; 3 rounds of
+30 frames each for flat, soft and the map without the splats. GPU time of the layer is from timer queries.
+
+Data: Nagasaki from the local stage 5 archive (`/Volumes/dorayaki/data/d27/tiles/dorayaki-nagasaki-s5.pmtiles`) through
+`serve-throttled` (400 MB/s, entry `nagasaki-local` with the server's TileJSON); `bern-photo` (E062) and `ahn-37hn1` from the local builds;
+fixtures from `npm run demo:tile`. The basemap and the terrain DEM come over the network as usual. Cameras: in the script.
+Screenshots, comparison sheets and `results.json`: `/Volumes/dorayaki/data/rendering/e064/run2/` (not in Git).
+
+### Frame times (median ms, second run; the first run agreed within 1.3 ms where it drew the same splats)
+
+| view | tiles | splats | map only | flat | soft | soft / flat | GPU flat | GPU soft |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| bridge | 1 | 432 | 4.0 | 4.3 | 4.3 | 1.00 | 0.7 | 0.9 |
+| bridge-low | 1 | 432 | 4.1 | 4.4 | 4.8 | 1.09 | 0.8 | 1.1 |
+| overhang-low | 1 | 496 | 4.0 | 4.4 | 4.7 | 1.07 | 0.8 | 1.1 |
+| boundary | 4 | 1,132 | 3.9 | 4.2 | 5.0 | 1.19 | 0.9 | 1.7 |
+| sasebo-harbour | 48 | 3,322,201 | 6.7 | 22.0 | 39.5 | 1.80 | 18.2 | 35.3 |
+| sasebo-close | 34 | 1,650,629 | 6.3 | 14.5 | 23.6 | 1.63 | 10.4 | 19.7 |
+| inasa-slope | 41 | 3,229,136 | 7.2 | 20.5 | 36.0 | 1.76 | 16.3 | 31.6 |
+| inasa-close | 19 | 2,777,181 | 6.2 | 19.4 | 34.5 | 1.78 | 15.2 | 30.4 |
+| bern-bridge | 22 | 955,806 | 6.0 | 11.7 | 18.1 | 1.55 | 7.5 | 14.0 |
+| bern-bridge-close | 24 | 1,015,289 | 7.4 | 10.7 | 15.9 | 1.49 | 6.7 | 11.8 |
+| rotterdam | 38 | 2,372,031 | 6.8 | 18.3 | 31.4 | 1.72 | 14.3 | 27.1 |
+| rotterdam-close | 20 | 1,207,989 | 6.9 | 11.8 | 19.1 | 1.62 | 8.2 | 15.1 |
+
+The layer's CPU time is 0.4 ms or less a frame. Load average during the run 3 to 5 (other sessions at work; no other measurement was seen running).
+
+### Observations
+- **The default look of real data is soft**, and it already costs 1.5 to 1.8 times the flat look's frame time on these views. A limit of
+  1.5 times flat, as proposed, is below what is shipped today.
+- On 3.3 million splats the flat look takes 22 ms a frame here and the soft look 40 ms.
+- Flat: every splat's outline is visible close up (inasa, sasebo-close, bern-bridge-close): hard-edged discs, stair steps, speckle.
+- Soft: the outlines are weaker but still there, because the opaque core under the feathering is one splat; silhouettes get a halo
+  (roofs, bank of the Aare). On `bridge` faint squares appear on the deck above the piers, which flat does not draw (I take them to be
+  the grown, feathered splats of the pier walls reaching above the deck; not verified).
+- **The set of tiles of one camera differs between page loads** on `inasa-close` (2.78 and 3.38 million splats in two runs) and
+  `inasa-slope` (3.23 and 3.46); the other views drew the same. So frame times and pictures of two looks are comparable only within one
+  page load, which is what the script does.
+- Not measured: device pixel ratio 2, animation-frame intervals while moving, Safari, iPhone, other GPUs.
+
+### Decision
+The baseline for phase 1. hfu decided (2026-12-06) that the time limit of the new look is the soft look's frame time, today's default for real data, not 1.5 times the flat look's; beyond it the comparison is also made at equal frame time.

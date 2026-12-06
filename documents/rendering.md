@@ -171,6 +171,10 @@ Changes to the later phases, from what was read:
 Limits that rendering will not remove: colors taken from the wrong surface (E062, under a bridge), speckle that is in the data's colors (averaging softens it but also
 softens true detail), and holes where there are no points.
 
+**Baseline** (phase 0b): fixed views, pictures and frame times of the flat and soft looks are E064 in [EXPERIMENTS.md](../EXPERIMENTS.md),
+made with `scripts/render-views.mjs`. The soft look, the default for real data, already takes 1.5 to 1.8 times the flat look's frame time
+there.
+
 ## 8. Licenses
 
 Techniques from papers are written from their descriptions. If code is ever taken, it comes from an MIT, BSD or Apache-2.0 source with credit. GPL (CloudCompare, and
