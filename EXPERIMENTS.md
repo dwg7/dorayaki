@@ -3805,4 +3805,4 @@ The layer's CPU time is 0.4 ms or less a frame. Load average during the run 3 to
 - Not measured: device pixel ratio 2, animation-frame intervals while moving, Safari, iPhone, other GPUs.
 
 ### Decision
-The baseline for phase 1. Open for hfu: what the time limit is relative to.
+The baseline for phase 1. hfu decided (2026-12-06) that the time limit of the new look is the soft look's frame time, today's default for real data, not 1.5 times the flat look's; beyond it the comparison is also made at equal frame time.
