@@ -293,6 +293,7 @@ scripts/tile-tops.ts         E053: the ground and top of what stands near a poin
 scripts/measure-framing.ts   E053: measure:framing; scripts/revise-plan.ts: plan:revise (michiyuki's plan-revise.ts)
 scripts/build-site.ts        builds docs/: single-file index.html (JS+CSS inline), worker, synthetic tiles, shots
 scripts/serve-throttled.ts   E050: a local tile server with a slow shared link; scripts/e050-pan.js the camera moves run in the page
+scripts/e063-scenarios.js    E063: a long pan, a zoom in and a tour over a slow link: holes, detail, waiting (run by e055-run.mjs --module)
 scripts/pack-pmtiles.ts      E052: pack:dem
 scripts/pack-sizes.ts        E061: pack:sizes (demo/src/size-table.ts)
 scripts/simulate-loading.ts   E066: simulate:loading

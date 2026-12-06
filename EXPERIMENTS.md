@@ -3754,6 +3754,67 @@ color above. Proposed, not implemented: give points well under a bridge deck, or
 points of their class, or a class color; whether that is worth it is untested. Walls need a better source than a nadir photo. Nothing is
 published.
 
+## E063: what a slow link looks like from the viewer (baseline, 2026-12-06)
+
+### Question
+Loading delay is taken as given; the aim is to hide it. Where does it show: holes, missing detail, changes on screen, waiting?
+
+### Method
+- Stage 4 archive (`dorayaki-nagasaki-s5`) served locally by `serve:throttled`, 4 MB/s shared, first byte after 0.09 s or 0.65 s
+  (0.65 s was stars before its server was updated on 2026-12-06; after it, uncached first bytes of 0.12 to 0.15 s were seen in a few
+  requests). Headless Brave on aalto (M1, 8 GB), 1280 x 800, basemap and terrain from stars, one run each. Another process was
+  reading the archive during part of the runs.
+- `scripts/e063-scenarios.js` (`?fixture=nagasaki-local&measure=1`): `pan`, Sasebo to Nagasaki city (46 km) at z14 in 45 s, about
+  1 km/s, faster than ordinary dragging; `zoomIn`, Sasebo harbour z13 to z17 in 8 s; `tour`, `?shots=sasebo` from navigation.
+- E028's samples every 250 ms: `cAny`, the share of the wanted ground with something drawn on it; `cTarget`, with the wanted tile
+  itself. A hole: `cAny` under 0.99. Hole area: the sum of (1 - `cAny`) over time, in seconds of a whole view.
+
+### Measurements
+
+| | pan 0.09 | pan 0.65 | zoomIn 0.09 | zoomIn 0.65 | tour 0.09 | tour 0.65 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| measured, s | 52 | 54 | 10 | 12 | 145 | 146 |
+| holes, s (longest) | 50 (50) | 51 (51) | 1.3 (1.3) | 1.2 (1.2) | 14.5 (5.8) | 13.5 (6.5) |
+| hole area, s | 40.7 | 41.1 | 0.1 | 0.1 | 6.8 | 7.9 |
+| mean `cAny` / `cTarget` | 0.22 / 0.16 | 0.24 / 0.19 | 0.99 / 0.35 | 0.99 / 0.41 | 0.95 / 0.94 | 0.95 / 0.94 |
+| settled after the camera rests, s | 6.1 | 7.7 | 1.3 | 3.3 | | |
+| drawn set changes | 13 | 14 | 5 | 13 | 226 | 240 |
+| fetches, MB | 217, 140 | 195, 140 | 41, 20 | 34, 19 | 142, 126 | 132, 117 |
+| loads cancelled, queued / started | 430 / 120 | 455 / 117 | 133 / 35 | 131 / 44 | 67 / 30 | 76 / 26 |
+| first splats / opening view, s | 2.1 / 4.2 | 2.5 / 4.9 | 2.0 / 4.2 | 2.4 / | 2.0 / 5.0 | 4.0 / 6.5 |
+| wait before playing, s | | | | | 26.5 | 30 |
+
+- Pan: from about 15 s to 44 s nothing at all is drawn over the wanted ground (`cAny` 0). The link is full the whole time, and most
+  loads asked for are cancelled before they are needed. The staged coarse delivery happens only for the first view, so a moving
+  camera has nothing coarse to fall back on.
+- Zoom in: next to no holes, since the tiles held cover the ground; during the zoom none of the wanted zoom is drawn.
+- Tour: it waits 26 to 30 s, then still has holes, mostly between about 23 and 34 s of the tour and just after its start.
+- The delay of the first byte changed little: the pan and the tour are limited by the link's rate here.
+- `cTarget` did not reach 1 after resting at z17 (0.935): the budgeted choice recomputed by the probe differs from the one on
+  screen (E060), so "settled" is when nothing is on its way.
+- Coarse tiles along a corridor three tiles wide from Sasebo to Nagasaki: z10 11 tiles, 2.9 MB; z11 19 tiles, 8.9 MB; z12 33 tiles,
+  23 MB; z14 91 tiles, 87 MB.
+
+Not measured: changes on screen tile by tile (only changes of the drawn set), going back to a view, ordinary dragging speeds, a
+slower or faster link than 4 MB/s, a real network, frame times.
+
+### Proposed next, largest expected effect first (none started)
+
+1. A coarse cover under everything: tiles two or three zooms below the view's, asked for first and kept, drawn where nothing finer is.
+   Worked if the pan's hole area falls from 41 s to under 4 s, for at most 10 % more bytes. Drawing coarse and fine together without
+   doubled splats is the renderer's part.
+2. The tour starts on the cover and refines: the route's coarse tiles first. Worked if the wait falls from about 27 s to under 5 s and
+   holes after the start from about 14 s to under 1 s.
+3. Pop-in: count tiles appearing, then a fade (the renderer's part). Worked if appearances without a fade are none.
+4. A tour's pace follows the data (michiyuki, a new version). Worked if time under 0.95 `cTarget` halves for at most 15 % more tour.
+5. Loads at once, 6 against 12, on the local server; expected to matter little while the link's rate is the limit. Not against stars
+   while it is being watched after its update.
+
+Fetching fine detail ahead during free movement is not proposed first: in the pan the link had nothing to spare.
+
+### Decision
+None yet: the order is the owner's.
+
 ## E064: fixed views and frame times of the two looks, before any change to drawing (2026-12-06)
 
 ### Question
