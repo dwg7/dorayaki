@@ -3,7 +3,7 @@
 Status: a design memo of 2026-11-28, **proposed, not implemented** except where marked. It merges four answers to one prompt
 ("how should human intent be translated into Dorayaki's camerawork, and how can tile loading keep up with it"): Gemini, Muse
 (the "mochi" agent), ChatGPT and this session; hfu collected them. It extends the camera-direction note in [demo.md](demo.md)
-(the shot model and the six primitives, implemented in `demo/src/shot-player.ts`). The measurements it relies on are E028.
+(the shot model and the six primitives, implemented in michiyuki's `src/shot-player.ts`; it was `demo/src/shot-player.ts` until the camera moved, see [camera-api.md](camera-api.md)). The measurements it relies on are E028.
 
 ## What all four agreed on
 
@@ -67,7 +67,7 @@ Translation:
 
 1. **Director plan v0**: the plan's shape, a compiler for `hold` and `dolly` from screen-space framing, and the linter's checks
    (clearance, data edge, tile demand). First case: "show Sasebo harbour from the sea", with the harbour's footprint given by hand.
-   Done on 2026-11-30 (E044: `demo/src/director-plan.ts`, `demo/plans/`, `npm run plan:compile`, `npm run lint:tour`; D33 proposed).
+   Done on 2026-11-30 (E044: michiyuki's `src/director-plan.ts` (here as `demo/src/director-plan.ts` then), `demo/plans/`, `npm run plan:compile`, `npm run lint:tour`; D33 proposed).
    Found on the way: the look-at at a footprint's centroid frames a harbour's water, not its quays (E044: hfu chose B, the look-at on the quays, given by hand).
    Next, before the scene index (hfu, 2026-11-30): mature the camera planning on the established shipyards tour; routes that fly
    along expressways and JR lines come once it has matured.
