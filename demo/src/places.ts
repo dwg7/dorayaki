@@ -36,6 +36,8 @@ const AREA = { terrain: "1", extent: "1.3", mixed: "1" } as const;
 
 const SHIZUOKA = "Point cloud: Shizuoka Prefecture, VIRTUAL SHIZUOKA (CC BY), processed into Gaussian splat tiles by Dorayaki";
 const OPEN_NAGASAKI = "Point cloud: Nagasaki Prefecture, Open Nagasaki (CC BY 4.0), processed into Gaussian splat tiles by Dorayaki";
+/** scripts/world/tokyo/build.sh writes the same credit into the archive. The licence is not yet confirmed by hand (documents/world.md), so no Tokyo place is published. */
+const TOKYO = "Point cloud: Tokyo Metropolitan Government, 東京都デジタルツイン実現プロジェクト 区部点群データ (2024), processed into Gaussian splat tiles by Dorayaki";
 const link = (href: string, text: string): string => `<a href="${href}">${text}</a>`;
 /** documents/world.md, "Attribution to display" (2026-12-04), the same text as in the upload copy's metadata. */
 const ROTTERDAM = `Sources: ${link("https://www.ahn.nl/", "AHN5")}, Het Waterschapshuis · colors from ${link("https://www.beeldmateriaal.nl/", "Beeldmateriaal Nederland")} aerial photos · ` +
@@ -97,6 +99,13 @@ export const PLACES: readonly Place[] = [
     flags: { ...AREA, dem: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-hk-central-dtm.pmtiles" },
   },
   // Local builds and test addresses (the dev page only).
+  {
+    id: "ueno-akiba", title: "Ueno to Akihabara", group: "japan", published: false, dev: "tiles/ueno-akiba/tilejson.json",
+    summary: "From Ueno station down to Akihabara station along the JR lines, from Tokyo's 23-ward point cloud (16 survey meshes, about 0.8 x 2.4 km).",
+    attribution: TOKYO,
+    startView: { center: [139.7755, 35.7020], zoom: 15.9, bearing: 10, pitch: 65 }, // from south of Akihabara, looking north up the tracks to Ueno
+    flags: AREA,
+  },
   ...([
     ["sasebo-stars", "https://stars.optgeo.org/dorayaki-sasebo?v=20261128a"],
     ["sasebo-168", "tiles/sasebo-168/tilejson.json"],
