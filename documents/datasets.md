@@ -966,6 +966,18 @@ of stage 3b: 4,669 sheets. A new work area `nagasaki-s5` started as a copy-on-wr
   keeper too), put in place with one `mv -f`; a TileJSON of 1,193 characters. Pinned `?v=20261206a`, because a cache held the old
   TileJSON under `?v=20261205a`. Sasebo and Kawazu were replaced the same way at 11:56 (`?v=` unchanged). Local copies of all three:
   `data/d27/slim/`; the larger archives they replace stay as the rollback copies.
+  **2026-12-08 19:21, stage 4 without the white sea** (hfu approved the replacement). Points whose LAS color is 65535 in all three channels
+  have no color (the publisher fills missing orthophoto with white; 15 sheets are even named `_nocolor`); at sea they showed as white
+  splats, worst in Tachibana Bay. A scan of every zip found 15.2 million such points under 3 m in 1,250 sheets; the 123 sheets with 1,000 or
+  more (15.16 million points) were scattered again with `DORAYAKI_NOCOLOR=drop` into `nagasaki-s6`, an APFS clone of the stage 4 work
+  area, and only the tiles whose shards changed were built again (05:43 to 07:00 on 2026-12-07; same color table and E051 offsets).
+  195 z17 tiles lost every point; 61,542 tile entries against 61,786; of 1,500 sampled z17 tiles 1,491 are byte-identical to stage 4 and 9
+  are gone. Archive 66,575,607,269 B, SHA-256 `f60f173b060cc7c9ed90218cc4eb8d59144d80ef88d4ca24509965729a9499cd`, metadata 975 B.
+  Uploaded over the LAN in 42 min, equal on the host, put in place with one `mv -f` (the tile server's keeper was not reachable; the
+  file is the one checked locally). Checked: TileJSON and 120 tiles (10 per zoom) byte-identical to the local files; an emptied tile
+  answers 204. Pinned `?v=20261208a`. Not done: the 1,127 sheets with fewer than 1,000 such points (0.14 million in all), points with no
+  color above 3 m (some hillsides, e.g. 01KE5824), and the color table and E051 statistics, which still include the white points.
+  Rollback copy: `data/d27/slim/dorayaki-nagasaki.pmtiles`.
 
 ## Tokyo: Ueno to Akihabara (2026-12-06, `?v=20261206c`)
 

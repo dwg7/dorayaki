@@ -56,7 +56,7 @@ const BERN = 'Source: <a href="https://www.swisstopo.admin.ch/">©swisstopo</a> 
 export const PLACES: readonly Place[] = [
   {
     id: "nagasaki", title: "Nagasaki", group: "japan", published: true,
-    url: "https://stars.optgeo.org/dorayaki-nagasaki?v=20261206a",
+    url: "https://stars.optgeo.org/dorayaki-nagasaki?v=20261208a",
     summary: "The growing prefecture tileset: Sasebo harbour, Nagasaki city, Unzen, Hirado and more, colors matched across surveys.",
     attribution: OPEN_NAGASAKI,
     startView: { center: [129.722, 33.152], zoom: 14.25, bearing: 20, pitch: 60 }, // Sasebo harbour from the south, the town and its names behind
