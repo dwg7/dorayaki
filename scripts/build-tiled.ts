@@ -14,7 +14,7 @@
  *   archive  demo/tiles/<name>/ (tiles, tilejson.json, manifest.json) and demo/tiles/dorayaki-<name>.pmtiles, written from the tile files on disk one at a
  *            time (src/pmtiles-file.ts, E022 step 4): memory does not grow with the size of the archive.
  * A finished scatter file or tile job leaves a marker, so a rerun with the same work directory skips it. The recipe comes from the
- * environment: DORAYAKI_COLOR_MATCH (E033: a color-match table, colors brought to its reference project at scatter), DORAYAKI_ADAPTIVE_LEVELS (required), _THICKNESS, _COLOR, _SPARSE, _SPARSE_SCALE, DORAYAKI_ZOOM_CELL_SCALE, _THICKNESS_SCALE, _COLOR_SCALE (E023), DORAYAKI_CLASS_PLANE,
+ * environment: DORAYAKI_COLOR_MATCH (E033: a color-match table, colors brought to its reference project at scatter), DORAYAKI_NOCOLOR (drop | sea[:r,g,b]: points under 3 m whose LAS color is exactly 65535 in all three channels have none), DORAYAKI_ADAPTIVE_LEVELS (required), _THICKNESS, _COLOR, _SPARSE, _SPARSE_SCALE, DORAYAKI_ZOOM_CELL_SCALE, _THICKNESS_SCALE, _COLOR_SCALE (E023), DORAYAKI_CLASS_PLANE,
  * DORAYAKI_TILE_COMPRESSION. The result does not depend on the number of workers (same bytes).
  * The work directory is removed at the end unless --keep is given.
  */
@@ -64,6 +64,14 @@ const MIN_ZOOM = PYRAMID_ZOOMS.length > 0 ? PYRAMID_ZOOMS[PYRAMID_ZOOMS.length -
 const classPlane = process.env.DORAYAKI_CLASS_PLANE === "1";
 /** E033: a color-match table (`npm run color:stats`); each sheet's colors are brought to the reference project's as they are scattered. */
 const colorMatchTable: ColorMatchTable | undefined = process.env.DORAYAKI_COLOR_MATCH ? JSON.parse(readFileSync(process.env.DORAYAKI_COLOR_MATCH, "utf8")) as ColorMatchTable : undefined;
+/** No-color points (documents/operations.md): points whose LAS color is exactly white in all three channels (65535) have no color (the publisher fills missing orthophoto with it; some sheets are named `_nocolor`).
+ * `drop` leaves out those below 3 m (the sea; the rest stay as they are); `sea` gives those below 3 m the water color (default 26,60,88, `sea:r,g,b`) and keeps the others as they are; unset keeps them (white). */
+const noColor: { mode: "drop" | "sea"; sea: [number, number, number] } | undefined = process.env.DORAYAKI_NOCOLOR ? ((v) => {
+  const [mode, rgb] = v.split(":");
+  if (mode !== "drop" && mode !== "sea") throw new Error(`DORAYAKI_NOCOLOR: drop or sea[:r,g,b], not ${v}`);
+  const sea = (rgb ? rgb.split(",").map(Number) : [26, 60, 88]) as [number, number, number];
+  return { mode, sea };
+})(process.env.DORAYAKI_NOCOLOR) : undefined;
 /** E051: per-sheet and regional color offsets (scripts/color-seams), applied by the tile job to the colors in the shards. */
 const colorOffsets: { table: ColorOffsetTable; field: Int8Array } | undefined = process.env.DORAYAKI_COLOR_OFFSETS ? ((path) => {
   const table = JSON.parse(readFileSync(path, "utf8")) as ColorOffsetTable;
@@ -163,7 +171,7 @@ function scatterJob([work, fiArg, zoneArg, specArg]: string[]): void {
   const flush = (t: { buf: Uint8Array; n: number; path: string }) => { if (t.n > 0) appendFileSync(t.path, t.buf.subarray(0, t.n * SHARD_RECORD_BYTES)); t.n = 0; };
   const CHUNK = Math.floor(64_000_000 / header.recordLength);
   const buf = new Uint8Array(CHUNK * header.recordLength);
-  let done = 0, kept = 0, clamped = 0;
+  let done = 0, kept = 0, clamped = 0, dropped = 0, recolored = 0;
   const t0 = performance.now();
   const readChunk = (from: number, n: number): void => {
     const want = n * header.recordLength;
@@ -189,7 +197,12 @@ function scatterJob([work, fiArg, zoneArg, specArg]: string[]): void {
     forEachLasRecord(buf, header, n, (e, nn, z, c, r16, g16, b16, returns) => {
       if (!spec.keep(c, returns)) return;
       let r = r16 >> 8, g = g16 >> 8, b = b16 >> 8;
-      if (match) [r, g, b] = match(r, g, b, ground!.above(e, nn, z));
+      const uncolored = r16 === 65535 && g16 === 65535 && b16 === 65535;
+      if (uncolored) {
+        if (noColor?.mode === "drop" && z < 3) { dropped++; return; }
+        if (noColor?.mode === "sea" && z < 3) { [r, g, b] = noColor.sea; recolored++; }
+        else if (match) [r, g, b] = match(r, g, b, ground!.above(e, nn, z));
+      } else if (match) [r, g, b] = match(r, g, b, ground!.above(e, nn, z));
       const loc = framer.locate(e, nn);
       if (loc.clamped) clamped++;
       const key = `${loc.x}_${loc.y}`;
@@ -213,7 +226,7 @@ function scatterJob([work, fiArg, zoneArg, specArg]: string[]): void {
   for (const t of perTile.values()) flush(t);
   const tiles: Record<string, number> = {};
   for (const [k, t] of perTile) tiles[k] = t.total;
-  writeFileSync(`${work}/scatter-${fi}.json`, JSON.stringify({ file: spec.path, points: header.count, kept, clamped, seconds: (performance.now() - t0) / 1000, tiles, ...(colorMatchTable ? { colorProject: project ?? null, colorMatched: !!match } : {}) }));
+  writeFileSync(`${work}/scatter-${fi}.json`, JSON.stringify({ file: spec.path, points: header.count, kept, clamped, ...(noColor ? { noColor: noColor.mode, dropped, recolored } : {}), seconds: (performance.now() - t0) / 1000, tiles, ...(colorMatchTable ? { colorProject: project ?? null, colorMatched: !!match } : {}) }));
 }
 
 // ---------------------------------------------------------------------------------------------------------------- tile
@@ -345,6 +358,18 @@ async function orchestrate(argv: string[]): Promise<void> {
   const shardBytes = scatterStats.reduce((n, s) => n + s.kept * SHARD_RECORD_BYTES, 0);
 
   // tile jobs, biggest first
+  // A tile that lost every point (a sheet scattered again with DORAYAKI_NOCOLOR=drop left nothing in it): its tile, marker and pieces go, and it is not built.
+  const emptied: string[] = [];
+  for (const d of readdirSync(`${work}/shards`)) {
+    if (readdirSync(`${work}/shards/${d}`).some((f) => f.endsWith(".bin"))) continue;
+    const [x, y] = d.split("_").map(Number) as [number, number];
+    rmSync(`${work}/done/${d}.json`, { force: true });
+    rmSync(`${out}/${ZOOM}/${x}/${y}.mlt`, { force: true });
+    for (const piece of piecePaths(x, y, LOWER_ZOOMS, ZOOM)) rmSync(`${work}/${piece}`, { force: true });
+    rmSync(`${work}/shards/${d}`, { recursive: true, force: true });
+    emptied.push(d);
+  }
+  if (emptied.length > 0) console.log(`${emptied.length} tile(s) have no points left and are dropped`);
   const tiles = readdirSync(`${work}/shards`).map((d) => {
     const bytes = readdirSync(`${work}/shards/${d}`).reduce((n, f) => n + statSync(`${work}/shards/${d}/${f}`).size, 0);
     const [x, y] = d.split("_").map(Number) as [number, number];
@@ -390,6 +415,7 @@ async function orchestrate(argv: string[]): Promise<void> {
         const splats: Splat[] = [];
         // In the order of the source tiles (y, then x), so the tile does not depend on which job finished first.
         const parts = readdirSync(d).map((f) => f.replace(".f64.gz", "").split("_").map(Number) as [number, number]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+        if (parts.length === 0) continue; // every source tile of it was dropped
         for (const [sx, sy] of parts) {
           const raw = gunzipSync(readFileSync(`${d}/${sx}_${sy}.f64.gz`));
           const f = new Float64Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)); // a copy: the buffer is not 8-byte aligned

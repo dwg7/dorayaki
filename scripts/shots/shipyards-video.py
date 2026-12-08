@@ -8,7 +8,7 @@ The recipe (documents/demo.md, "A video of a tour"):
   python3 scripts/shots/shipyards-video.py demo/build/plan-ship.json <frames dir> <out.mp4>
 
 Each clip of the plan becomes a part; the parts are joined by short cross-fades; a title over the first part, a place name over each,
-the attribution throughout (the point clouds' licence asks for it), and the source at the end. Text is drawn by PIL (Hiragino) into
+the attribution throughout (the point clouds' license asks for it), and the source at the end. Text is drawn by PIL (Hiragino) into
 transparent PNGs that ffmpeg overlays (this ffmpeg has no drawtext). Needs ffmpeg and PIL.
 """
 import json, os, subprocess, sys, tempfile
