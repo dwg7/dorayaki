@@ -75,8 +75,8 @@ export const PLACES: readonly Place[] = [
     summary: "A spiral road bridge and the valley below it, in Shizuoka.",
     attribution: SHIZUOKA, flags: { terrain: "1", extent: "1.3" },
     startView: { center: [138.939205, 34.791724], zoom: 16.53, bearing: 130, pitch: 65 }, // the bridge from the northwest, as the tour opens
-    // The road-level tour (michiyuki's examples/kawazu-loop, 406 s): down Route 414's double loop at a driver's height.
-    tour: "kawazu-loop", tourLabel: "Play the tour: Kawazu loop bridge at road level (406 s)",
+    // The road-level tour (michiyuki's examples/kawazu-loop, 358 s): down Route 414's double loop at a driver's height.
+    tour: "kawazu-loop", tourLabel: "Play the tour: Kawazu loop bridge at road level (358 s)",
   },
   {
     id: "numazu", title: "Numazu", group: "japan", published: true,
