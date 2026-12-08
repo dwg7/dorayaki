@@ -204,7 +204,7 @@
           34.795136
         ],
         "bearing_deg": 107.3,
-        "alt_m": 264.6,
+        "alt_m": 266.7,
         "speed_mps": 11
       },
       "timing": {
@@ -224,7 +224,7 @@
           34.795025
         ],
         "bearing_deg": 158.2,
-        "alt_m": 263,
+        "alt_m": 263.7,
         "speed_mps": 11
       },
       "timing": {
@@ -264,7 +264,7 @@
           34.794492
         ],
         "bearing_deg": 195.0,
-        "alt_m": 258.5,
+        "alt_m": 259.7,
         "speed_mps": 11
       },
       "timing": {
@@ -344,7 +344,7 @@
           34.793563
         ],
         "bearing_deg": 159.2,
-        "alt_m": 245.0,
+        "alt_m": 249.7,
         "speed_mps": 11
       },
       "timing": {
@@ -364,7 +364,7 @@
           34.793329
         ],
         "bearing_deg": 165.3,
-        "alt_m": 238.2,
+        "alt_m": 247.7,
         "speed_mps": 11
       },
       "timing": {
@@ -384,7 +384,7 @@
           34.793091
         ],
         "bearing_deg": 164.0,
-        "alt_m": 226.5,
+        "alt_m": 245.7,
         "speed_mps": 11
       },
       "timing": {
@@ -404,7 +404,7 @@
           34.792826
         ],
         "bearing_deg": 157.2,
-        "alt_m": 226.6,
+        "alt_m": 243.2,
         "speed_mps": 11
       },
       "timing": {
@@ -424,7 +424,7 @@
           34.792553
         ],
         "bearing_deg": 151.9,
-        "alt_m": 223.5,
+        "alt_m": 225.7,
         "speed_mps": 11
       },
       "timing": {
@@ -444,7 +444,7 @@
           34.792353
         ],
         "bearing_deg": 151.5,
-        "alt_m": 221.0,
+        "alt_m": 221.2,
         "speed_mps": 11
       },
       "timing": {
@@ -464,7 +464,7 @@
           34.792109
         ],
         "bearing_deg": 164.8,
-        "alt_m": 219.7,
+        "alt_m": 222.7,
         "speed_mps": 11
       },
       "timing": {
@@ -484,7 +484,7 @@
           34.791815
         ],
         "bearing_deg": 195.6,
-        "alt_m": 218.2,
+        "alt_m": 220.2,
         "speed_mps": 11
       },
       "timing": {
@@ -504,7 +504,7 @@
           34.791602
         ],
         "bearing_deg": 235.8,
-        "alt_m": 216.9,
+        "alt_m": 218.7,
         "speed_mps": 11
       },
       "timing": {
@@ -524,7 +524,7 @@
           34.791566
         ],
         "bearing_deg": 283.6,
-        "alt_m": 215.8,
+        "alt_m": 217.7,
         "speed_mps": 11
       },
       "timing": {
@@ -544,7 +544,7 @@
           34.791718
         ],
         "bearing_deg": 322.2,
-        "alt_m": 214.3,
+        "alt_m": 215.7,
         "speed_mps": 11
       },
       "timing": {
@@ -564,7 +564,7 @@
           34.791989
         ],
         "bearing_deg": 4.7,
-        "alt_m": 212.9,
+        "alt_m": 216.2,
         "speed_mps": 11
       },
       "timing": {
@@ -584,7 +584,7 @@
           34.792169
         ],
         "bearing_deg": 55.9,
-        "alt_m": 211.9,
+        "alt_m": 215.2,
         "speed_mps": 11
       },
       "timing": {
@@ -624,7 +624,7 @@
           34.792135
         ],
         "bearing_deg": 136.3,
-        "alt_m": 212.6,
+        "alt_m": 213.7,
         "speed_mps": 11
       },
       "timing": {
@@ -724,7 +724,7 @@
           34.791773
         ],
         "bearing_deg": 343.5,
-        "alt_m": 202.6,
+        "alt_m": 204.7,
         "speed_mps": 11
       },
       "timing": {
@@ -764,7 +764,7 @@
           34.792235
         ],
         "bearing_deg": 66.9,
-        "alt_m": 199.9,
+        "alt_m": 200.7,
         "speed_mps": 11
       },
       "timing": {
@@ -804,7 +804,7 @@
           34.792136
         ],
         "bearing_deg": 140.9,
-        "alt_m": 212.6,
+        "alt_m": 214.7,
         "speed_mps": 11
       },
       "timing": {
@@ -1024,7 +1024,7 @@
           34.790163
         ],
         "bearing_deg": 127.9,
-        "alt_m": 182.5,
+        "alt_m": 184.7,
         "speed_mps": 11
       },
       "timing": {
@@ -1044,7 +1044,7 @@
           34.789986
         ],
         "bearing_deg": 130.6,
-        "alt_m": 181.2,
+        "alt_m": 182.7,
         "speed_mps": 11
       },
       "timing": {
@@ -1084,7 +1084,7 @@
           34.789657
         ],
         "bearing_deg": 133.1,
-        "alt_m": 179,
+        "alt_m": 179.2,
         "speed_mps": 11
       },
       "timing": {
@@ -1104,7 +1104,7 @@
           34.789461
         ],
         "bearing_deg": 133.4,
-        "alt_m": 177.4,
+        "alt_m": 177.7,
         "speed_mps": 11
       },
       "timing": {
@@ -1124,7 +1124,7 @@
           34.789259
         ],
         "bearing_deg": 134.9,
-        "alt_m": 175.9,
+        "alt_m": 176.7,
         "speed_mps": 11
       },
       "timing": {
@@ -1144,7 +1144,7 @@
           34.78905
         ],
         "bearing_deg": 136.5,
-        "alt_m": 174.4,
+        "alt_m": 176.2,
         "speed_mps": 11
       },
       "timing": {
@@ -1164,7 +1164,7 @@
           34.788884
         ],
         "bearing_deg": 137.9,
-        "alt_m": 173.2,
+        "alt_m": 175.2,
         "speed_mps": 11
       },
       "timing": {
@@ -1184,7 +1184,7 @@
           34.788655
         ],
         "bearing_deg": 138.3,
-        "alt_m": 171.4,
+        "alt_m": 173.2,
         "speed_mps": 11
       },
       "timing": {
@@ -1204,7 +1204,7 @@
           34.788483
         ],
         "bearing_deg": 138.2,
-        "alt_m": 169.9,
+        "alt_m": 171.7,
         "speed_mps": 11
       },
       "timing": {
@@ -1224,7 +1224,7 @@
           34.788204
         ],
         "bearing_deg": 135.4,
-        "alt_m": 167.6,
+        "alt_m": 168.2,
         "speed_mps": 11
       },
       "timing": {
@@ -1244,7 +1244,7 @@
           34.788104
         ],
         "bearing_deg": 131.2,
-        "alt_m": 166.7,
+        "alt_m": 168.7,
         "speed_mps": 11
       },
       "timing": {
@@ -1264,7 +1264,7 @@
           34.787906
         ],
         "bearing_deg": 135.5,
-        "alt_m": 165.1,
+        "alt_m": 165.2,
         "speed_mps": 11
       },
       "timing": {
