@@ -12,7 +12,10 @@ test("the ledger: ids unique, a published place has a public address, a credit a
     assert.ok(p.attribution, p.id);
   }
   for (const id of ["hk-central", "bern"]) assert.match(placeById(id)!.flags!.dem!, /^https:\/\/.+\.pmtiles$/, "a published place's own DEM is a public archive");
-  for (const p of PLACES) if (p.tour) assert.ok(existsSync(`demo/shots/${p.tour}.json`), p.tour);
+  for (const p of PLACES) if (p.tour) {
+    if (p.tour.startsWith("https://")) assert.match(p.tour, /^https:\/\/.+\.json$/, p.id); // a hosted, version-pinned script
+    else assert.ok(existsSync(`demo/shots/${p.tour}.json`), p.tour);
+  }
 });
 
 test("the site lists only published places; the dev page its local addresses", () => {

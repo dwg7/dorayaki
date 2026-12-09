@@ -25,7 +25,7 @@ export interface Place {
   note?: string;
   /** Where it opens when the address has no camera (`#map=`); else the tileset's center, close in. */
   startView?: { center: [number, number]; zoom: number; bearing: number; pitch: number };
-  /** A camera tour (demo/shots/<name>.json) offered with a Play button. */
+  /** A camera tour offered with a Play button: a bare name is demo/shots/<name>.json; a full URL is a version-pinned script hosted elsewhere (michiyuki-tours). */
   tour?: string;
   /** The words of the entry card's link to the tour (default "Play the camera tour"). */
   tourLabel?: string;
@@ -76,7 +76,8 @@ export const PLACES: readonly Place[] = [
     attribution: SHIZUOKA, flags: { terrain: "1", extent: "1.3" },
     startView: { center: [138.939205, 34.791724], zoom: 16.53, bearing: 130, pitch: 65 }, // the bridge from the northwest, as the tour opens
     // The road-level tour (michiyuki's examples/kawazu-loop, 385 s): down Route 414's double loop at a driver's height.
-    tour: "kawazu-loop", tourLabel: "Play the tour: Kawazu loop bridge at road level (385 s)",
+    // The script itself is a release of dwg7/michiyuki-tours, shared with michiyuki's demo: the same URL plays in both.
+    tour: "https://dwg7.unopengis.org/michiyuki-tours/tours/kawazu-loop/2026-12-09.1/shots.json", tourLabel: "Play the tour: Kawazu loop bridge at road level (385 s)",
   },
   {
     id: "numazu", title: "Numazu", group: "japan", published: true,
