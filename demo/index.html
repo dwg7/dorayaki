@@ -32,24 +32,6 @@
         border: 1px solid #999; border-radius: 3px; background: #fff;
       }
       #panel.min #panel-body { display: none; }
-      /* Fixed columns and tabular figures: the status keeps its width while a tour plays. */
-      #status {
-        display: grid; grid-template-columns: 3.6em 2.4em 4.6em 4.8em 4.4em; column-gap: 0.4em;
-        font-variant-numeric: tabular-nums; white-space: nowrap;
-      }
-      #status span:not(:first-child):not(:nth-child(6)) { text-align: right; }
-      /* Loading (hfu, 2026-11-29: "work in progress, please wait" should read at a glance): a thick amber bar with moving stripes. */
-      #status-bar { height: 7px; margin: 3px 0 4px; background: rgba(0, 0, 0, 0.08); border-radius: 4px; overflow: hidden; }
-      #status-bar-fill { height: 100%; width: 0; border-radius: 4px; transition: width 0.15s;
-        background: repeating-linear-gradient(-45deg, #f5a524 0 7px, #f9c04f 7px 14px); background-size: 20px 100%;
-        animation: loading-stripes 0.6s linear infinite; }
-      @keyframes loading-stripes { from { background-position: 0 0; } to { background-position: 20px 0; } }
-      @media (prefers-reduced-motion: reduce) { #status-bar-fill { animation: none; } }
-      /* Tiles waiting to arrive (hfu, 2026-11-29): a count, the oldest's wait, and a plain blue bar (one tile a step, 24 fill it). */
-      #queue { display: grid; grid-template-columns: 3.6em 6.4em auto; column-gap: 0.4em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-      #queue.stalled #st-qa { color: #f5a524; }
-      #queue-bar { height: 4px; margin: 2px 0 4px; background: rgba(0, 0, 0, 0.08); border-radius: 2px; overflow: hidden; }
-      #queue-bar-fill { height: 100%; width: 0; background: #4f8ef7; border-radius: 2px; transition: width 0.15s; }
     </style>
   </head>
   <body>
@@ -61,13 +43,6 @@
       </div>
       <div id="panel-body">
         fixture: <span id="fixture"></span><br />
-        <div id="status" title="loaded: the tile set the layer holds; drawn: what the last frame drew">
-          <span>loaded</span><span id="st-lz"></span><span id="st-lt"></span><span id="st-lb"></span><span id="st-ls">…</span>
-          <span>drawn</span><span id="st-dz"></span><span id="st-dt"></span><span></span><span id="st-ds"></span>
-        </div>
-        <div id="status-bar" title="tiles of the next set loaded so far"><div id="status-bar-fill"></div></div>
-        <div id="queue" title="tiles requested and not yet arrived (the view's set, prefetches and a tour's route), and how long the oldest has waited: tiles waiting with the wait growing is a stalled fetch; none waiting means what you see is what the tiles hold"><span>waiting</span><span id="st-qt">0 tiles</span><span id="st-qa"></span></div>
-        <div id="queue-bar"><div id="queue-bar-fill"></div></div>
         <label><input type="checkbox" id="depth" checked /> depth test</label><br />
         <label title="Uses the tile's class plane when it has one; otherwise a guess from the splats (height above the local ground, round shape)"><input type="checkbox" id="hideveg" /> hide vegetation</label><br />
         <label title="Color by class (false color) needs tiles with a class plane (E021)">color: <select id="colormode"><option value="stored">stored</option><option value="class">by class</option><option value="slope">by slope</option><option value="aspect">by aspect</option></select></label>
