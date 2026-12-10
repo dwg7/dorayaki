@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { View } from "michiyuki";
-import { selectBudgetedTiles, selectMixedTiles } from "../demo/src/mixed-selection.js";
+import { finestCut, selectBudgetedTiles, selectMixedTiles } from "../demo/src/mixed-selection.js";
 import { tileLatitude, tileLongitude, type TileAddress } from "../src/tile-geometry.js";
 
 /** A pyramid over four z15 tiles near Kawazu: z15 (4), z16 (16), z17 (64), all present. */
@@ -188,4 +188,23 @@ test("E034: a ridge above the view's centre height gets finer tiles when the vie
   assert.ok(noOverlap(withRidge));
   assert.ok(withRidge.filter((t) => onRidge(centreOf(t)[0])).every((t) => t.z === 16), "the ridge: z16");
   assert.ok(withRidge.filter((t) => !onRidge(centreOf(t)[0])).every((t) => t.z === 15), "the valley: z15");
+});
+
+test("finestCut keeps the finest of the selections everywhere and covers what they cover", () => {
+  const z15 = all.filter((t) => t.z === 15);
+  const first = z15[0]!;
+  const child = all.find((t) => t.z === 17 && isAncestor(first, t))!;
+  const cut = finestCut(all, [z15, [child]]);
+  assert.ok(noOverlap(cut));
+  assert.ok(cut.some((t) => key(t) === key(child)));
+  // the other three z15 tiles stay; the first is replaced by three z16 tiles and the four z17 tiles of the fourth
+  assert.equal(cut.filter((t) => t.z === 15).length, 3);
+  assert.equal(cut.filter((t) => t.z === 16).length, 3);
+  assert.equal(cut.filter((t) => t.z === 17).length, 4);
+  assert.equal(cut.reduce((n, t) => n + 4 ** (17 - t.z), 0), 4 * 16);
+});
+
+test("finestCut of one selection is that selection", () => {
+  const one = selectBudgetedTiles(all, bounds, view({ pitch: 55 }), { maxBytes: 12e6, maxSplats: 1e6, priorBytes: () => 400_000 });
+  assert.deepEqual(finestCut(all, [one]).map(key).sort(), one.map(key).sort());
 });

@@ -158,3 +158,30 @@ export function selectBudgetedTiles(candidates: TileIndex | readonly TileAddress
   };
   return [...leaves.values()].sort((a, b) => centre(a) - centre(b));
 }
+
+/**
+ * One set for a whole stretch of a camera move: the finest of several selections everywhere, as a partition. A tile that any selection
+ * refined is replaced by its children (those the pyramid has), also where no selection asked for a child, so nothing is left uncovered.
+ * The frame renderer holds this set over a clip (`?hold=1`), so the level of detail never changes inside it.
+ */
+export function finestCut(candidates: TileIndex | readonly TileAddress[], selections: ReadonlyArray<readonly TileAddress[]>): TileAddress[] {
+  const index = asIndex(candidates);
+  const zooms = index.zooms;
+  const chosen = new Map<string, TileAddress>();
+  for (const set of selections) for (const t of set) chosen.set(key(t), t);
+  const parentOf = (t: TileAddress, z: number): TileAddress => ({ z, x: t.x >> (t.z - z), y: t.y >> (t.z - z) });
+  const split = new Set<string>(); // every tile (chosen or not) with a chosen tile below it
+  for (const t of chosen.values()) for (const z of zooms) if (z < t.z) split.add(key(parentOf(t, z)));
+  const out = new Map<string, TileAddress>();
+  const cover = (t: TileAddress): void => {
+    if (!split.has(key(t))) { out.set(key(t), t); return; }
+    const next = zooms.find((z) => z > t.z)!;
+    const k = 2 ** (next - t.z);
+    for (let dx = 0; dx < k; dx++) for (let dy = 0; dy < k; dy++) {
+      const c = { z: next, x: t.x * k + dx, y: t.y * k + dy };
+      if (index.has(c)) cover(c);
+    }
+  };
+  for (const t of chosen.values()) if (!zooms.some((z) => z < t.z && chosen.has(key(parentOf(t, z))))) cover(t);
+  return [...out.values()];
+}

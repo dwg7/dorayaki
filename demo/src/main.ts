@@ -38,7 +38,7 @@ import { applyLayoutC, type LayoutC } from "./layout-c.js";
 import { mountPlacePanel } from "./place-panel.js";
 import { placeById, tilesetUrls } from "./places.js";
 import { ChurnLedger } from "./churn.js";
-import { selectBudgetedTiles, selectMixedTiles } from "./mixed-selection.js";
+import { selectBudgetedTiles, selectMixedTiles, finestCut } from "./mixed-selection.js";
 import { visibleBounds, type View } from "michiyuki";
 import type { LngLatBoundsArray } from "./tile-view.js";
 
@@ -662,13 +662,16 @@ map.on("load", () => {
   }
   // Whether the layer holds the whole set the present view wants (E039: the frame renderer waits for it).
   let progress = { wanted: 0, done: 0 }, settled = false;
+  // `?render=...&hold=1`: the tile set held over a clip (frame-render.ts), and the selections it is made of.
+  let heldTiles: TileAddress[] | undefined;
+  const seenSelections: TileAddress[][] = [];
   const inflightFlag = flag("inflight", tileset);
   const inflightCap = RENDER ? 0 : inflightFlag !== null && Number.isFinite(Number(inflightFlag)) ? Math.max(0, Math.floor(Number(inflightFlag))) : mixed ? 6 : 0;
   const streamer = new TileStreamer<LoadedTile>({
     candidates: tiles,
-    ...(mixed ? { select: (_z: number, b: LngLatBoundsArray, maxZoom?: number) => mixedMode === "2"
+    ...(mixed ? { select: (_z: number, b: LngLatBoundsArray, maxZoom?: number) => heldTiles ?? (mixedMode === "2"
       ? selectMixedTiles(tiles, b, currentView(), { limit: 24, ...(maxZoom !== undefined ? { maxZoom } : {}) })
-      : selectBudgetedTiles(tiles, b, currentView(), { maxBytes: budgetMB * 1e6, maxSplats: budgetSplats, knownBytes, priorBytes: guessTileBytes, ...(maxZoom !== undefined ? { maxZoom } : {}) }) } : {}),
+      : selectBudgetedTiles(tiles, b, currentView(), { maxBytes: budgetMB * 1e6, maxSplats: budgetSplats, knownBytes, priorBytes: guessTileBytes, ...(maxZoom !== undefined ? { maxZoom } : {}) })) } : {}),
     staged: flag("staged", tileset) !== "0", // show the next coarser zoom while the first set loads (`?staged=0` switches it off)
     // With `?mixed=1`: show tiles as they arrive (a moving camera otherwise waits for complete sets that keep being replaced)
     // and keep the last 64 tiles, for a camera coming back and for the tour's prefetch. Without it (nine tiles of one zoom a view)
@@ -820,7 +823,11 @@ map.on("load", () => {
         const status = (text: string): void => { document.title = text; (window as { renderStatus?: string }).renderStatus = text; };
         // For checking a frame afterwards: the tiles the layer holds and the view the selection saw.
         Object.assign(window, { renderDebug: () => ({ held: loaded.map((t) => `${t.tile.z}/${t.tile.x}/${t.tile.y}`), view: currentView(), bounds: map.getBounds().toArray(), vb: visibleBounds(currentView()), hasGround: !!groundOfView.groundAt, progress, settled, tilesLoaded: map.areTilesLoaded() }) });
-        const result = await renderFrames(map, parseShotScript(s), plan as RenderPlan, { ...(terrain > 0 ? { groundAt: ground } : {}), settled: () => settled, post, onStatus: status, hide: (h: boolean) => { if (map.getLayer("surfels")) map.setLayoutProperty("surfels", "visibility", h ? "none" : "visible"); }, ...(mixed ? { ahead: (views: readonly MapView[]) => prefetchViews(views, 12) } : {}) });
+        const result = await renderFrames(map, parseShotScript(s), plan as RenderPlan, { ...(terrain > 0 ? { groundAt: ground } : {}), settled: () => settled, post, onStatus: status, hide: (h: boolean) => { if (map.getLayer("surfels")) map.setLayoutProperty("surfels", "visibility", h ? "none" : "visible"); }, ...(mixed ? { ahead: (views: readonly MapView[]) => prefetchViews(views, 12) } : {}), ...(mixed && flag("hold", tileset) === "1" ? { hold: {
+          release: () => { heldTiles = undefined; seenSelections.length = 0; refresh("hold"); },
+          record: () => { seenSelections.push([...streamer.selection()]); },
+          apply: () => { heldTiles = finestCut(tiles, seenSelections); console.info(`render: holding ${heldTiles.length} tiles over the clip`); refresh("hold"); },
+        } } : {}) });
         status(`render: done, ${result.frames} frames, ${result.late} incomplete`);
       }).catch((e: unknown) => { (window as { renderStatus?: string }).renderStatus = `render: failed: ${e instanceof Error ? e.message : String(e)}`; console.error(e); });
     });

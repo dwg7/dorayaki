@@ -62,3 +62,25 @@ On the VM both were slow; on a GPU machine neither should be.
 - **Status is the page title.** `render: N / 899 frames,
   K incomplete, ... min left` is the progress signal; a healthy
   run advances it every frame.
+- **A headless page can turn "hidden" and stop for ever.** Seen
+  twice on 2026-12-11 in runs of tens of minutes (headless Brave on
+  macOS): the title stops advancing, no tile is in flight,
+  `document.hidden` is true and `requestAnimationFrame` no longer
+  fires. A driver over the DevTools protocol can prevent it with
+  `Emulation.setFocusEmulationEnabled` and a
+  `requestAnimationFrame` that falls back to a timer
+  (`Page.addScriptToEvaluateOnNewDocument`); three clips ran
+  through with both. Watch the title and restart from the last
+  complete clip if it stops.
+
+## Level of detail in a video
+
+Frames are complete, but the budgeted selection changes as the
+camera moves, and where a finer tile replaces a coarser one the
+picture changes from one frame to the next (the 1187 s Nagasaki
+shipyards video of 2026-12-11 has about a dozen such moments).
+`?hold=1` holds one set over each clip. Measured on the same
+frames (mean change of a 320x180 grey frame above its neighbours'
+median): at 329 s, 15 frames over 3 and a largest value of 8.1
+without it, none over 3 and 0.2 with it; at 388 s, 12 and 8.1
+against none and 0.1.
