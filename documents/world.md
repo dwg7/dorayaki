@@ -175,17 +175,17 @@ the river is mostly without data; outside the sheet the ground is drawn flat at 
 
 Columns: what Dorayaki needs. "pts/m²" is the source's density, all returns unless noted. The **evidence** column says how each row was established.
 
-| source | coverage | density | RGB | classes | format | CRS (horizontal + height) | licence | download | evidence |
+| source | coverage | density | RGB | classes | format | CRS (horizontal + height) | license | download | evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **Netherlands, AHN5 via GeoTiles** (TU Delft re-publication) | Netherlands (AHN5 flown 2023 to 2025) | 19.8 (tile `44CZ1_05`) | **yes, RGB + NIR**, from the aerial photo nearest in date ("may be years off") | ASPRS 1, 2, 6, 9, 26 in that tile | LAZ 1.4, point format 8, with `.lax`; sub-tiles 1 x 1.25 km with 25 m overlap | EPSG:7415 = RD New (28992) + NAP (5709) | points public domain, photo CC BY 4.0, the colored product is "remixed by GeoTiles, CC-BY" | per tile over HTTP, e.g. `https://geotiles.citg.tudelft.nl/AHN5_T/44CZ1_05.LAZ` (157,184,053 B) | **checked**: lasinfo report `…/AHN5_T/44CZ1_05.txt`, HEAD; licence **page** (tile page 25AZ1) |
+| **Netherlands, AHN5 via GeoTiles** (TU Delft re-publication) | Netherlands (AHN5 flown 2023 to 2025) | 19.8 (tile `44CZ1_05`) | **yes, RGB + NIR**, from the aerial photo nearest in date ("may be years off") | ASPRS 1, 2, 6, 9, 26 in that tile | LAZ 1.4, point format 8, with `.lax`; sub-tiles 1 x 1.25 km with 25 m overlap | EPSG:7415 = RD New (28992) + NAP (5709) | points public domain, photo CC BY 4.0, the colored product is "remixed by GeoTiles, CC-BY" | per tile over HTTP, e.g. `https://geotiles.citg.tudelft.nl/AHN5_T/44CZ1_05.LAZ` (157,184,053 B) | **checked**: lasinfo report `…/AHN5_T/44CZ1_05.txt`, HEAD; license **page** (tile page 25AZ1) |
 | Netherlands, AHN official (PDOK, ahn.nl) | Netherlands | not found | not found | not found | LAZ; COPC claimed | RD New + NAP | CC0 for the rasters (**page**); point clouds not confirmed | PDOK | **claimed** |
-| **Switzerland, swissSURFACE3D** | Switzerland and Liechtenstein "since 2024"; renewal 2024 to 2029 | page: min 15, mean 25 to 40 (2024+), min 5 (older); the one tile read: 1.8 M points/km², 68 % water class | **no** (point format 1) | 1, 2, 3, 6, 9, 17 in that tile | page: COPC LAZ 1.4 (2024+), LAS 1.2 older; **the 2024 tile read is a zipped LAS 1.2, point format 1, no CRS record** | LV95 (EPSG:2056) + LN02 | STAC says `proprietary`; terms of use not read; the sample zip is "test purposes only" | STAC API per 1 km tile: `https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swisstopo.swisssurface3d/items` | **checked** (tile `2615-1176`, 20,999,938 B zip, 50,797,435 B LAS); density and licence **page** |
+| **Switzerland, swissSURFACE3D** | Switzerland and Liechtenstein "since 2024"; renewal 2024 to 2029 | page: min 15, mean 25 to 40 (2024+), min 5 (older); the one tile read: 1.8 M points/km², 68 % water class | **no** (point format 1) | 1, 2, 3, 6, 9, 17 in that tile | page: COPC LAZ 1.4 (2024+), LAS 1.2 older; **the 2024 tile read is a zipped LAS 1.2, point format 1, no CRS record** | LV95 (EPSG:2056) + LN02 | STAC says `proprietary`; terms of use not read; the sample zip is "test purposes only" | STAC API per 1 km tile: `https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swisstopo.swisssurface3d/items` | **checked** (tile `2615-1176`, 20,999,938 B zip, 50,797,435 B LAS); density and license **page** |
 | Switzerland, SWISSIMAGE 10 cm (to color the above) | Switzerland | n/a | orthophoto | n/a | COG per 1 km tile, 0.1 m and 2 m | LV95 | as above | STAC, e.g. `…/swissimage-dop10_2024_2615-1176_0.1_2056.tif` (13,917,097 B) | **checked** |
 | **USA, USGS 3DEP** (`usgs-lidar-public`, EPT) | USA, 2,297 EPT resources (projects) | QL2 ≥ 2, QL1 ≥ 8 (**page**); about 3.6 measured in a 300 m box of NC Edgecombe 2014 (Web Mercator area corrected by cos² of latitude) | **mostly no**: 2 of 41 sampled resources declare RGB; Edgecombe's RGB is (0, 1280, 52736) on every point | ASPRS | EPT (LAZ nodes, octree); COPC on Planetary Computer (**page**) | EPT: EPSG:3857, heights not stated in `srs`; original LAZ: per project, typically UTM + NAVD88 (**claimed**) | US public domain (**claimed**; not read) | anonymous HTTP range reads: `https://s3-us-west-2.amazonaws.com/usgs-lidar-public/<name>/ept.json` | **checked** (bucket listing, 41 `ept.json`, PDAL read of one box) |
 | **France, IGN LiDAR HD** | metropolitan France and overseas except Guyane, "by 2026" (**page**, data.gouv.fr) | ≥ 10 pulses/m² (≥ 5 above 3,200 m) | not confirmed (a third-party viewer shows none) | 11 classes: 8 ASPRS + 3 custom | COPC LAZ 1.4, 1 x 1 km tiles, "500 MB to 2 GB" a tile | Lambert-93 + IGN69 (**claimed**, from file names `…_LAMB93_IGN69`) | Etalab 2.0 (**claimed**) | cartes.gouv.fr (a JavaScript app); the old OVH storage URL now answers 401 | **page** (data.gouv.fr API) and **claimed** |
 | Denmark, DHM Punktsky | Denmark | 4 to 6 (2023 update) | yes (**claimed**, one working paper) | yes (**claimed**) | LAZ, 1 km tiles in 10 km packages | ETRS89 UTM32 (EPSG:25832) + DVR90 (**claimed**) | open (**claimed**) | Dataforsyningen (pages not reached: 404) | **claimed** |
 | England, Environment Agency National LIDAR Programme | England | not found | not found | not found | LAZ in 5 km zips, OS grid | British National Grid (OSGB36) + ODN (**claimed**) | Open Government Licence (**claimed**) | Defra Data Services Platform | **claimed** |
-| Spain, PNOA-LiDAR (CNIG) | Spain; 2nd coverage 2015 to 2021, 3rd 2022 to 2026 | 0.5 (1st), > 1 (2nd), 1.5 (Andalusia 2020 to 2021) | yes, **claimed**: "RGB from PNOA orthophotos of 25 or 50 cm" | yes | LAZ, 2 x 2 km | ETRS89 UTM + orthometric (**claimed**) | CC BY 3.0 ES on a 2019 slide; current licence not read | CNIG download centre (form) | **claimed** |
+| Spain, PNOA-LiDAR (CNIG) | Spain; 2nd coverage 2015 to 2021, 3rd 2022 to 2026 | 0.5 (1st), > 1 (2nd), 1.5 (Andalusia 2020 to 2021) | yes, **claimed**: "RGB from PNOA orthophotos of 25 or 50 cm" | yes | LAZ, 2 x 2 km | ETRS89 UTM + orthometric (**claimed**) | CC BY 3.0 ES on a 2019 slide; current license not read | CNIG download centre (form) | **claimed** |
 | Poland, GUGiK | Poland | 4 to 20 (12 in cities) | "can also be assigned RGB" (**page**, geoportal.gov.pl) | yes | LAS / LAZ per sheet | PL-1992 or PL-2000, not confirmed | free "for any purpose" (**page**) | per sheet from the geoportal | **page** |
 | Germany, NRW 3D-Messdaten | North Rhine-Westphalia | 4 to 10, more in forest (**page**, metadata) | not stated (point format 1 suggests none) | yes | LAZ, LAS 1.2 point format 1 | ETRS89 UTM32 + DHHN2016 (**claimed**) | dl-de/zero-2.0 (**claimed**) | opengeodata.nrw.de | **page** (CKAN metadata) |
 | Finland, NLS laser scanning 5 p | Finland | ≥ 5 | not stated | ASPRS 2, 3, 4, 5, 7, 12, 15, 16, 17 | LAZ 1.2 (2020 to 2023), 1.4 (2024+), 1 km blocks | ETRS-TM35FIN (EPSG:3067) + N2000 | **not open**: a fee per km² and terms to accept | MapSite file service | **page** |
@@ -255,7 +255,7 @@ ACT's "ellipsoidal" variant must not be taken. The demo's ground (D32) is MapLib
 | --- | --- | --- | --- |
 | **Orthophoto colorization** | `filters.colorization` samples a raster under each point (bands 1 to 3, scaled to 16 bits) | an orthophoto per tile (13.9 MB for the Swiss 1 km² at 10 cm); the photo and the scan differ in date (GeoTiles warns "may be years off"); **a nadir orthophoto paints walls, overhangs and bridge undersides with the color of what is above them**, which is exactly the geometry Dorayaki exists to keep; tree crowns and building tops lean in a non-true ortho | **demonstrated**: the Swiss tile colored in 3.1 s (PDAL), 1,814,186 points, mean RGB (66, 102, 112) of 255; not built into tiles; the wall and underside effect not yet looked at |
 | delivered RGB | AHN via GeoTiles (from aerial photos), Denmark, PNOA, Poland, GSI (all **claimed** except AHN) | the same photo artefacts, made by someone else; may differ by project, so E033 applies | AHN **checked** in a header only |
-| false color by class, height or normal | hfu's false-color-by-class idea; color by tilt is already prototyped in the demo | no imagery, no licence question; not a photo look | demo prototype only |
+| false color by class, height or normal | hfu's false-color-by-class idea; color by tilt is already prototyped in the demo | no imagery, no license question; not a photo look | demo prototype only |
 | intensity as grey | lidar return intensity, normalized per project | varies by sensor and flight; a fallback | not tried |
 
 E033 (color matching between survey projects) was built for Open Nagasaki's projects, whose photos differ in haze. A national orthophoto mosaic, such as SWISSIMAGE,
@@ -294,7 +294,7 @@ about 1.8 TB for the Netherlands (about 34,000 km² of land at 52°: 52 MB/km²)
 only as a scale. The stars host and its single-file upload (the 18 GB archive took 26 to 73 minutes) are built for prefecture-sized archives, so a country would need one
 archive per region or another host. The 3D Tiles comparison in datasets.md holds per point and is not repeated here.
 
-### 6. Licences
+### 6. Licenses
 
 CC0, public domain, CC BY 4.0, OGL, Etalab 2.0 and dl-de/zero all allow re-publishing derived tiles with attribution (`DORAYAKI_ATTRIBUTION`). Points to settle
 before hosting anything from them:
@@ -303,7 +303,7 @@ before hosting anything from them:
 - **swisstopo**: the STAC license field says `proprietary`, but its terms of use for free geodata (read 2026-12-06, E062) allow use,
   distribution, processing and commercial use with the source named.
 - **Finland 5 p** and **GSI's 点群データ** are sold (a fee per km² or per mesh). Redistribution of tiles derived from them is not established.
-- **PNOA**: CC BY 3.0 ES on a 2019 slide; check the current licence.
+- **PNOA**: CC BY 3.0 ES on a 2019 slide; check the current license.
 
 ## Hong Kong: CEDD's airborne LiDAR (added 2026-11-30)
 
@@ -400,7 +400,7 @@ Each experiment is small enough for one PR. The builder stays the same until exp
    by class. That says whether photo color is good enough, or whether Dorayaki needs a rule such as "a downward-facing splat takes the color of its class, not of the
    photo".
 4. **3DEP EPT with NAIP color, read by range requests.** This tests building from a remote octree without downloading whole files, and a low density (2 to 4
-   points/m²). The EPT reader works (checked); NAIP's access and licence still need checking. Why fourth: color must come from NAIP, and at that density z17 will look
+   points/m²). The EPT reader works (checked); NAIP's access and license still need checking. Why fourth: color must come from NAIP, and at that density z17 will look
    sparse.
 5. **IGN LiDAR HD**, once its current download URLs and whether it has RGB are confirmed. It is the largest dense national programme, but the tiles are 0.5 to 2 GB and
    the colors are unconfirmed.

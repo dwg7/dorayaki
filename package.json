@@ -43,7 +43,7 @@
     "@types/node": "22.20.5",
     "esbuild": "0.28.2",
     "maplibre-gl": "6.16.0",
-    "michiyuki": "github:dwg7/michiyuki#v0.2.2",
+    "michiyuki": "github:dwg7/michiyuki#v0.5.0",
     "pbf": "5.1.2",
     "pmtiles": "4.5.0",
     "typescript": "7.0.2"

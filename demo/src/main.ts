@@ -24,7 +24,7 @@ import { groundOf } from "michiyuki";
 import { recolorRouteShield } from "./route-shield.js";
 import { renderFrames, type RenderPlan } from "./frame-render.js";
 import { cameraOfMapView, parseShotScript, playShots, scriptDuration, timelineOnMap, tourTrack, type GroundAt, type MapView, type TourHandle } from "michiyuki";
-import { TrackLayer } from "michiyuki/maplibre";
+import { TileControl, TrackLayer } from "michiyuki/maplibre";
 import { keptTiles, nextRequests, planTour, waitBeforePlaying } from "./tour-plan.js";
 import { isShotControlEvent, ShotControl } from "michiyuki";
 import { buildSliders } from "./controls.js";
@@ -33,7 +33,7 @@ import { vegetationFlags } from "./vegetation.js";
 import { classStyle } from "./class-palette.js";
 import { decodeClassPlane, readClassPlane, VEGETATION_CLASSES, CLASS_DERIVED_CANOPY, CLASS_UNCLASSIFIED, type ClassPlane } from "../../src/class-plane.js";
 import { extractClassPlanes } from "../../src/mlt-frame.js";
-import { bufferingState, formatMegabytes, formatSplats, formatTiles } from "./status-format.js";
+import { bufferingState } from "./status-format.js";
 import { applyLayoutC, type LayoutC } from "./layout-c.js";
 import { mountPlacePanel } from "./place-panel.js";
 import { placeById, tilesetUrls } from "./places.js";
@@ -120,7 +120,6 @@ toggleEl?.addEventListener("click", () => {
   toggleEl.title = min ? "Restore" : "Minimize";
 });
 
-const statusEl = document.getElementById("status") as HTMLElement;
 const depthEl = document.getElementById("depth") as HTMLInputElement;
 const hideVegEl = document.getElementById("hideveg") as HTMLInputElement;
 hideVegEl.checked = new URLSearchParams(location.search).get("hideveg") === "1";
@@ -132,32 +131,6 @@ const colorEl = document.getElementById("colormode") as HTMLSelectElement;
 /** The tilt color mode of the select (`?color=slope`, `?color=aspect`), or undefined. */
 const tiltMode = (): "slope" | "aspect" | undefined => (colorEl.value === "slope" || colorEl.value === "aspect" ? colorEl.value : undefined);
 const legendEl = document.getElementById("legend") as HTMLDivElement;
-const cell = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
-const statusBarFill = cell("status-bar-fill");
-/** Writes a status cell only when its text changes (the render loop calls this every frame). */
-const setCell = (el: HTMLElement, text: string): void => {
-  if (el.textContent !== text) el.textContent = text;
-};
-/** The tile set the layer holds: zoom, tiles, bytes, splats (status-format.ts keeps every cell to a bounded width). */
-const showLoaded = (zoom: number, tiles: number, bytes: number, splats: number): void => {
-  setCell(cell("st-lz"), `z${zoom}`); setCell(cell("st-lt"), formatTiles(tiles));
-  setCell(cell("st-lb"), formatMegabytes(bytes)); setCell(cell("st-ls"), formatSplats(splats));
-};
-/** Loading progress of the next set as a bar, not as text; `wanted` 0 empties it. */
-const showProgress = (done: number, wanted: number): void => {
-  statusBarFill.style.width = wanted > 0 && done < wanted ? `${Math.round((100 * done) / wanted)}%` : "0";
-};
-/** Tiles waiting to arrive: how many, how long the oldest has waited (amber from 3 s), and a bar of one step a tile (24 fill it). */
-const QUEUE_FULL = 24;
-const STALLED_MS = 3000;
-const showQueue = (count: number, oldestMs: number): void => {
-  setCell(cell("st-qt"), formatTiles(count));
-  setCell(cell("st-qa"), count > 0 && oldestMs >= 1000 ? `oldest ${(oldestMs / 1000).toFixed(0)} s` : "");
-  document.getElementById("queue")?.classList.toggle("stalled", count > 0 && oldestMs >= STALLED_MS);
-  const fill = document.getElementById("queue-bar-fill");
-  if (fill) fill.style.width = `${Math.min(100, Math.round((100 * count) / QUEUE_FULL))}%`;
-};
-const statusTitle = statusEl.title;
 
 /** A tileset's address names a TileJSON, or (E052) a PMTiles archive read with range requests. */
 const external: TileSource | undefined = isExternal(tileset) ? await (isPmtilesUrl(EXTERNAL_TILESETS[tileset]!) ? loadPmtiles : loadTileJson)(EXTERNAL_TILESETS[tileset]!, document.baseURI) : undefined;
@@ -205,6 +178,13 @@ const map = new MapLibreMap({
   attributionControl: credit ? { customAttribution: credit, ...(layoutC ? { compact: true } : {}) } : layoutC ? { compact: true } : {},
 });
 map.addControl(new NavigationControl({ visualizePitch: true }));
+// The tiles' tachometer (michiyuki's TileControl, 0.5.0): the map's own sources counted from its events (the basemap,
+// the DEM) plus this page's tiles, which the streamer loads outside the map's sources and reports from `onInflight`
+// below. Waiting only: a tile that fails is not counted — it is missing (D25) or dropped after its retries, and
+// neither is on its way. What the layer holds and what the last frame drew are no longer shown; the panel's
+// loaded / drawn / waiting figures went with the old Tiles item (the console's `dorayaki.report()` has the totals).
+const tileControl = new TileControl();
+map.addControl(tileControl, "top-right");
 layoutC?.attachMap(map);
 if (layoutC) layoutC.setData([external ? credit.replace(/<[^>]*>/g, "") : "Synthetic fixture (deterministic, from source code).", ...(external ? [`zoom ${external.minzoom} to ${external.maxzoom}`] : [])]);
 if (DARK_BASEMAP) map.getContainer().style.background = "#2f3a30";
@@ -711,24 +691,22 @@ map.on("load", () => {
       for (const t of wanted) if (t.z > coverZoom) { const a = { z: coverZoom, x: t.x >> (t.z - coverZoom), y: t.y >> (t.z - coverZoom) }; if (tiles.has(a)) seen.set(sizeKey(a), a); }
       return [...seen.values()];
     } } : {}),
-    onInflight: (n) => showQueue(n, streamer.oldestInflightMs()),
-    onProgress: ({ zoom, wanted, done }) => {
+    onInflight: (n) => tileControl.tiles({ waiting: n }),
+    onProgress: ({ wanted, done }) => {
       progress = { wanted, done };
       if (done < wanted) settled = false;
-      showProgress(done, wanted);
-      statusBarFill.parentElement!.title = `z${zoom}: ${done} of ${wanted} tiles loaded`;
     },
     onReady: (set, zoom) => {
       settled = progress.done >= progress.wanted; // the whole set, not a progressive part of it or the coarser first stage
       deliveries.push({ ms: Math.round(performance.now()), zoom, tiles: set.length, bytes: set.reduce((n, x) => n + x.data.byteLength, 0) });
-      lastSet = set; lastZoom = zoom;
+      lastSet = set;
       present();
     },
   });
-  /** E066b: the delivered set and its zoom, drawn again when the cover comes or goes. */
-  let lastSet: Array<StreamedTile<LoadedTile>> = [], lastZoom = 0;
+  /** E066b: the delivered set, drawn again when the cover comes or goes. */
+  let lastSet: Array<StreamedTile<LoadedTile>> = [];
   function present(): void {
-    const set = lastSet, zoom = lastZoom;
+    const set = lastSet;
     {
       const cover = coverOn && coverShown ? streamer.coverTiles() : [];
       loaded = [...set.map((x) => x.data), ...cover.map((x) => x.data)];
@@ -742,11 +720,7 @@ map.on("load", () => {
       layer.setTiles(loaded.map((t) => ({ tile: t.tile, packed: t.packed, ...(t.classes ? { classes: t.classes } : {}), levels: t.levels,
         ...(coverOn && coverShown && t.tile.z > coverZoom ? { replaces: [{ z: coverZoom, x: t.tile.x >> (t.tile.z - coverZoom), y: t.tile.y >> (t.tile.z - coverZoom) }] } : {}) })));
       // The tiles keep their data: the cache may hand one over again after the layer has freed its buffers (E055).
-      const bytes = loaded.reduce((n, t) => n + t.byteLength, 0);
-      const count = loaded.reduce((n, t) => n + t.count, 0);
       void ensureClasses();
-      showLoaded(zoom, loaded.length, bytes, count);
-      showProgress(0, 0);
     }
   }
   if (coverOn) {
@@ -769,8 +743,6 @@ map.on("load", () => {
     e050.cancelled = { ...streamer.cancelled };
     startedNow = streamer.activeCount;
   }, 100);
-  // The oldest load's wait grows between arrivals too: look again twice a second while any is on its way.
-  if (!RENDER) setInterval(() => { if (streamer.inflightCount > 0) showQueue(streamer.inflightCount, streamer.oldestInflightMs()); }, 500);
   /** E056: the camera and the cause of the last selection that changed the set. */
   let chosenFor = { camera: "", cause: "start" };
   let awaitingSizes = sizesLoading !== undefined; // E061: no selection on guesses while the table is on its way
@@ -975,16 +947,6 @@ map.on("load", () => {
       refresh();
     };
     rebuild(40);
-  });
-  // After each frame, show what the zoom-based selection drew.
-  map.on("render", () => {
-    const d = layer.lastDraw;
-    if (!d) return;
-    const progressive = d.levelsDrawn > 1 || loaded.some((t) => t.tile.z === d.zoom && t.levels.length > 1);
-    setCell(cell("st-dz"), `z${d.zoom}`); setCell(cell("st-dt"), formatTiles(d.tiles)); setCell(cell("st-ds"), formatSplats(d.surfels));
-    // Several levels drawn (old multi-level blocks only): in the tooltip, so the row keeps its width.
-    const extra = progressive ? `levels ${d.levelsDrawn}, min radius ${(d.minRadius * 100).toFixed(1)} cm` : "";
-    if (statusEl.title !== (extra || statusTitle)) statusEl.title = extra || statusTitle;
   });
   /**
    * Frame timing: force `frames` repaints in a row and report the median

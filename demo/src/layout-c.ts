@@ -6,11 +6,11 @@
  * icons at the top and the chosen item's controls move into the bottom sheet, above its display.
  *
  * This module only moves the page's existing elements (they keep their ids, so main.ts is unchanged apart from where the tour
- * control is mounted) into a new shell. Items: Data (tilesets), Look (drawing), Tour (camera tour), Free (the camera by hand),
- * Tiles (what is loaded). `?view=<item>` picks the first one.
+ * control is mounted) into a new shell. Items: Data (tilesets), Look (drawing), Tour (camera tour), Free (the camera by hand).
+ * `?view=<item>` picks the first one. The tiles' state is not an item: michiyuki's TileControl on the map shows it.
  */
 
-export type ViewKey = "data" | "look" | "tour" | "free" | "tiles";
+export type ViewKey = "data" | "look" | "tour" | "free";
 
 interface Item { key: ViewKey; icon: string; label: string; group: string; controls: HTMLElement; display: HTMLElement }
 
@@ -33,7 +33,6 @@ html, body { height: 100%; margin: 0; }
 #ui-shell { position: fixed; inset: 0; display: grid; grid-template-columns: var(--ui-left) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) var(--ui-bottom);
   font: 13px/1.45 system-ui, sans-serif; color: var(--ui-fg); background: var(--ui-pane); --ui-left: 196px; --ui-bottom: ${HEIGHTS.standard}px; }
 #ui-shell a { color: var(--ui-link); }
-#ui-shell #status-bar, #ui-shell #queue-bar { background: var(--ui-track); }
 /* MapLibre's own controls in the same colours. */
 #ui-shell.dark .maplibregl-ctrl-group { background: var(--ui-pane-float); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
 #ui-shell.dark .maplibregl-ctrl-group button + button { border-top-color: var(--ui-border-float); }
@@ -45,6 +44,8 @@ html, body { height: 100%; margin: 0; }
 #ui-left { grid-row: 1 / 3; grid-column: 1; display: flex; flex-direction: column; border-right: 1px solid var(--ui-border); background: var(--ui-pane); min-height: 0; }
 #ui-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 6px 12px; }
 #ui-head b { font-weight: 600; }
+/* The title is a link back to the site's front page; it keeps the head's own colour and no underline, so it reads as the title. */
+#ui-head a { color: inherit; text-decoration: none; }
 #ui-about { padding: 0 12px 6px; font-size: 11px; line-height: 1.35; color: var(--ui-muted); }
 #ui-shell.icons #ui-head b, #ui-shell.icons #ui-about, #ui-shell.icons .ui-label, #ui-shell.icons .ui-group, #ui-shell.icons #ui-controls { display: none; }
 #ui-shell.icons #ui-head { justify-content: center; padding: 8px 0 6px; }
@@ -141,11 +142,6 @@ export function applyLayoutC(tileset: string): LayoutC {
   const legend = byId("legend") ?? el("div", { id: "legend" });
   const lookDisplay = el("div", {}, el("div", { className: "ui-title", textContent: "Look" }), legend);
 
-  // Tiles: the status grid and its bar.
-  const tilesDisplay = el("div", {}, el("div", { className: "ui-title", textContent: "Tiles" }));
-  for (const id of ["status", "status-bar", "queue", "queue-bar"]) { const e = byId(id); if (e) tilesDisplay.append(e); }
-  const tilesControls = el("div", { className: "ui-hint", textContent: "What the layer holds and what the last frame drew, by zoom." });
-
   // Free: hints and a reset; the bottom shows the camera.
   const camText = el("div", { className: "ui-num" });
   const freeDisplay = el("div", {}, el("div", { className: "ui-title", textContent: "Camera" }), camText);
@@ -161,7 +157,6 @@ export function applyLayoutC(tileset: string): LayoutC {
     { key: "look", icon: "◐", label: "Look", group: "View", controls: look, display: lookDisplay },
     { key: "tour", icon: "➤", label: "Tour", group: "Move", controls: tourControls, display: tourDisplay },
     { key: "free", icon: "✥", label: "Free", group: "Move", controls: freeControls, display: freeDisplay },
-    { key: "tiles", icon: "▦", label: "Tiles", group: "Check", controls: tilesControls, display: tilesDisplay },
   ];
 
   // The shell.
@@ -176,7 +171,7 @@ export function applyLayoutC(tileset: string): LayoutC {
   const collapse = el("button", { className: "ui-btn", type: "button", title: "Icons only", textContent: "‹" });
   // One line on what this is, for a visitor who came by a shared link (the place itself: place-panel.ts).
   const about = el("div", { id: "ui-about" }, "Gaussian splats in ordinary map tiles, an experiment · ", el("a", { href: "https://github.com/dwg7/dorayaki", textContent: "source" }));
-  const left = el("div", { id: "ui-left" }, el("div", { id: "ui-head" }, el("b", { textContent: "Dorayaki" }), collapse), about, nav, controls);
+  const left = el("div", { id: "ui-left" }, el("div", { id: "ui-head" }, el("a", { href: "https://dwg7.unopengis.org/dorayaki/" }, el("b", { textContent: "Dorayaki" })), collapse), about, nav, controls);
   const main = el("div", { id: "ui-main" }, mapEl);
   const display = el("div", { id: "ui-display" });
   const handle = el("button", { id: "ui-handle", className: "ui-btn", type: "button" }, el("span", { textContent: "›" }));
@@ -200,7 +195,7 @@ export function applyLayoutC(tileset: string): LayoutC {
     nav.append(b);
   }
   for (const it of items) { controls.append(it.controls); display.append(it.display); }
-  let current: ViewKey = "tiles";
+  let current: ViewKey = "data";
   let refreshCamera = (): void => {};
   const choose = (key: ViewKey, byUser = false): void => {
     const it = items.find((i) => i.key === key)!;
@@ -247,7 +242,7 @@ export function applyLayoutC(tileset: string): LayoutC {
   buttons.get("tour")!.style.display = "none"; // until a tour is mounted (`hidden` loses to the item's display: flex)
   const asked = new URLSearchParams(location.search).get("view");
   const valid = (k: string | null): k is ViewKey => items.some((i) => i.key === k);
-  choose(valid(asked) && asked !== "tour" ? asked : "tiles");
+  choose(valid(asked) && asked !== "tour" ? asked : "data");
 
   return {
     mountTour(parts) {
