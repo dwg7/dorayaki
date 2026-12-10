@@ -60,7 +60,10 @@ export const PLACES: readonly Place[] = [
     summary: "The growing prefecture tileset: Sasebo harbour, Nagasaki city, Unzen, Hirado and more, colors matched across surveys.",
     attribution: OPEN_NAGASAKI,
     startView: { center: [129.722, 33.152], zoom: 14.25, bearing: 20, pitch: 60 }, // Sasebo harbour from the south, the town and its names behind
-    tour: "shipyards", // E036, E037; `?shots=sasebo` still plays the short Sasebo tour on it
+    // The fifteen-shipyards tour (michiyuki's examples/nagasaki-shipyards, 1187 s): Fukahori to Tabira in Hirado.
+    // The script itself is a release of dwg7/michiyuki-tours, shared with michiyuki's demo: the same URL plays in both.
+    // The older hand-written Sasebo and Oshima tour (E036, E037) still plays with `?shots=shipyards`.
+    tour: "https://dwg7.unopengis.org/michiyuki-tours/tours/nagasaki-shipyards/2026-12-10.1/shots.json", tourLabel: "Play the tour: Nagasaki shipyards, Fukahori to Hirado (1187 s)",
     flags: AREA,
   },
   {
