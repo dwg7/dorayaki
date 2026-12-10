@@ -4100,3 +4100,69 @@ a suspect).
 
 ### Decision
 Open: hfu to judge the look (`?look=surface`). The default look is unchanged.
+
+## E068: stochastic alpha in WebGL2, and the order the tiles are drawn in (issue 167, 2026-12-11)
+
+### Question
+Issue 167, from SuperSplat 3.0: (1) can "responsive while moving, exact when still" be built with stochastic alpha in our WebGL2 layer, and
+what does it cost and look like against flat and soft; (2) do we draw tile by tile, and does that show?
+
+### What the sources say (read, not run)
+- SuperSplat's last 2.x release (v2.32.5, WebGL2) has no dithered or stochastic path in its shaders.
+- SuperSplat 3.0 requires WebGPU; its "Stochastic Alpha" draws opaque, depth-tested splats with per-fragment coverage during movement and a
+  sorted, blended frame once the view settles ([announcement](https://blog.playcanvas.com/new-in-supersplat-editor-3-0-rebuilt-on-webgpu/)).
+  In the PlayCanvas engine the unified renderer's `stochastic` option is for the WebGPU GPU-sort renderer; its older per-component path has a
+  WebGL dithered mode too (`gsplat-instance.js`: blue noise, no blending, depth writes).
+- So WebGPU is not needed for the technique: it is a discard and a depth write. Its purpose there is to avoid sorting translucent Gaussians,
+  which Dorayaki does not do.
+
+### Method
+`?look=stochastic`: one pass of the soft look's grown splats; inside the core every fragment is kept, outside it with the soft look's
+opacity as the probability (interleaved gradient noise of the pixel, shifted per splat), opaque, depth written. Measured with
+`scripts/render-views.mjs --published` (Apple M1, headless Brave, 1920 x 1080, published tilesets, one page load a view): still frames,
+frames with the camera turning back and forth by 2 degrees (`--sway 2`), and each look drawn with the layer's tiles reversed (`--order`).
+Pictures and results: `demo/build/e068/` (not in Git).
+
+### Frame times (median ms)
+
+| view | flat still | soft still | stochastic still | flat moving | soft moving | stochastic moving |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| sasebo-harbour | 23.1 | 40.5 | 24.3 | 28.0 | 47.5 | 28.4 |
+| sasebo-close | 15.4 | 24.5 | 16.5 | 17.6 | 27.8 | 19.6 |
+| inasa-slope | 20.5 | 33.6 | 22.2 | 27.4 | 44.3 | 29.7 |
+| inasa-close | 23.7 | 41.2 | 26.1 | 24.5 | 39.7 | 26.7 |
+| bern-bridge | 12.1 | 17.6 | 12.7 | 14.0 | 21.7 | 14.7 |
+| bern-bridge-close | 11.8 | 17.0 | 12.6 | 13.8 | 20.8 | 15.8 |
+| rotterdam | 17.2 | 27.8 | 18.5 | 22.8 | 38.3 | 25.3 |
+| rotterdam-close | 13.1 | 20.4 | 14.8 | 16.2 | 26.5 | 18.4 |
+
+Stochastic: 1.05 to 1.13 times flat still (1.01 to 1.14 moving), 0.60 to 0.76 times soft. The moving numbers were taken at a load average
+rising to 6.
+
+### Does it look like the soft look?
+Not more than flat does. Mean absolute difference from the soft picture over the 8 real views (0 to 255): flat 1.2 to 4.7, stochastic 3.2 to
+10.4; after a 5 x 5 box blur, which removes most of the grain, flat 0.7 to 3.5 and stochastic 1.2 to 4.4. It draws a fringe of grain around
+splats (it writes depth where the soft look only blends), which would shimmer in motion (not watched in motion).
+
+### Draw order (share of pixels that change when the tiles are drawn in reverse order)
+
+| look | pixels changed | by more than 8 levels |
+| --- | ---: | ---: |
+| flat, stochastic | under 0.02 % (ties in depth) | under 0.01 % |
+| surface (E067) | under 0.3 %, by 1 level (float sums) | none |
+| soft | 0.4 to 2.8 % | up to 0.66 % |
+
+Drawing the same order twice changes nothing in any look. The layer draws tile by tile, in the order of the delivered set, which the mixed
+selection sorts by distance from the camera (`mixed-selection.ts`), so the order changes as the camera moves. **Only the soft look depends
+on it**, in the overlapping feathered rims. That this shows as popping while moving was not watched.
+
+### Observations
+- A dithered "motion" mode gains nothing here over flat while moving: about the same cost, farther from the settled soft picture, and grainy.
+  For opaque surface samples the cheap frame already exists.
+- The one global pass issue 167 asks about exists in the surface look (E067): sums do not depend on order.
+- Not measured: a tour's playback, Safari, iPhone.
+
+### Decision
+Open for hfu. Proposed: do not adopt the stochastic look. If a cheaper moving frame is wanted, draw flat while `moving` and the chosen look
+when settled (E065 proposal 3; the viewer already computes the state with `?cover=`). For the soft look's order dependence, either keep the
+tiles in a stable order in the layer (a few lines, changes today's rims once) or let the surface look replace it.

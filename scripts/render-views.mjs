@@ -51,8 +51,10 @@ const rounds = Number(opt("rounds", "3")), perRound = Number(opt("per-round", "3
 let shots = flag("shots"), frames = flag("frames");
 // `--published`: the page serves the published tile addresses (built with __DORAYAKI_SITE__), for when the local builds are not at hand.
 const published = flag("published");
+const order = flag("order"); // E068: draw-order dependence of each look
+const sway = Number(opt("sway", "0")); // E068: time the frames of a camera turning by this many degrees
 const PUBLISHED = { "nagasaki-local": "nagasaki" };
-if (!shots && !frames) shots = frames = true;
+if (!shots && !frames && !process.argv.includes("--order")) shots = frames = true;
 const [base, out] = args;
 if (!base || !out) { console.error("usage: node scripts/render-views.mjs <demo base url> <out dir> [--looks a,b] [--views a,b] [--shots] [--frames]"); process.exit(1); }
 const views = only ? VIEWS.filter((v) => only.split(",").includes(v.name)) : VIEWS;
@@ -100,7 +102,38 @@ function pageShot(spec) {
   return m.getCanvas().toDataURL("image/png");
 }
 
-async function pageFrames(looks, rounds, perRound) {
+/**
+ * E068: does the picture depend on the order the tiles are drawn in? Each look is drawn with the layer's tiles in their order and
+ * reversed; the share of pixels that change (and by how much) is the answer. A second drawing in the same order says what changes anyway.
+ */
+function pageOrder(looks) {
+  const m = window.dorayaki.map, layer = window.dorayaki.layer;
+  const gl = m.getCanvas().getContext("webgl2"), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+  const frame = () => { m.redraw(); const px = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
+  const diff = (a, b) => {
+    let changed = 0, big = 0, max = 0;
+    for (let i = 0; i < a.length; i += 4) {
+      const d = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2]));
+      if (d > 0) changed++;
+      if (d > 8) big++;
+      if (d > max) max = d;
+    }
+    return { changedPct: +((100 * changed) / (w * h)).toFixed(3), over8Pct: +((100 * big) / (w * h)).toFixed(3), max };
+  };
+  const out = {};
+  for (const spec of looks) {
+    layer.look = spec.split("@")[0];
+    frame();
+    const a = frame(), again = frame();
+    layer.tiles.reverse();
+    const b = frame();
+    layer.tiles.reverse();
+    out[spec] = { sameOrder: diff(a, again), reversed: diff(a, b) };
+  }
+  return out;
+}
+
+async function pageFrames(looks, rounds, perRound, sway) {
   const m = window.dorayaki.map, layer = window.dorayaki.layer;
   const applyLook = (layer, spec) => {
     const [look, ...settings] = spec.split("@");
@@ -124,7 +157,14 @@ async function pageFrames(looks, rounds, perRound) {
   layer.render = timed(render);
   const modes = [...looks, "none"];
   const times = Object.fromEntries(modes.map((k) => [k, []])), gpu = Object.fromEntries(modes.map((k) => [k, []])), cpu = Object.fromEntries(modes.map((k) => [k, []]));
-  const draw = () => { m.redraw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); };
+  // `sway` degrees: the camera turns back and forth by that much, a new bearing every frame, so the frames of a moving camera are timed.
+  const bearing = m.getBearing();
+  let step = 0;
+  const draw = () => {
+    if (sway) m.jumpTo({ bearing: bearing + sway * Math.sin((2 * Math.PI * step++) / 30) });
+    m.redraw();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+  };
   const wrapped = layer.render;
   for (let r = 0; r < rounds; r++) {
     for (const mode of modes) {
@@ -139,7 +179,8 @@ async function pageFrames(looks, rounds, perRound) {
         draw();
         times[mode].push(performance.now() - t);
         if (mode !== "none") cpu[mode].push(layer.lastRenderMs);
-        await new Promise((res) => setTimeout(res, 0));
+        // A moving camera makes the map ask for frames of its own; yielding here would let one run and be timed with the next draw.
+        if (!sway) await new Promise((res) => setTimeout(res, 0));
       }
       const pending = queries;
       queries = undefined;
@@ -153,6 +194,7 @@ async function pageFrames(looks, rounds, perRound) {
     }
   }
   layer.render = render;
+  if (sway) m.jumpTo({ bearing });
   const at = (a, p) => (a.length ? +[...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(p * a.length))].toFixed(2) : null);
   return Object.fromEntries(modes.map((k) => [k, { frames: times[k].length, medianMs: at(times[k], 0.5), p90Ms: at(times[k], 0.9), layerCpuMs: at(cpu[k], 0.5), layerGpuMs: at(gpu[k], 0.5), gpuSamples: gpu[k].length }]));
 }
@@ -204,13 +246,14 @@ try {
           writeFileSync(join(out, `${v.name}-${look.replace(/[@=]/g, "_")}.png`), Buffer.from(data.slice(data.indexOf(",") + 1), "base64"));
         }
       }
+      if (order) result.order = await run(pageOrder, looks);
       if (frames) {
         const loadBefore = +loadavg()[0].toFixed(2);
-        result.frames = await run(pageFrames, looks, rounds, perRound);
+        result.frames = await run(pageFrames, looks, rounds, perRound, sway);
         result.load = [loadBefore, +loadavg()[0].toFixed(2)];
       }
       results[v.name] = result;
-      console.log(v.name, JSON.stringify({ settled: state.settled, tiles: state.tiles, splats: state.splats, canvas: state.canvas, frames: result.frames, errors: errors.length }));
+      console.log(v.name, JSON.stringify({ settled: state.settled, tiles: state.tiles, splats: state.splats, canvas: state.canvas, order: result.order, frames: result.frames, errors: errors.length }));
     } catch (e) {
       console.log(v.name, "failed:", e.message, errors.join("; ").slice(0, 500));
     }

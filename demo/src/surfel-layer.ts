@@ -69,6 +69,9 @@ export interface LoadState {
   settled: boolean;
 }
 
+/** The layer's looks: see `SurfelLayer.look`. */
+export type Look = "flat" | "soft" | "surface" | "stochastic";
+
 /** What the last frame drew. */
 export interface DrawSummary {
   zoom: number;
@@ -113,14 +116,16 @@ export class SurfelLayer implements CustomLayerInterface {
    * (`?look=surface`, E067): surface splatting, a visibility pass, a weighted accumulation of the splats within a tolerance of the
    * nearest surface and a normalization (surface-splat.ts); a browser that cannot render into half floats, or a layer without depth
    * test, draws it flat.
+   * `"stochastic"` (`?look=stochastic`, E068): the soft look's opacity as the chance of keeping each fragment, in one pass with
+   * depth writes: no order, grain instead of a blend.
    */
-  get look(): "flat" | "soft" | "surface" { return this.lookValue; }
-  set look(value: "flat" | "soft" | "surface") {
+  get look(): Look { return this.lookValue; }
+  set look(value: Look) {
     this.lookValue = value;
     if (value === "surface") this.prerender = (gl, options) => this.surfacePrerender(gl, options);
     else delete this.prerender; // the map runs an offscreen pass only for a layer that has one
   }
-  private lookValue: "flat" | "soft" | "surface" = "flat";
+  private lookValue: Look = "flat";
   /** The offscreen pass of the surface look; present only while that look is on. */
   prerender?: (gl: WebGL2RenderingContext, options: CustomRenderMethodInput) => void;
   /** Surface look: the depth tolerance in splat radii and the exponent of the Gaussian weight (`?surfeps=`, `?surfw=`). */
@@ -281,7 +286,7 @@ export class SurfelLayer implements CustomLayerInterface {
   /** One pass over the tiles of the drawn zoom; the tiles it drew, the splats and the last plan (and which tiles are drawn for the first time, if `collect`). */
   private drawTiles(
     gl: WebGL2RenderingContext, options: CustomRenderMethodInput, displayZoom: number, zoom: number,
-    pass: "flat" | "core" | "soft" | "visibility" | "attribute", scale: number, collect: boolean,
+    pass: "flat" | "core" | "soft" | "visibility" | "attribute" | "stochastic", scale: number, collect: boolean,
   ): { tiles: number; surfels: number; plan: TileDraw; first: TileState[] } {
     let tiles = 0, surfels = 0;
     const first: TileState[] = [];
@@ -301,6 +306,7 @@ export class SurfelLayer implements CustomLayerInterface {
         depthTest: this.depthTest,
         pass,
         falloff: this.softFalloff,
+        core: this.coreScale / this.softScale,
         surfaceEps: this.surfaceEps,
         surfaceFalloff: this.surfaceFalloff,
         shade: this.shade,
@@ -364,8 +370,9 @@ export class SurfelLayer implements CustomLayerInterface {
     const displayZoom = this.zoomOverride ?? this.map.getZoom();
     if (this.tiles.length === 0) return;
     const zoom = selectZoom(this.tiles.map((t) => t.tile.z), displayZoom);
-    const passes: Array<{ pass: "flat" | "core" | "soft"; scale: number }> = this.look === "soft"
+    const passes: Array<{ pass: "flat" | "core" | "soft" | "stochastic"; scale: number }> = this.look === "soft"
       ? [{ pass: "core", scale: this.coreScale }, { pass: "soft", scale: this.softScale }]
+      : this.look === "stochastic" ? [{ pass: "stochastic", scale: this.softScale }]
       : [{ pass: "flat", scale: 1 }];
     let seen: ReturnType<SurfelLayer["drawTiles"]> | undefined;
     for (const [pi, { pass, scale }] of passes.entries()) {

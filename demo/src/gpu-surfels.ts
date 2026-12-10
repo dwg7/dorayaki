@@ -54,6 +54,8 @@ uniform float u_soft;       // 1: Gaussian-feathered, blended pass (the soft loo
 uniform float u_falloff;    // exponent of the Gaussian falloff over the quad (soft pass)
 uniform float u_surface;    // E067, surface splatting: 0 off; 1 visibility pass (depth only); 2 attribute pass (weighted color, weight)
 uniform float u_surface_falloff; // exponent of the Gaussian weight over the quad in the attribute pass (4 by default; 2 is a Gaussian out to 2 sigma)
+uniform float u_core;       // E068, the stochastic pass: the radius (in the quad's units) inside which every fragment is kept; 0: off
+in float v_seed;            // per splat, for the stochastic pass's threshold
 out vec4 fragColor;
 void main() {
   float r2 = dot(v_corner, v_corner);
@@ -64,6 +66,15 @@ void main() {
     return;
   }
   if (u_surface > 0.5) { fragColor = vec4(0.0); return; }
+  if (u_core > 0.0) {
+    // E068, stochastic alpha: the soft look's opacity as the chance of keeping the fragment, so one pass with depth writes draws it
+    // without any order. The threshold is interleaved gradient noise of the pixel, shifted for each splat.
+    float a = r2 <= u_core * u_core ? 1.0 : 0.95 * exp(-u_falloff * r2);
+    float threshold = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + v_seed);
+    if (a <= threshold) discard;
+    fragColor = vec4(v_color, 1.0);
+    return;
+  }
   if (u_soft > 0.5) {
     // Gaussian weight of the distance from the centre (r2 = 1 at the quad's edge), premultiplied.
     float a = 0.95 * exp(-u_falloff * r2);
@@ -138,6 +149,7 @@ uint bits(uint off, uint len) {
 }
 out vec2 v_corner;
 out vec3 v_color;
+out float v_seed;
 const float QUAT_RANGE = 0.70710678118654752;
 void main() {
   if (hidden(a_class)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -214,6 +226,7 @@ void main() {
   // stays, the depth of the plane changes, so the pass accepts what lies within that distance behind the nearest surface.
   if (u_surface > 1.5) gl_Position.z -= u_depth_k * u_surface_eps * rad * u_w_per_m;
   v_corner = a_corner;
+  v_seed = float(gl_InstanceID % 1024) * 0.6180339887;
   vec3 base = (u_class_color > 0.5 && u_has_class > 0.5) ? u_palette[min(uint(a_class + 0.5), 127u)] : rgb;
   bool byClass = u_class_color > 0.5 && u_has_class > 0.5;
   if (u_tilt_color > 0.5) {
@@ -262,6 +275,7 @@ export interface SurfelProgram {
   uSurfaceEps: WebGLUniformLocation;
   uDepthK: WebGLUniformLocation;
   uWPerM: WebGLUniformLocation;
+  uCore: WebGLUniformLocation;
 }
 
 export interface SurfelBuffers {
@@ -351,6 +365,7 @@ export function createSurfelProgram(gl: WebGL2RenderingContext): SurfelProgram {
     uSurfaceEps: uniform("u_surface_eps"),
     uDepthK: uniform("u_depth_k"),
     uWPerM: uniform("u_w_per_m"),
+    uCore: uniform("u_core"),
   };
 }
 
@@ -400,7 +415,9 @@ export interface DrawOptions {
    * Gaussian-feathered, alpha-blended splats grown by `softScale` on top, testing depth but not writing it. Default
    * `"flat"`: opaque splats of the full extent.
    */
-  pass?: "flat" | "core" | "soft" | "visibility" | "attribute";
+  pass?: "flat" | "core" | "soft" | "visibility" | "attribute" | "stochastic";
+  /** E068, the stochastic pass: the radius, as a fraction of the quad's, inside which every fragment is kept (default 0.5). */
+  core?: number;
   /** Bit c of the 128 bits: skip the splats of class code c (hideMaskOf; needs the tile's class codes, E021). */
   hideMask?: Uint32Array;
   /** Color by class (palette in class-palette.ts) instead of the stored color, for tiles that have class codes. */
@@ -438,6 +455,7 @@ export function drawSurfels(
   const soft = opts.pass === "soft";
   const visibility = opts.pass === "visibility", attribute = opts.pass === "attribute";
   gl.uniform1f(p.uSoft, soft ? 1 : 0);
+  gl.uniform1f(p.uCore, opts.pass === "stochastic" ? opts.core ?? 0.5 : 0);
   gl.uniform1f(p.uSurface, visibility ? 1 : attribute ? 2 : 0);
   gl.uniform1f(p.uSurfaceFalloff, opts.surfaceFalloff ?? 4);
   gl.uniform1f(p.uSurfaceEps, opts.surfaceEps ?? 0.04);
