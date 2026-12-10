@@ -4041,3 +4041,62 @@ None yet: whether `?cover=10` (with its `?live=1`) becomes the default for tours
 told once for each tile of the set after the first frame that submitted its draw calls (the CPU time of the submission, not of the GPU),
 and again for a tile that left the set and came back. A throwing callback is logged and does not stop the frame. Tests: `test/surfel-layer.test.ts`
 (348 pass). The viewer's part (computing `settled`, filling `replaces`, writing the per-tile record) is みちゆき's and not done.
+
+## E067: surface splatting behind `?look=surface` (phase 1, 2026-12-07 and 12-11)
+
+### Question
+Can the splats of one surface be averaged into one color, instead of one splat winning each pixel, within the soft look's frame time (the
+limit hfu chose, E064)?
+
+### Method
+Three passes (documents/rendering.md; demo/src/surface-splat.ts, gpu-surfels.ts, surfel-layer.ts): in the layer's `prerender`, a
+**visibility pass** writes the nearest depth into the layer's own target, and an **attribute pass** adds `(color x w, w)` into an `RGBA16F`
+texture with `w = exp(-4 r²)` over the ellipse, for the fragments within a tolerance of that depth; each splat is drawn toward the viewer by
+the tolerance, 0.04 of its own radius, so the visibility depth stays the true front depth. In `render`, one triangle over the screen divides
+color by weight and writes the front depth, so the terrain and the layers' depth order still work. Without half-float render targets, or with
+depth testing off, the layer draws flat.
+
+Measured with `scripts/render-views.mjs --published --looks flat,soft,surface` (as E064; the layer's GPU time now includes the offscreen
+pass): Apple M1, headless Brave, 1920 x 1080, pixel ratio 1, one page load a view. The external disk was not attached, so the real data came
+from the published tilesets (stars `dorayaki-nagasaki?v=20261208a`, Source Cooperative for Bern and Rotterdam), not the local builds of
+E064: numbers are comparable within this table, not with E064's. Pictures and raw results: `demo/build/e067/` (not in Git).
+
+### Frame times (median ms)
+
+| view | tiles | splats | map only | flat | soft | surface | surface / soft |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| bridge | 1 | 432 | 5.1 | 4.4 | 4.6 | 5.0 | 1.09 |
+| bridge-low | 1 | 432 | 5.5 | 5.1 | 5.7 | 5.9 | 1.04 |
+| overhang-low | 1 | 496 | 5.3 | 5.2 | 6.1 | 5.9 | 0.97 |
+| boundary | 4 | 1,132 | 5.3 | 5.3 | 6.4 | 5.3 | 0.83 |
+| sasebo-harbour | 51 | 3,655,004 | 8.0 | 24.6 | 43.2 | 44.0 | 1.02 |
+| sasebo-close | 31 | 1,396,120 | 7.7 | 13.8 | 21.6 | 22.3 | 1.03 |
+| inasa-slope | 36 | 2,750,227 | 8.2 | 19.9 | 33.0 | 33.1 | 1.00 |
+| inasa-close | 25 | 3,914,091 | 7.3 | 25.9 | 45.6 | 46.3 | 1.02 |
+| bern-bridge | 22 | 955,806 | 7.1 | 11.9 | 17.3 | 18.2 | 1.05 |
+| bern-bridge-close | 24 | 1,015,289 | 9.0 | 11.8 | 16.7 | 17.7 | 1.06 |
+| rotterdam | 27 | 1,940,227 | 8.3 | 17.0 | 27.4 | 27.9 | 1.02 |
+| rotterdam-close | 20 | 1,207,989 | 8.7 | 13.2 | 20.3 | 20.9 | 1.03 |
+
+On the real views the surface look takes 1.00 to 1.06 times the soft look's frame time (1.50 to 1.79 times the flat look's). Its main-thread
+time is 1.1 to 1.7 ms a frame against 0.4 ms or less for the others (not looked into; the per-frame `getParameter` of the depth range is
+a suspect).
+
+### Parameter study (pictures only, 2026-12-07; sasebo-close, inasa-slope, bridge and overhang fixtures)
+- Tolerance 0.2 to 0.6 splat radii: what lies behind a surface shows through it (piers through the bridge deck, dark spots on white roofs),
+  and forest becomes an even blur. 0.02 to 0.08: clean. Chosen: 0.04.
+- Weight exponent 8: holes where splats overlap little (the fixtures turn into a lattice). 2: more blur. Chosen: 4.
+
+### Observations
+- Where splats overlap, the outlines of the discs go and the surface reads as continuous (the forest of Inasa most of all); there are no
+  halos at silhouettes, which the soft look has.
+- Where splats do not overlap (separate crowns in Bern), they stay discs: the look cannot join what the data does not cover.
+- Long thin splats average into streaks in places (Rotterdam roofs).
+- The `bridge` and `overhang` fixtures keep deck, underside, piers and faces apart; a faint mix remains at the foot of the piers and along
+  the overhang's lower edge, where two surfaces lie within the tolerance.
+- Silhouettes are not anti-aliased (no coverage), and splats under a pixel are not filtered yet (phase 2).
+- Labels stay in front and the terrain occludes as before in these views.
+- Not measured: moving camera, pixel ratio 2, Safari, iPhone, other GPUs.
+
+### Decision
+Open: hfu to judge the look (`?look=surface`). The default look is unchanged.
