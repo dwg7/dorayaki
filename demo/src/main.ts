@@ -368,6 +368,8 @@ map.on("load", () => {
   const softOf = (look: string | null): boolean => (look === null ? isExternal(tileset) : look === "soft");
   /** E067: `?look=surface`, surface splatting (surface-splat.ts), with `?surfeps=` (depth tolerance in splat radii) and `?surfw=` (weight exponent). */
   const surfaceLook = flag("look", tileset) === "surface";
+  /** E068: `?look=stochastic`, the soft look as one dithered pass (surfel-layer.ts). */
+  const stochasticLook = flag("look", tileset) === "stochastic";
   const surfaceNumber = (name: string, fallback: number): number => { const v = Number(flag(name, tileset)); return flag(name, tileset) !== null && Number.isFinite(v) && v > 0 ? v : fallback; };
   const tuneDefaults = tuneFrom(false);
   const tune = { ...tuneFrom(true), soft: softOf(flag("look", tileset)) };
@@ -472,7 +474,7 @@ map.on("load", () => {
     l.jitter = tune.jitter;
     l.shade = tune.shade;
     l.extent = tune.extent;
-    l.look = surfaceLook ? "surface" : tune.soft ? "soft" : "flat";
+    l.look = surfaceLook ? "surface" : stochasticLook ? "stochastic" : tune.soft ? "soft" : "flat";
     l.surfaceEps = surfaceNumber("surfeps", 0.04);
     l.surfaceFalloff = surfaceNumber("surfw", 4);
     l.coreScale = tune.softcore;
@@ -546,7 +548,7 @@ map.on("load", () => {
     q.delete("look");
     const { soft: _soft, ...numbers } = tune;
     for (const [k, v] of changedParams(numbers, tuneDefaults)) q.set(k, v);
-    if (surfaceLook) q.set("look", "surface");
+    if (surfaceLook || stochasticLook) q.set("look", surfaceLook ? "surface" : "stochastic");
     else if (tune.soft !== softOf(placeById(tileset)?.flags?.look ?? null)) q.set("look", tune.soft ? "soft" : "flat");
     const url = `${location.pathname}${q.size ? `?${q}` : ""}${location.hash}`;
     history.replaceState(null, "", url);
