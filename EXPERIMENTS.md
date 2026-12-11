@@ -4099,7 +4099,17 @@ a suspect).
 - Not measured: moving camera, pixel ratio 2, Safari, iPhone, other GPUs.
 
 ### Decision
-Open: hfu to judge the look (`?look=surface`). The default look is unchanged.
+hfu (2026-12-11): the surface look is a **candidate** for the default look of real data. The default is still soft.
+
+Before it can replace soft (each a separate step, none done):
+1. hfu looks at it on real machines (a Retina display, Safari, iPhone). The public site has to be rebuilt for that (`npm run site`).
+2. Frame times at device pixel ratio 2, with the camera moving, and while a tour plays, against soft.
+3. With the cover (`?cover=`, E066): the cover's splats are averaged with the finer ones over them while loading; the layer should keep the
+   cover behind (`LayerTile.replaces`).
+4. The fallback to flat on a browser without half-float render targets is tested only with a stand-in context.
+5. The frame renderer (`?render=`, tour videos) with this look has not been run.
+6. Known looks to judge or improve: streaks from long splats, the mix at the foot of the fixture's piers, no filtering of splats under a
+   pixel (phase 2).
 
 ## E068: stochastic alpha in WebGL2, and the order the tiles are drawn in (issue 167, 2026-12-11)
 
