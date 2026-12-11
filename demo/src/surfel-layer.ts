@@ -29,6 +29,7 @@ import { metricToMercatorMatrix, multiplyMat4, type Mat4 } from "./tile-matrix.j
 import { drawPlan, selectZoom, type TileDraw } from "./tile-selection.js";
 import { inheritPendingData } from "./pending-tiles.js";
 import { Retained } from "./retained.js";
+import { SurfaceTargets } from "./surface-splat.js";
 
 /**
  * E055: GPU memory kept for tiles that have left the drawn set, besides the set itself: their buffers, least recently left first
@@ -108,9 +109,26 @@ export class SurfelLayer implements CustomLayerInterface {
   drawAllTiles = false;
   /**
    * `"soft"` (`?look=soft`, E018): every splat is drawn twice, an opaque core that carries the depth, then a larger
-   * Gaussian-feathered blended splat on top, so neighbours melt into each other. `"flat"`: opaque ellipses.
+   * Gaussian-feathered blended splat on top, so neighbours melt into each other. `"flat"`: opaque ellipses. `"surface"`
+   * (`?look=surface`, E067): surface splatting, a visibility pass, a weighted accumulation of the splats within a tolerance of the
+   * nearest surface and a normalization (surface-splat.ts); a browser that cannot render into half floats, or a layer without depth
+   * test, draws it flat.
    */
-  look: "flat" | "soft" = "flat";
+  get look(): "flat" | "soft" | "surface" { return this.lookValue; }
+  set look(value: "flat" | "soft" | "surface") {
+    this.lookValue = value;
+    if (value === "surface") this.prerender = (gl, options) => this.surfacePrerender(gl, options);
+    else delete this.prerender; // the map runs an offscreen pass only for a layer that has one
+  }
+  private lookValue: "flat" | "soft" | "surface" = "flat";
+  /** The offscreen pass of the surface look; present only while that look is on. */
+  prerender?: (gl: WebGL2RenderingContext, options: CustomRenderMethodInput) => void;
+  /** Surface look: the depth tolerance in splat radii and the exponent of the Gaussian weight (`?surfeps=`, `?surfw=`). */
+  surfaceEps = 0.04;
+  surfaceFalloff = 4;
+  private targets: SurfaceTargets | undefined;
+  /** What the offscreen pass drew in this frame, for `render` to composite and report; undefined when it drew nothing. */
+  private surfaceFrame: { zoom: number; tiles: number; surfels: number; plan: TileDraw; first: TileState[]; ms: number } | undefined;
   /** Soft look: the core's scale and the feathered splat's scale, as factors on the semi-axes. */
   coreScale = 1;
   softScale = 1.8;
@@ -260,53 +278,105 @@ export class SurfelLayer implements CustomLayerInterface {
     this.gpu = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER));
   }
 
+  /** One pass over the tiles of the drawn zoom; the tiles it drew, the splats and the last plan (and which tiles are drawn for the first time, if `collect`). */
+  private drawTiles(
+    gl: WebGL2RenderingContext, options: CustomRenderMethodInput, displayZoom: number, zoom: number,
+    pass: "flat" | "core" | "soft" | "visibility" | "attribute", scale: number, collect: boolean,
+  ): { tiles: number; surfels: number; plan: TileDraw; first: TileState[] } {
+    let tiles = 0, surfels = 0;
+    const first: TileState[] = [];
+    let plan: TileDraw = { count: 0, levelsDrawn: 1, minRadius: 0 };
+    const program = this.program;
+    if (!program) return { tiles, surfels, plan, first };
+    for (const t of this.tiles) {
+      if (!t.buffers || (!this.drawAllTiles && t.tile.z !== zoom)) continue;
+      plan = drawPlan(t, displayZoom);
+      const matrix = Float32Array.from(multiplyMat4(options.defaultProjectionData.mainMatrix, t.model));
+      drawSurfels(gl, program, t.buffers, {
+        matrix,
+        tileWidthMetres: t.widthMetres,
+        count: plan.count,
+        minRadius: plan.minRadius,
+        extent: this.extent * scale,
+        depthTest: this.depthTest,
+        pass,
+        falloff: this.softFalloff,
+        surfaceEps: this.surfaceEps,
+        surfaceFalloff: this.surfaceFalloff,
+        shade: this.shade,
+        vivid: this.vivid,
+        jitter: this.jitter,
+        hideMask: this.hideMask,
+        classColor: this.classColor,
+        ...(this.tiltColor ? { tiltColor: this.tiltColor } : {}),
+      });
+      if (collect) { tiles++; surfels += plan.count; if (!t.drawn) first.push(t); }
+    }
+    return { tiles, surfels, plan, first };
+  }
+
+  /** E065: tell the viewer which tiles this frame drew for the first time. */
+  private reportFirstDraw(first: readonly TileState[], now: number): void {
+    for (const t of first) {
+      t.drawn = true;
+      try { this.onFirstDraw?.(t.tile, now); } catch (e) { console.error("onFirstDraw:", e); }
+    }
+  }
+
+  /**
+   * E067, the offscreen pass of the surface look: the visibility pass (nearest depth of every splat) and the attribute pass (weighted
+   * color and weight of the splats within a tolerance of it) into the layer's own target. `render` normalizes the result into the
+   * map's framebuffer, where the terrain's depth is, so nothing is composited here.
+   */
+  private surfacePrerender(gl: WebGL2RenderingContext, options: CustomRenderMethodInput): void {
+    this.surfaceFrame = undefined;
+    if (!this.program || !this.map || !this.depthTest) return;
+    this.applyPending(gl);
+    this.applyPendingClasses(gl);
+    if (this.tiles.length === 0) return;
+    const targets = this.targets ??= new SurfaceTargets(gl);
+    if (!targets.ensure(gl.drawingBufferWidth, gl.drawingBufferHeight)) return;
+    const t0 = performance.now();
+    const displayZoom = this.zoomOverride ?? this.map.getZoom();
+    const zoom = selectZoom(this.tiles.map((t) => t.tile.z), displayZoom);
+    targets.begin();
+    const seen = this.drawTiles(gl, options, displayZoom, zoom, "visibility", 1, true);
+    this.drawTiles(gl, options, displayZoom, zoom, "attribute", 1, false);
+    targets.end();
+    this.surfaceFrame = { zoom, ...seen, ms: performance.now() - t0 };
+  }
+
   render(gl: WebGL2RenderingContext, options: CustomRenderMethodInput): void {
     if (!this.program || !this.map) return;
     this.applyPending(gl);
     this.applyPendingClasses(gl);
     const t0 = performance.now();
+    const frame = this.surfaceFrame;
+    this.surfaceFrame = undefined;
+    if (frame && this.targets?.supported) {
+      this.targets.composite();
+      this.lastDraw = { zoom: frame.zoom, tiles: frame.tiles, surfels: frame.surfels, levelsDrawn: frame.plan.levelsDrawn, minRadius: frame.plan.minRadius };
+      const now = performance.now();
+      this.lastRenderMs = frame.ms + (now - t0);
+      this.reportFirstDraw(frame.first, now);
+      return;
+    }
     const displayZoom = this.zoomOverride ?? this.map.getZoom();
     if (this.tiles.length === 0) return;
     const zoom = selectZoom(this.tiles.map((t) => t.tile.z), displayZoom);
-    let drawn = 0, count = 0;
-    const first: TileState[] = [];
-    let plan: TileDraw = { count: 0, levelsDrawn: 1, minRadius: 0 };
     const passes: Array<{ pass: "flat" | "core" | "soft"; scale: number }> = this.look === "soft"
       ? [{ pass: "core", scale: this.coreScale }, { pass: "soft", scale: this.softScale }]
       : [{ pass: "flat", scale: 1 }];
+    let seen: ReturnType<SurfelLayer["drawTiles"]> | undefined;
     for (const [pi, { pass, scale }] of passes.entries()) {
-      for (const t of this.tiles) {
-        if (!t.buffers || (!this.drawAllTiles && t.tile.z !== zoom)) continue;
-        plan = drawPlan(t, displayZoom);
-        const matrix = Float32Array.from(multiplyMat4(options.defaultProjectionData.mainMatrix, t.model));
-        const program = this.program;
-        if (!program) continue;
-        drawSurfels(gl, program, t.buffers, {
-          matrix,
-          tileWidthMetres: t.widthMetres,
-          count: plan.count,
-          minRadius: plan.minRadius,
-          extent: this.extent * scale,
-          depthTest: this.depthTest,
-          pass,
-          falloff: this.softFalloff,
-          shade: this.shade,
-          vivid: this.vivid,
-          jitter: this.jitter,
-          hideMask: this.hideMask,
-          classColor: this.classColor,
-          ...(this.tiltColor ? { tiltColor: this.tiltColor } : {}),
-        });
-        if (pi === 0) { drawn++; count += plan.count; if (!t.drawn) first.push(t); }
-      }
+      const r = this.drawTiles(gl, options, displayZoom, zoom, pass, scale, pi === 0);
+      if (pi === 0) seen = r;
     }
-    this.lastDraw = { zoom, tiles: drawn, surfels: count, levelsDrawn: plan.levelsDrawn, minRadius: plan.minRadius };
+    const plan = seen?.plan ?? { count: 0, levelsDrawn: 1, minRadius: 0 };
+    this.lastDraw = { zoom, tiles: seen?.tiles ?? 0, surfels: seen?.surfels ?? 0, levelsDrawn: plan.levelsDrawn, minRadius: plan.minRadius };
     const now = performance.now();
     this.lastRenderMs = now - t0;
-    for (const t of first) {
-      t.drawn = true;
-      try { this.onFirstDraw?.(t.tile, now); } catch (e) { console.error("onFirstDraw:", e); }
-    }
+    this.reportFirstDraw(seen?.first ?? [], now);
   }
 
   onRemove(_map: MapLibreMap, gl: WebGL2RenderingContext): void {
@@ -315,6 +385,8 @@ export class SurfelLayer implements CustomLayerInterface {
       t.buffers = undefined;
     }
     for (const b of this.retained.drain()) deleteSurfelBuffers(gl, b);
+    this.targets?.dispose();
+    this.targets = undefined;
     if (this.program) deleteSurfelProgram(gl, this.program);
     this.program = undefined;
     this.map = undefined;

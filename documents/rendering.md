@@ -175,6 +175,10 @@ softens true detail), and holes where there are no points.
 made with `scripts/render-views.mjs`. The soft look, the default for real data, already takes 1.5 to 1.8 times the flat look's frame time
 there.
 
+**Phase 1** (E067, 2026-12-07): the first version of rank 1 is behind `?look=surface` (demo/src/surface-splat.ts, gpu-surfels.ts, surfel-layer.ts).
+The tolerance is applied in the attribute pass, where each splat is drawn toward the viewer by a fraction of its own radius (Botsch's formulation),
+so the visibility pass keeps the true front depth and the normalization writes it to the map's depth buffer unchanged. Pictures and frame times: E067.
+
 ## 8. Licenses
 
 Techniques from papers are written from their descriptions. If code is ever taken, it comes from an MIT, BSD or Apache-2.0 source with credit. GPL (CloudCompare, and

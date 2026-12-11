@@ -28,8 +28,8 @@ const VIEWS = [
   { name: "sasebo-close", fixture: "nagasaki-local", camera: "17.5/33.1648/129.7222/-30/60" },
   { name: "inasa-slope", fixture: "nagasaki-local", camera: "16.2/32.753/129.8505/-70/65" },
   { name: "inasa-close", fixture: "nagasaki-local", camera: "18/32.7525/129.8515/-70/60" },
-  { name: "bern-bridge", fixture: "bern-photo", camera: "17.2/46.944/7.4478/20/62" },
-  { name: "bern-bridge-close", fixture: "bern-photo", camera: "18.3/46.9453/7.4474/75/72" },
+  { name: "bern-bridge", fixture: "bern", camera: "17.2/46.944/7.4478/20/62" },
+  { name: "bern-bridge-close", fixture: "bern", camera: "18.3/46.9453/7.4474/75/72" },
   { name: "rotterdam", fixture: "ahn-37hn1", camera: "16.5/51.9166/4.4497/20/60" },
   { name: "rotterdam-close", fixture: "ahn-37hn1", camera: "18/51.9166/4.4497/-40/62" },
 ];
@@ -49,6 +49,9 @@ const only = opt("views", "");
 const [width, height] = opt("size", "1920x1080").split("x").map(Number);
 const rounds = Number(opt("rounds", "3")), perRound = Number(opt("per-round", "30"));
 let shots = flag("shots"), frames = flag("frames");
+// `--published`: the page serves the published tile addresses (built with __DORAYAKI_SITE__), for when the local builds are not at hand.
+const published = flag("published");
+const PUBLISHED = { "nagasaki-local": "nagasaki" };
 if (!shots && !frames) shots = frames = true;
 const [base, out] = args;
 if (!base || !out) { console.error("usage: node scripts/render-views.mjs <demo base url> <out dir> [--looks a,b] [--views a,b] [--shots] [--frames]"); process.exit(1); }
@@ -85,9 +88,13 @@ async function pageSettle(move) {
   }
 }
 
-function pageShot(look) {
+function pageShot(spec) {
   const m = window.dorayaki.map, layer = window.dorayaki.layer;
+  // A look is `flat`, `soft` or `surface`, optionally with layer settings: `surface@eps=0.2@w=3` (surfaceEps, surfaceFalloff).
+  const [look, ...settings] = spec.split("@");
   layer.look = look;
+  const names = { eps: "surfaceEps", w: "surfaceFalloff" };
+  for (const kv of settings) { const [k, v] = kv.split("="); layer[names[k] ?? k] = Number(v); }
   m.redraw();
   m.redraw();
   return m.getCanvas().toDataURL("image/png");
@@ -95,19 +102,26 @@ function pageShot(look) {
 
 async function pageFrames(looks, rounds, perRound) {
   const m = window.dorayaki.map, layer = window.dorayaki.layer;
+  const applyLook = (layer, spec) => {
+    const [look, ...settings] = spec.split("@");
+    layer.look = look;
+    const names = { eps: "surfaceEps", w: "surfaceFalloff" };
+    for (const kv of settings) { const [k, v] = kv.split("="); layer[names[k] ?? k] = Number(v); }
+  };
   const gl = m.getCanvas().getContext("webgl2");
   const ext = gl.getExtension("EXT_disjoint_timer_query_webgl2");
   const pixel = new Uint8Array(4);
   const render = layer.render;
-  let queries;
-  layer.render = function (...a) {
-    if (!ext || !queries) return render.apply(this, a);
+  let queries; // the timer queries of the frame being drawn, one for each of the layer's calls (prerender, render)
+  const timed = (call) => function (...a) {
+    if (!ext || !queries) return call.apply(this, a);
     const q = gl.createQuery();
     gl.beginQuery(ext.TIME_ELAPSED_EXT, q);
-    render.apply(this, a);
+    call.apply(this, a);
     gl.endQuery(ext.TIME_ELAPSED_EXT);
-    queries.push(q);
+    queries.at(-1).push(q);
   };
+  layer.render = timed(render);
   const modes = [...looks, "none"];
   const times = Object.fromEntries(modes.map((k) => [k, []])), gpu = Object.fromEntries(modes.map((k) => [k, []])), cpu = Object.fromEntries(modes.map((k) => [k, []]));
   const draw = () => { m.redraw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); };
@@ -115,10 +129,12 @@ async function pageFrames(looks, rounds, perRound) {
   for (let r = 0; r < rounds; r++) {
     for (const mode of modes) {
       if (mode === "none") layer.render = () => {};
-      else { layer.render = wrapped; layer.look = mode; }
+      else { layer.render = wrapped; applyLook(layer, mode); if (layer.prerender) layer.prerender = timed(layer.prerender); }
+      if (mode === "none") applyLook(layer, "flat"); // no offscreen pass either
       for (let i = 0; i < 5; i++) draw();
       queries = [];
       for (let i = 0; i < perRound; i++) {
+        queries.push([]);
         const t = performance.now();
         draw();
         times[mode].push(performance.now() - t);
@@ -129,9 +145,11 @@ async function pageFrames(looks, rounds, perRound) {
       queries = undefined;
       await new Promise((res) => setTimeout(res, 200));
       if (ext && !gl.getParameter(ext.GPU_DISJOINT_EXT)) {
-        for (const q of pending) if (gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) gpu[mode].push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6);
+        for (const frame of pending) {
+          if (frame.length && frame.every((q) => gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE))) gpu[mode].push(frame.reduce((n, q) => n + gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6, 0));
+        }
       }
-      for (const q of pending) gl.deleteQuery(q);
+      for (const q of pending.flat()) gl.deleteQuery(q);
     }
   }
   layer.render = render;
@@ -173,7 +191,7 @@ try {
   await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
   for (const v of views) {
     errors = [];
-    const url = `${base}?fixture=${v.fixture}&measure=1${v.camera ? `#map=${v.camera}` : ""}`;
+    const url = `${base}?fixture=${(published && PUBLISHED[v.fixture]) || v.fixture}&measure=1${v.camera ? `#map=${v.camera}` : ""}`;
     await send("Page.navigate", { url: "about:blank" });
     await send("Page.navigate", { url });
     await sleep(1500);
@@ -183,7 +201,7 @@ try {
       if (shots) {
         for (const look of looks) {
           const data = await run(pageShot, look);
-          writeFileSync(join(out, `${v.name}-${look}.png`), Buffer.from(data.slice(data.indexOf(",") + 1), "base64"));
+          writeFileSync(join(out, `${v.name}-${look.replace(/[@=]/g, "_")}.png`), Buffer.from(data.slice(data.indexOf(",") + 1), "base64"));
         }
       }
       if (frames) {
