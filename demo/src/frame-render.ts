@@ -28,7 +28,15 @@ export interface RenderOptions {
   hide?: (hidden: boolean) => void;
   /** D32: the ground the player sets look-at heights from (the demo's one ground); without it, the map's terrain. */
   groundAt?: GroundAt;
+  /**
+   * `?hold=1`: one level of detail over each clip. The renderer first visits the clip's views, the host records what each chose
+   * (`record`), then holds their finest combination (`apply`) while the clip's frames are drawn; `release` before the next clip.
+   */
+  hold?: { release(): void; record(): void; apply(): void };
 }
+
+/** With `hold`, every this many frames (and the last) is visited to learn which tiles the clip needs. */
+const HOLD_STEP = 6;
 
 /** Which frames on are fetched ahead while a frame waits. */
 const AHEAD_FRAMES = [10];
@@ -42,21 +50,39 @@ export async function renderFrames(map: RenderMap, script: ShotScript, plan: Ren
   let frames = 0, late = 0;
   const sending: Array<Promise<void>> = [];
   const started = performance.now();
+  const viewAt = (time: number): MapView => mapViewOf(sampleTimeline(timeline, time).camera, canvas.clientHeight, map.getMaxPitch());
+  /** Waits until the view's tiles are complete; false after the timeout. */
+  const complete = async (): Promise<boolean> => {
+    const t0 = performance.now();
+    while (!(options.settled() && map.areTilesLoaded())) {
+      if (performance.now() - t0 > timeout) return false;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    return true;
+  };
   try {
     for (const [c, clip] of plan.clips.entries()) {
+      if (options.hold) {
+        options.hold.release();
+        options.hide?.(true);
+        const visit = clip.times.filter((_, f) => f % HOLD_STEP === 0 || f === clip.times.length - 1);
+        for (const [i, t] of visit.entries()) {
+          options.onStatus?.(`render: clip ${c}, looking ahead ${i + 1} / ${visit.length}`);
+          map.jumpTo(viewAt(t));
+          await nextFrame();
+          if (!(await complete())) console.warn(`render: clip ${c} view at ${t} s looked at incomplete`);
+          options.hold.record();
+        }
+        options.hold.apply();
+      }
       for (const [f, t] of clip.times.entries()) {
-        const viewAt = (time: number): MapView => mapViewOf(sampleTimeline(timeline, time).camera, canvas.clientHeight, map.getMaxPitch());
         options.hide?.(true);
         map.jumpTo(viewAt(t));
         if (options.ahead) options.ahead(AHEAD_FRAMES.map((k) => clip.times[f + k]).filter((x): x is number => x !== undefined).map(viewAt));
         // One frame for the move to reach the map's own sources (the streamer has it at once), then wait for both to be complete.
         // A frame drawn with 300 tiles takes about 0.2 s, so as few as possible.
         await nextFrame();
-        const t0 = performance.now();
-        while (!(options.settled() && map.areTilesLoaded())) {
-          if (performance.now() - t0 > timeout) { late++; console.warn(`render: clip ${c} frame ${f} (t ${t}) taken incomplete`); break; }
-          await new Promise((r) => setTimeout(r, 25));
-        }
+        if (!(await complete())) { late++; console.warn(`render: clip ${c} frame ${f} (t ${t}) taken incomplete`); }
         // Draw with everything in place (the layer uploads new tiles in the same draw), then take the canvas.
         options.hide?.(false);
         map.triggerRepaint(); await new Promise<void>((r) => map.once("render", () => r()));
