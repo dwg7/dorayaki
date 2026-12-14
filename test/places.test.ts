@@ -11,7 +11,7 @@ test("the ledger: ids unique, a published place has a public address, a credit a
     assert.match(p.url ?? "", /^https:\/\/.+\?v=\w+$|^https:\/\/.+\.pmtiles/, p.id);
     assert.ok(p.attribution, p.id);
   }
-  for (const id of ["hk-central", "bern"]) assert.match(placeById(id)!.flags!.dem!, /^https:\/\/.+\.pmtiles$/, "a published place's own DEM is a public archive");
+  for (const id of ["hk-central", "bern", "nyc-midtown"]) assert.match(placeById(id)!.flags!.dem!, /^https:\/\/.+\.pmtiles$/, "a published place's own DEM is a public archive");
   for (const p of PLACES) if (p.tour) {
     if (p.tour.startsWith("https://")) assert.match(p.tour, /^https:\/\/.+\.json$/, p.id); // a hosted, version-pinned script
     else assert.ok(existsSync(`demo/shots/${p.tour}.json`), p.tour);
@@ -19,7 +19,7 @@ test("the ledger: ids unique, a published place has a public address, a credit a
 });
 
 test("the site lists only published places; the dev page its local addresses", () => {
-  assert.deepEqual(Object.keys(tilesetUrls(true)).sort(), ["ahn-37hn1", "bern", "hk-central", "kawazu", "nagasaki", "numazu", "sasebo", "ueno-akiba"]);
+  assert.deepEqual(Object.keys(tilesetUrls(true)).sort(), ["ahn-37hn1", "bern", "hk-central", "kawazu", "nagasaki", "numazu", "nyc-midtown", "sasebo", "ueno-akiba"]);
   assert.equal(tilesetUrls(false)["sasebo"], "tiles/sasebo-32q/tilejson.json");
   assert.equal(tilesetUrls(true)["sasebo"], placeById("sasebo")!.url);
   assert.ok(tilesetUrls(false)["ahn-37hn1"] && tilesetUrls(false)["hk-central"]);
