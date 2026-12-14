@@ -14,11 +14,12 @@
  *   archive  demo/tiles/<name>/ (tiles, tilejson.json, manifest.json) and demo/tiles/dorayaki-<name>.pmtiles, written from the tile files on disk one at a
  *            time (src/pmtiles-file.ts, E022 step 4): memory does not grow with the size of the archive.
  * A finished scatter file or tile job leaves a marker, so a rerun with the same work directory skips it. The recipe comes from the
- * environment: DORAYAKI_COLOR_MATCH (E033: a color-match table, colors brought to its reference project at scatter), DORAYAKI_NOCOLOR (drop | sea[:r,g,b]: points under 3 m whose LAS color is exactly 65535 in all three channels have none), DORAYAKI_ADAPTIVE_LEVELS (required), _THICKNESS, _COLOR, _SPARSE, _SPARSE_SCALE, DORAYAKI_ZOOM_CELL_SCALE, _THICKNESS_SCALE, _COLOR_SCALE (E023), DORAYAKI_CLASS_PLANE,
+ * environment: DORAYAKI_COLOR_MATCH (E033: a color-match table, colors brought to its reference project at scatter), DORAYAKI_NOCOLOR (drop | sea[:r,g,b]: points under 3 m whose LAS color is exactly 65535 in all three channels have none), DORAYAKI_MIN_Z (metres: points below it are not used at all; off by default), DORAYAKI_BUILD_COMMIT (recorded in the archive's metadata), DORAYAKI_ADAPTIVE_LEVELS (required), _THICKNESS, _COLOR, _SPARSE, _SPARSE_SCALE, DORAYAKI_ZOOM_CELL_SCALE, _THICKNESS_SCALE, _COLOR_SCALE (E023), DORAYAKI_CLASS_PLANE,
  * DORAYAKI_TILE_COMPRESSION. The result does not depend on the number of workers (same bytes).
  * The work directory is removed at the end unless --keep is given.
  */
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,7 +30,7 @@ import { encodeClassPlane } from "../src/class-plane.js";
 import { parseZone, zoneToLatLng } from "../src/geodesy/transverse-mercator.js";
 import { TileFramer } from "../src/geodesy/tile-frame.js";
 import { PmtilesCompression, PmtilesTileType } from "../src/pmtiles.js";
-import { tilesetSummary } from "../src/tileset-metadata.js";
+import { tilesetProvenance, tilesetSummary, type ScatterRecord } from "../src/tileset-metadata.js";
 import { writePmtilesFile } from "../src/pmtiles-file.js";
 import { PLANE_CLASS_SLOTS, planeClassSlot, planeOpacityOf, planeSlotToCode } from "../src/pointcloud/class-slots.js";
 import { forEachLasRecord, parseLasHeader } from "../src/pointcloud/las.js";
@@ -62,6 +63,11 @@ const PYRAMID_TARGET = Number(process.env.DORAYAKI_PYRAMID_TARGET_SPLATS ?? 1600
 }
 const MIN_ZOOM = PYRAMID_ZOOMS.length > 0 ? PYRAMID_ZOOMS[PYRAMID_ZOOMS.length - 1]! : LOWER_ZOOMS.length > 0 ? LOWER_ZOOMS[LOWER_ZOOMS.length - 1]! : ZOOM;
 const classPlane = process.env.DORAYAKI_CLASS_PLANE === "1";
+/** Points below this height in metres are left out at scatter, the local ground of the color match included (returns from under the ground or the sea, as far as -10,000 m; one in a tile also widens the step of its quantized heights). */
+const minZ: number | undefined = process.env.DORAYAKI_MIN_Z ? Number(process.env.DORAYAKI_MIN_Z) : undefined;
+if (minZ !== undefined && !Number.isFinite(minZ)) throw new Error(`DORAYAKI_MIN_Z must be a number of metres, got ${process.env.DORAYAKI_MIN_Z}`);
+/** The first 16 hexadecimal digits of the SHA-256 of a file (or of several, one after another), for the archive's record of what it was made with. */
+const fileHash = (...paths: string[]): string => paths.reduce((h, path) => h.update(readFileSync(path)), createHash("sha256")).digest("hex").slice(0, 16);
 /** E033: a color-match table (`npm run color:stats`); each sheet's colors are brought to the reference project's as they are scattered. */
 const colorMatchTable: ColorMatchTable | undefined = process.env.DORAYAKI_COLOR_MATCH ? JSON.parse(readFileSync(process.env.DORAYAKI_COLOR_MATCH, "utf8")) as ColorMatchTable : undefined;
 /** No-color points (documents/operations.md): points whose LAS color is exactly white in all three channels (65535) have no color (the publisher fills missing orthophoto with it; some sheets are named `_nocolor`).
@@ -171,7 +177,7 @@ function scatterJob([work, fiArg, zoneArg, specArg]: string[]): void {
   const flush = (t: { buf: Uint8Array; n: number; path: string }) => { if (t.n > 0) appendFileSync(t.path, t.buf.subarray(0, t.n * SHARD_RECORD_BYTES)); t.n = 0; };
   const CHUNK = Math.floor(64_000_000 / header.recordLength);
   const buf = new Uint8Array(CHUNK * header.recordLength);
-  let done = 0, kept = 0, clamped = 0, dropped = 0, recolored = 0;
+  let done = 0, kept = 0, clamped = 0, dropped = 0, recolored = 0, belowMinZ = 0;
   const t0 = performance.now();
   const readChunk = (from: number, n: number): void => {
     const want = n * header.recordLength;
@@ -187,7 +193,7 @@ function scatterJob([work, fiArg, zoneArg, specArg]: string[]): void {
     for (let at = 0; at < header.count; at += CHUNK) {
       const n = Math.min(CHUNK, header.count - at);
       readChunk(at, n);
-      forEachLasRecord(buf, header, n, (e, nn, z, c, _r, _g, _b, returns) => { if (spec.keep(c, returns)) ground!.add(e, nn, z); });
+      forEachLasRecord(buf, header, n, (e, nn, z, c, _r, _g, _b, returns) => { if (spec.keep(c, returns) && !(minZ !== undefined && z < minZ)) ground!.add(e, nn, z); });
     }
     ground.finish();
   }
@@ -196,6 +202,7 @@ function scatterJob([work, fiArg, zoneArg, specArg]: string[]): void {
     readChunk(done, n);
     forEachLasRecord(buf, header, n, (e, nn, z, c, r16, g16, b16, returns) => {
       if (!spec.keep(c, returns)) return;
+      if (minZ !== undefined && z < minZ) { belowMinZ++; return; }
       let r = r16 >> 8, g = g16 >> 8, b = b16 >> 8;
       const uncolored = r16 === 65535 && g16 === 65535 && b16 === 65535;
       if (uncolored) {
@@ -226,7 +233,7 @@ function scatterJob([work, fiArg, zoneArg, specArg]: string[]): void {
   for (const t of perTile.values()) flush(t);
   const tiles: Record<string, number> = {};
   for (const [k, t] of perTile) tiles[k] = t.total;
-  writeFileSync(`${work}/scatter-${fi}.json`, JSON.stringify({ file: spec.path, points: header.count, kept, clamped, ...(noColor ? { noColor: noColor.mode, dropped, recolored } : {}), seconds: (performance.now() - t0) / 1000, tiles, ...(colorMatchTable ? { colorProject: project ?? null, colorMatched: !!match } : {}) }));
+  writeFileSync(`${work}/scatter-${fi}.json`, JSON.stringify({ file: spec.path, points: header.count, kept, clamped, ...(noColor ? { noColor: noColor.mode, dropped, recolored } : {}), ...(minZ !== undefined ? { minZ, belowMinZ } : {}), seconds: (performance.now() - t0) / 1000, tiles, ...(colorMatchTable ? { colorProject: project ?? null, colorMatched: !!match, colorTable: fileHash(process.env.DORAYAKI_COLOR_MATCH!) } : {}) }));
 }
 
 // ---------------------------------------------------------------------------------------------------------------- tile
@@ -354,7 +361,7 @@ async function orchestrate(argv: string[]): Promise<void> {
   // scatter
   await clock("scatter", () => runJobs(
     specs.flatMap((s, fi) => (existsSync(`${work}/scatter-${fi}.json`) ? [] : [["scatter", work, String(fi), zoneArg, s]])), workers));
-  const scatterStats = specs.map((_, fi) => JSON.parse(readFileSync(`${work}/scatter-${fi}.json`, "utf8")) as { points: number; kept: number; clamped: number; seconds: number });
+  const scatterStats = specs.map((_, fi) => JSON.parse(readFileSync(`${work}/scatter-${fi}.json`, "utf8")) as ScatterRecord & { points: number; kept: number; clamped: number; seconds: number });
   const shardBytes = scatterStats.reduce((n, s) => n + s.kept * SHARD_RECORD_BYTES, 0);
 
   // tile jobs, biggest first
@@ -472,7 +479,13 @@ async function orchestrate(argv: string[]): Promise<void> {
     })), {
       tileType: PmtilesTileType.Mlt, bounds, ...(gzipTiles ? { tileCompression: PmtilesCompression.Gzip } : {}), center: [origin.lng, origin.lat, ZOOM],
       internal: { compression: PmtilesCompression.Gzip, compress: (b) => new Uint8Array(gzipSync(b)) },
-      metadata: { name: manifest.name, attribution: manifest.attribution, dorayaki: tilesetSummary(manifest) },
+      metadata: {
+        name: manifest.name, attribution: manifest.attribution,
+        dorayaki: tilesetSummary(manifest, tilesetProvenance(scatterStats, {
+          builder: process.env.DORAYAKI_BUILD_COMMIT,
+          colorOffsets: colorOffsets ? fileHash(process.env.DORAYAKI_COLOR_OFFSETS!, `${dirname(process.env.DORAYAKI_COLOR_OFFSETS!)}/${colorOffsets.table.field.file}`) : undefined,
+        })),
+      },
     });
     console.log(JSON.stringify({
       ...stats, pmtilesBytes: archiveBytes, shardBytes, seconds: stage,

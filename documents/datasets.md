@@ -979,6 +979,29 @@ of stage 3b: 4,669 sheets. A new work area `nagasaki-s5` started as a copy-on-wr
   color above 3 m (some hillsides, e.g. 01KE5824), and the color table and E051 statistics, which still include the white points.
   Rollback copy: `data/d27/slim/dorayaki-nagasaki.pmtiles`.
 
+#### The whole prefecture: preparation (2026-12-13 to 14; not built yet, nothing uploaded)
+
+Goal (hfu, 2026-12-13): all of Nagasaki. 3,328 sheets more than stage 4: Goto, Shinkamigoto and Tsushima (2,989) and Iki (339),
+7,997 in all, in a new work area `nagasaki-full` on a second 2 TB disk. The stage 4 shards (from the work area of the served archive,
+`nagasaki-s6`) are linked in rather than copied; a sheet scattered again replaces its link with its own file. Iki's entries in the
+download index are paths without a file name, which the downloader had skipped.
+
+A review before the build (2026-12-14) found, over 7,477 zips' LAS headers: all LAS 1.2 point format 2, one LAS a zip, none empty;
+two sheets with a few hundred points or fewer far outside their sheet's box (01DD8842, 01JE8611). In samples of 10 sheets a project
+every point has class 1, so no class plane. About 150 sheets have points below -20 m (most in Tsushima), one a point at -10,000 m.
+No split sheets hidden from the index turned up around Goto and Shinkamigoto (50 candidate names, all 404). And the color statistics
+from 12 sheets a project moved by up to 8 in L and 7 in b against 96 sheets (48 against 96: mostly within 2). From this:
+
+- **Color table**: the old projects and the reference's statistics as in stage 4 (D28: stage 4 sheets keep their colors); Goto,
+  Shinkamigoto, Tsushima and Iki from 96 sheets each. The reference's own 12-sheet statistics stay as they were, though 96 sheets
+  differ from them by up to 3.3 in L: changing them would recolor every old sheet.
+- **Points below -30 m are left out** (`DORAYAKI_MIN_Z=-30`; dry docks, about -15 m, stay).
+- **The white sea, everywhere the same**: the 1,127 sheets of stage 4 with fewer than 1,000 colorless points under 3 m, left as they
+  were on 2026-12-08, are scattered again with `DORAYAKI_NOCOLOR=drop`; so are the 26 old sheets with points below -30 m (11 are
+  both) and all the new sheets: 4,470 in all. The other 3,527 sheets keep their shards from stage 4.
+- The archive's metadata records the rules (documents/build.md), and the gather's memory limit is 6 GB.
+- The build stops after the E051 color offsets, for a look at their measures and a preview before the tiles.
+
 ## Tokyo: Ueno to Akihabara (2026-12-06, `?v=20261206c`)
 
 Tokyo's 23-ward point cloud (東京都デジタルツイン実現プロジェクト 区部点群データ, the 2024 release, airborne `lp`; CC BY on the dataset page

@@ -409,3 +409,16 @@ regional field (`export.py [strength]`), and writes `color-offsets.json` with `c
 for its local ground, then adding the sheet's offset and the field to every point. Sheets are addressed by their shard index, so a
 table belongs to one codes list; clear `done/` to rebuild a work area with it. `E051_DIR`, `E051_SHARDS` and `E051_CODES` say where they
 read and write (the defaults are the first run; up to 8,192 sheets). Measurements: EXPERIMENTS.md E051.
+
+## What is left out at scatter, and what the archive records (2026-12-14)
+
+- `DORAYAKI_NOCOLOR=drop` leaves out points with no color (65535 in all three channels) under 3 m (documents/datasets.md, stage 4).
+- `DORAYAKI_MIN_Z=<metres>` leaves out every point below that height, from the color match's local ground too. Airborne surveys carry
+  a few returns far under the ground or the sea (Nagasaki: down to -10,000 m); besides the splat in the wrong place, one widens the
+  step of the tile's quantized heights (14 bits over the block's range: about 0.6 m for that sheet's tiles). Each scatter record says how
+  many points it dropped.
+- The archive's metadata has `dorayaki.provenance`: the commit of the build that wrote the archive (`DORAYAKI_BUILD_COMMIT`, set by
+  `produce:opennagasaki`; `+` if the sources differed from it; scatter records carry no commit), the number of input files by the rules they were scattered with (no-color rule, height limit,
+  SHA-256 of the color-match table), the points dropped, and one SHA-256 of the color offsets (table and field file). A file scattered by an older builder
+  has no record of its table or rules and is counted as such (an entry without those fields). It stays a few hundred bytes.
+
