@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Dorayaki: EqualTiles experiment</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="/node_modules/maplibre-gl/dist/maplibre-gl.css" />
+    <script type="importmap">
+      { "imports": { "maplibre-gl": "/node_modules/maplibre-gl/dist/maplibre-gl.mjs" } }
+    </script>
+    <style>
+      html, body, #map { margin: 0; height: 100%; }
+      #label { position: absolute; top: 8px; left: 8px; z-index: 1; padding: 4px 8px; background: #000a; color: #fff; font: 13px system-ui; }
+    </style>
+  </head>
+  <body>
+    <div id="map"></div>
+    <div id="label">loading</div>
+    <script type="module" src="/demo/build/equaltiles.js"></script>
+  </body>
+</html>

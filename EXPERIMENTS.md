@@ -4176,3 +4176,38 @@ on it**, in the overlapping feathered rims. That this shows as popping while mov
 Open for hfu. Proposed: do not adopt the stochastic look. If a cheaper moving frame is wanted, draw flat while `moving` and the chosen look
 when settled (E065 proposal 3; the viewer already computes the state with `?cover=`). For the soft look's order dependence, either keep the
 tiles in a stable order in the layer (a few lines, changes today's rims once) or let the surface look replace it.
+
+## E069: the same Surfel Blocks on EqualTiles (HEALPix) tiles, stage 1 (2026-12-15)
+
+### Question
+Does "horizontal addressing uses tiles, tile contents use surfels" hold when the tiles are not Web Mercator squares? Can version 6 blocks be
+carried unchanged on EqualTiles (equal-area HEALPix face tiles, spec 0.1 draft) and drawn on the ordinary map?
+
+### Method
+One 2017 NYC lidar tile of Midtown (13,307,958 points, colored from the 2018 orthoimagery; a local build, not published). The z17 build of
+it (16 tiles) against order 15 (`npm run equaltiles:build`), the same merge rule and voxel edge (0.905 m), the per-tile splat target and cap
+scaled by tile area. A block's x, y become the tile-local face coordinates; the placement is a 2 x 2 matrix per tile
+(`src/equaltiles/frame.ts`), for which the shader takes a matrix where it took the tile width. `demo/equaltiles.html?set=hp|z17` loads every
+tile of a set: no selection, no lower orders, no PMTiles. The HEALPix index math is EqualTiles' own (MIT), copied.
+
+### Measurements
+
+| | z17 (Web Mercator) | EqualTiles order 15 |
+| --- | ---: | ---: |
+| tiles | 16 | 24 |
+| splats | 1,266,325 | 1,248,593 |
+| bytes | 15,197,148 | 14,984,267 |
+
+- The affine frame is within 4 mm of the exact projection at the tile corners.
+- Height grids of the two sets (0.5 m cells, shifts of up to 2 m in 0.5 m steps): the best shift is zero. Mean height difference there
+  2.2 m (differences capped at 10 m), from the different voxel grids in a city of vertical faces; at a 0.5 m shift 3.7 m.
+- Seen from the same cameras, no difference was found by eye.
+
+### Observations
+- The block format did not change.
+- At this latitude a tile is not square on the ground: a parallelogram with edges about 34° either side of north.
+- One small area shows nothing about what equal area would give (world coverage, high latitudes): sizes are as expected equal.
+- Not done: tile selection, lower orders, PMTiles per face, several faces, the class plane, the main viewer.
+
+### Decision
+Stage 1 is kept as an experiment. Stage 2 (selection, lower orders) is for the owner to decide.

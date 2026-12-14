@@ -209,6 +209,7 @@ npm run demo:tile   # write demo tiles (demo/tiles/{bridge,overhang,boundary,toy
 npm run demo:build  # demo:tile + esbuild bundle of demo/src/main.ts
 npm run demo        # demo:tile + bundle + serve http://127.0.0.1:8000/demo/
 npm run site        # rebuild the GitHub Pages site in docs/ (commit the output)
+npm run equaltiles:build -- <file.las> <utm zone> <out dir> [order 15] [cell metres]   # E069 (experiment): the splats of a LAS file on EqualTiles (HEALPix face) tiles, finest order only; drawn by demo/equaltiles.html (?set=hp|z17)
 npm run measure:codec     # encode/decode timing in Node (bridge, Numazu tiles)
 npm run measure:quality -- <tileset dir> <ref zoom> <cand zoom|mixed> [<cand dir>] [--views lng,lat,zoom,bearing,pitch;...] [--out dir]  # E012: software-render both from fixed cameras, print holes/color/depth differences, optional PNGs
 npm run color:stats -- <index.json> <zips dir> <out.json> [--reference sasebo-si_saza-chou] [--per-project 12] [--extend <table.json>] [--projects a,b] [--min-mb 20] [--max-mb 300]   # E033: per-project Lab statistics by height class from sampled sheets, and the sheet-to-project map: the table DORAYAKI_COLOR_MATCH takes; E045: --extend keeps a table's projects as they are and adds the missing ones (a new stage), --max-mb 500 for the dense 2022 projects (Nagayo, Nagasaki city)
@@ -246,6 +247,7 @@ Current repository structure:
 
 ```text
 src/surfel-block.ts          Surfel Block encoder/decoder, version 6 only (12-byte bit-packed records; documents/format.md)
+src/equaltiles/              E069: the tile frame shared by builder and viewer; healpix.ts copied from EqualTiles (MIT, do not edit)
 src/splat.ts                 splat geometry: rotations, disc <-> splat conversions
 src/mlt-frame.ts             experimental MLT frame wrapper (tags 0xD0 surfel block, 0xD1 class plane)
 src/class-plane.ts           class plane: one class code per splat beside the block
