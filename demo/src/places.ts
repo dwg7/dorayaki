@@ -150,6 +150,24 @@ export const PLACES: readonly Place[] = [
     flags: { ...AREA, dem: "tiles/dorayaki-hk-central-dtm.pmtiles" },
   },
   {
+    id: "nyc-midtown", title: "nyc-midtown", group: "world", published: false, dev: "tiles/nyc-midtown-un/tilejson.json",
+    summary: "A local or test build (nine 2017 NYC lidar tiles of Midtown East, colored from the 2018 orthoimagery).", attribution: "",
+    startView: { center: [-73.9755, 40.7490], zoom: 15.6, bearing: 29, pitch: 62 },
+    flags: { ...AREA, dem: "tiles/nyc-midtown-un-dtm/{z}/{x}/{y}.png", demmaxzoom: "16" },
+  },
+  {
+    id: "nyc-midtown-base", title: "nyc-midtown-base", group: "world", published: false, dev: "tiles/nyc-midtown/tilejson.json",
+    summary: "A local or test build (one Midtown tile, the standard recipe).", attribution: "",
+    startView: { center: [-73.9838, 40.7535], zoom: 17.4, bearing: 29, pitch: 55 },
+    flags: { ...AREA, dem: "tiles/nyc-midtown-dtm/{z}/{x}/{y}.png", demmaxzoom: "16" },
+  },
+  {
+    id: "nyc-midtown-fine", title: "nyc-midtown-fine", group: "world", published: false, dev: "tiles/nyc-midtown-fine2/tilejson.json",
+    summary: "A local or test build (one Midtown tile, finer z17).", attribution: "",
+    startView: { center: [-73.9838, 40.7535], zoom: 17.4, bearing: 29, pitch: 55 },
+    flags: { ...AREA, dem: "tiles/nyc-midtown-dtm/{z}/{x}/{y}.png", demmaxzoom: "16" },
+  },
+  {
     id: "bern-class", title: "bern-class", group: "world", published: false, dev: "tiles/bern-class/tilejson.json",
     summary: "A local or test build (E062: one swissSURFACE3D sheet of Bern, colored by point class).", attribution: "",
     flags: { ...AREA, dem: "tiles/bern-dem/{z}/{x}/{y}.png", demmaxzoom: "16" },
