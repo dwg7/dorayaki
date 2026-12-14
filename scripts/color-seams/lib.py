@@ -27,6 +27,8 @@ def load_tile(x,y,every=1):
             a=np.fromfile(f'{d}/{f}',dtype=DT)
             if every>1: a=np.array(a[::every])
             recs.append(a); ids.append(np.full(len(a),int(f[:-4]),np.int32))
+    # a tile folder may hold no record (every point of it left out at scatter)
+    if not recs: return np.empty(0,DT), np.empty(0,np.int32)
     return np.concatenate(recs), np.concatenate(ids)
 def above_ground(a,w):
     n=int(w)+2
