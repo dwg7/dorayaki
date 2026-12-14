@@ -53,6 +53,11 @@ const HONG_KONG = `Source: 2020 airborne LiDAR data (points) and its digital ter
 /** documents/world.md, "Publishing Bern" (2026-12-06), the same text as in the upload copies' metadata. */
 const BERN = 'Source: <a href="https://www.swisstopo.admin.ch/">©swisstopo</a> (swissSURFACE3D 2023 lidar, SWISSIMAGE 2024 orthophoto; <a href="https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices">terms</a>) · colored from the orthophoto, reprojected and converted to Gaussian splat and terrain tiles by <a href="https://github.com/dwg7/dorayaki">Dorayaki</a>, an experiment, whose own contribution is <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>';
 
+/** documents/world.md, "Publishing New York" (2026-12-15), the same sources as in the upload copies' metadata. */
+const NEW_YORK = `Points: 2017 NYC Topobathymetric LiDAR, City of New York (${link("https://opendata.cityofnewyork.us/", "NYC Open Data")}) · colors: ${link("https://gis.ny.gov/orthoimagery", "New York State Orthoimagery Program")}, spring 2018 (NYS ITS Geospatial Services); ` +
+  `aerial imagery of the City of New York, ${link("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0")} per ${link("https://github.com/CityOfNewYork/nyc-geo-metadata/blob/main/Metadata/Metadata_AerialImagery.md", "its metadata")} · ` +
+  `colored, reprojected and converted to Gaussian splat and terrain tiles by ${link("https://github.com/dwg7/dorayaki", "Dorayaki")}, an experiment, whose own contribution is ${link("https://creativecommons.org/publicdomain/zero/1.0/", "CC0 1.0")}`;
+
 export const PLACES: readonly Place[] = [
   {
     id: "nagasaki", title: "Nagasaki", group: "japan", published: true,
@@ -124,6 +129,17 @@ export const PLACES: readonly Place[] = [
       "the ground is drawn flat at 530 m. Not for surveying or navigation.",
     flags: { ...AREA, dem: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-bern-2600-1199-dtm.pmtiles" },
   },
+  {
+    id: "nyc-midtown", title: "New York Midtown", group: "world", published: true,
+    // Source Cooperative, read straight from the archives (E052); the dev page keeps the local build.
+    url: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-nyc-midtown.pmtiles", dev: "tiles/nyc-midtown-un/tilejson.json",
+    summary: "Midtown East, Manhattan, out to the United Nations headquarters: nine tiles of the city's 2017 airborne lidar, an experiment.",
+    attribution: NEW_YORK,
+    startView: { center: [-73.9755, 40.749], zoom: 15.6, bearing: 29, pitch: 62 },
+    note: "The colors come from aerial photographs taken a year after the laser scan; walls are thinly sampled and speckled. " +
+      "Outside these nine tiles there is no data. Not for surveying or navigation.",
+    flags: { ...AREA, dem: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-nyc-midtown-dtm.pmtiles" },
+  },
   // Published from a host of the author's own (documents/datasets.md); the dev page keeps the local build.
   {
     id: "ueno-akiba", title: "Ueno to Akihabara", group: "japan", published: true,
@@ -148,12 +164,6 @@ export const PLACES: readonly Place[] = [
     id: "hk-central-pmtiles", title: "hk-central-pmtiles", group: "world", published: false, dev: "tiles/dorayaki-hk-central.pmtiles",
     summary: "A local or test build.", attribution: "", note: "Colors are placeholders by point class, not photographed.",
     flags: { ...AREA, dem: "tiles/dorayaki-hk-central-dtm.pmtiles" },
-  },
-  {
-    id: "nyc-midtown", title: "nyc-midtown", group: "world", published: false, dev: "tiles/nyc-midtown-un/tilejson.json",
-    summary: "A local or test build (nine 2017 NYC lidar tiles of Midtown East, colored from the 2018 orthoimagery).", attribution: "",
-    startView: { center: [-73.9755, 40.7490], zoom: 15.6, bearing: 29, pitch: 62 },
-    flags: { ...AREA, dem: "tiles/nyc-midtown-un-dtm/{z}/{x}/{y}.png", demmaxzoom: "16" },
   },
   {
     id: "nyc-midtown-base", title: "nyc-midtown-base", group: "world", published: false, dev: "tiles/nyc-midtown/tilejson.json",

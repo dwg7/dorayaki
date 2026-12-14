@@ -445,3 +445,26 @@ pdal pipeline /Volumes/dorayaki/data/world/swisssurface3d-2615-1176/color.json
 - Hyogo: <https://web.pref.hyogo.lg.jp/kk26/hyogo-geo.html>, <https://web.pref.hyogo.lg.jp/kk26/3dgeo.html>; PLATEAU: <https://www.mlit.go.jp/plateau/open-data/>
 - Claimed only (search summaries): Denmark (Aalborg working paper, LAStools list), Environment Agency (data.gov.uk), PNOA (datos.gob.es, IDEE slides, REDIAM),
   ELVIS (NSW product specification, ACT planning page), Tokyo (metro.tokyo.lg.jp press releases).
+
+## Publishing New York: terms, attribution and the files (2026-12-15; published)
+
+**State**: on Source Cooperative (`https://data.source.coop/smartmaps/foil4gr1/dorayaki/`, `dorayaki-nyc-midtown.pmtiles` 114,903,600 B and
+`dorayaki-nyc-midtown-dtm.pmtiles` 6,757,269 B), uploaded with the owner's go. Served sizes and ETags equal the local upload copies.
+
+**What it is**: nine tiles of the 2017 NYC Topobathymetric LiDAR (Midtown East, Manhattan), colored from the spring 2018 orthoimagery
+fetched from the New York State image server.
+
+**Terms, as read on 2026-12-15** (they do not all agree):
+
+- Points: NYC Open Data. The city's Open Data Law (Admin. Code 23-502) asks for public data sets without license requirements or
+  restrictions on use (read from a search result, not the current code text). The LiDAR's own metadata states only public access.
+- Colors: the city's [aerial imagery metadata](https://github.com/CityOfNewYork/nyc-geo-metadata/blob/main/Metadata/Metadata_AerialImagery.md)
+  states CC BY 4.0, lists the 2018 flight and names the state program as its source.
+- The state's [orthoimagery FAQ](https://gis.ny.gov/orthoimagery-faqs) and image service state no terms. The city's own 2018 tile service
+  points to the NYC.gov Terms of Use ("All rights are reserved"). That the city's and the state's 2018 images are one flight is likely, not
+  stated.
+
+**Decision** (owner): publish on the basis of the city metadata's CC BY 4.0, crediting both the state and the city. No inquiry was sent to
+either. Our own contribution is CC0 1.0, which does not waive the sources' terms.
+
+**Attribution to display**: as in the archive's metadata and `NEW_YORK` in `demo/src/places.ts`.
