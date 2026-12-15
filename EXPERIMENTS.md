@@ -4314,3 +4314,13 @@ The viewer reads both through local places (`sasebo2`, `sasebo2-hpx`, uncommitte
 
 ### Decision
 Proposed for the owner: keep the builder change; orders 9 to 15 behave as at Midtown. Whether and how to add distant tiles under order 9 (a per-splat exact placement) is open, to be decided after this trial.
+
+## E073: distant orders (5 to 8) by exact placement below order 13
+
+Question: can EqualTiles carry distant tiles (z/x/y zooms 6 to 10) if the points are built again for each order? The flat 2 x 2 frame of a tile is off by 0.8 px at order 8, 3.3 px at order 6 and 7 px at order 5 (tile corners, Sasebo), which was why E070 stopped at order 9.
+
+Change (`scripts/equaltiles-build.ts`, `src/equaltiles/frame.ts`): below order 13 (`EXACT_BELOW`) a point is placed by the exact projection (`exactMetres`) before the frame's inverse is applied, so the viewer's affine map returns the exact position. Inside the tile the error is 0 (p95 = 0 down to order 4); only a band at the edge remains, where the position falls outside [0,1) and is clamped (largest at Sasebo: 0.5 px order 8, 0.85 px order 7, 1.7 px order 6, 5.1 px order 5, 9.8 px order 4). Test: `test/equaltiles-frame.test.ts` (368 pass).
+
+Trial: the two Sasebo sheets (13,809,467 points), orders 15 to 5, `DORAYAKI_NOCOLOR=drop`, low priority: 93 tiles, 32,064,632 B, no error. Orders 5 to 8 add 4 tiles of 70, 155, 419 and 1,235 B (2, 9, 31, 99 splats); order 9 5,195 B. Orders 9 to 15 are the same as in E072. The viewer (`?fixture=sasebo2-hpx`, zoom 7 to 17) draws the area at zoom 11.5.
+
+Open: the lowest order worth building (6 or 5; the edge band), building low orders from the children's splats (D30) instead of reading all points again for each order, an area of more than two sheets (after the Nagasaki build; memory), the distant-tile policy for the whole prefecture.
