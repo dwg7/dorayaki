@@ -24,9 +24,11 @@ import { readLas } from "../src/pointcloud/las.js";
 import { VoxelAccumulator } from "../src/pointcloud/voxel-accumulator.js";
 import { adaptiveGaussians } from "../src/pointcloud/adaptive.js";
 import { keepLargest, memberOf, mergeMembers } from "../src/pointcloud/pyramid.js";
+import { colorMatcher, GroundGrid, sheetCode, sheetProject, type ColorMatchTable } from "../src/pointcloud/color-match.js";
+import { colorOffsetter, type ColorOffsetTable } from "../src/pointcloud/color-offsets.js";
 import { zoneToLatLng, type Zone } from "../src/geodesy/transverse-mercator.js";
 import { EARTH_CIRCUMFERENCE_METRES } from "../src/tile-geometry.js";
-import { exactMetres, frameError, hpxFrame, metresToUv, uvToMetres } from "../src/equaltiles/frame.js";
+import { exactMetres, frameError, hpxFrame, lngLatToMercator, metresToUv, uvToMetres } from "../src/equaltiles/frame.js";
 import { lonLatToXYF } from "../src/equaltiles/healpix.js";
 import { faceFileName, healpixMetadata, makeCatalog, type CatalogFace } from "../src/equaltiles/catalog.js";
 import { writePmtilesFile } from "../src/pmtiles-file.js";
@@ -37,6 +39,15 @@ if (!inputs || !zoneName || !out || !name) throw new Error("usage: equaltiles-bu
 const zone: Zone = Number.isFinite(Number(zoneName)) ? Number(zoneName) : zoneName;
 const dropNoColor = process.env.DORAYAKI_NOCOLOR === "drop";
 if (process.env.DORAYAKI_NOCOLOR && !dropNoColor) throw new Error("DORAYAKI_NOCOLOR: only drop is implemented here");
+/** E074: the color work of build:tiled at scatter: DORAYAKI_COLOR_MATCH (E033), then DORAYAKI_COLOR_OFFSETS (E051) with DORAYAKI_COLOR_CODES (the build's list of sheet codes, one a line: a sheet's index in the table). */
+const colorMatchTable: ColorMatchTable | undefined = process.env.DORAYAKI_COLOR_MATCH ? JSON.parse(readFileSync(process.env.DORAYAKI_COLOR_MATCH, "utf8")) as ColorMatchTable : undefined;
+const colorOffsets = process.env.DORAYAKI_COLOR_OFFSETS ? ((path) => {
+  const table = JSON.parse(readFileSync(path, "utf8")) as ColorOffsetTable;
+  const bytes = readFileSync(`${path.replace(/[^/]*$/, "")}${table.field.file}`);
+  return { table, field: new Int8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength) };
+})(process.env.DORAYAKI_COLOR_OFFSETS) : undefined;
+const sheetCodes = process.env.DORAYAKI_COLOR_CODES ? readFileSync(process.env.DORAYAKI_COLOR_CODES, "utf8").split("\n").map((l) => l.trim()).filter((l) => l !== "") : [];
+if (colorOffsets && sheetCodes.length === 0) throw new Error("DORAYAKI_COLOR_OFFSETS needs DORAYAKI_COLOR_CODES");
 const ORDER = 15;
 const EXACT_BELOW = 13;
 const minOrder = Number(minOrderArg ?? 9);
@@ -63,11 +74,36 @@ for (const input of inputs.split(",")) {
   let dropped = 0;
   const chunks = new Map<string, number[]>();
   const fu = new Float64Array(las.count), fv = new Float64Array(las.count);
+  const cr = new Uint8Array(las.count * 3);
+  // E033, E051: the sheet's project's colors brought to the reference project's by height class, then the sheet's offset and the regional field.
+  const project = colorMatchTable ? sheetProject(input, colorMatchTable) : undefined;
+  const match = colorMatchTable ? colorMatcher(colorMatchTable, project) : undefined;
+  const sheetIndex2 = colorOffsets ? sheetCodes.indexOf(sheetCode(input)) : -1;
+  if (colorOffsets && sheetIndex2 < 0) throw new Error(`${input}: not in ${process.env.DORAYAKI_COLOR_CODES}`);
+  let ground: GroundGrid | undefined;
+  if (match || colorOffsets) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < las.count; i++) { x0 = Math.min(x0, las.x[i]!); x1 = Math.max(x1, las.x[i]!); y0 = Math.min(y0, las.y[i]!); y1 = Math.max(y1, las.y[i]!); }
+    ground = new GroundGrid(x0, y0, x1, y1);
+    for (let i = 0; i < las.count; i++) ground.add(las.x[i]!, las.y[i]!, las.z[i]!);
+    ground.finish();
+  }
+  let offsetAt: { tx: number; ty: number; f: ReturnType<typeof colorOffsetter> } | undefined;
   for (let i = 0; i < las.count; i++) {
     if (dropNoColor && las.z[i]! < 3 && las.rgb[i * 3] === 65535 && las.rgb[i * 3 + 1] === 65535 && las.rgb[i * 3 + 2] === 65535) { dropped++; continue; }
     const g = zoneToLatLng(zone, las.y[i]!, las.x[i]!);
     bounds[0] = Math.min(bounds[0], g.lng); bounds[1] = Math.min(bounds[1], g.lat);
     bounds[2] = Math.max(bounds[2], g.lng); bounds[3] = Math.max(bounds[3], g.lat);
+    let r = las.rgb[i * 3]! >> 8, gg = las.rgb[i * 3 + 1]! >> 8, b = las.rgb[i * 3 + 2]! >> 8;
+    const above = ground ? ground.above(las.x[i]!, las.y[i]!, las.z[i]!) : 0;
+    if (match) [r, gg, b] = match(r, gg, b, above);
+    if (colorOffsets) {
+      const [mx, my] = lngLatToMercator(g.lng, g.lat);
+      const fx = mx * 2 ** 17, fy = my * 2 ** 17, tx = Math.floor(fx), ty = Math.floor(fy);
+      if (!offsetAt || offsetAt.tx !== tx || offsetAt.ty !== ty) offsetAt = { tx, ty, f: colorOffsetter(colorOffsets.table, colorOffsets.field, tx, ty, 1) };
+      [r, gg, b] = offsetAt.f(sheetIndex2, fx - tx, fy - ty, above, r, gg, b);
+    }
+    cr[i * 3] = r; cr[i * 3 + 1] = gg; cr[i * 3 + 2] = b;
     const p = lonLatToXYF(g.lng, g.lat);
     const ix = Math.min(N - 1, Math.floor(p.x * N)), iy = Math.min(N - 1, Math.floor(p.y * N));
     const key = `${p.face}_${ix}_${iy}`;
@@ -84,7 +120,7 @@ for (const input of inputs.split(",")) {
       buf.writeFloatLE(fu[i]!, o);
       buf.writeFloatLE(fv[i]!, o + 4);
       buf.writeFloatLE(las.z[i]!, o + 8);
-      for (let c = 0; c < 3; c++) buf[o + 12 + c] = las.rgb![i * 3 + c]! >> 8;
+      for (let c = 0; c < 3; c++) buf[o + 12 + c] = cr[i * 3 + c]!;
     });
     appendFileSync(`${work}/${key}`, buf);
   }
