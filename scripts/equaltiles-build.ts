@@ -16,7 +16,7 @@
  * follow, is taken at the centre latitude of the points (`DORAYAKI_Z17_WIDTH` sets it in metres: 231.66623 is the Midtown value of E069 and E070).
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { gzipSync } from "node:zlib";
+import { crc32, gzipSync } from "node:zlib";
 import { decodeSurfelBlock, encodeSurfelBlock, type Splat } from "../src/surfel-block.js";
 import { extractSurfelBlocks, wrapSurfelBlock } from "../src/mlt-frame.js";
 import { splatOfGaussian, type Gaussian } from "../src/gaussian/to-surfels.js";
@@ -70,6 +70,21 @@ const [SLICE, SLICES] = (process.env.EQ_SLICE ?? "0/1").split("/").map(Number) a
 const work = process.env.EQ_WORK ?? `${out}/.shards`;
 if (PHASE === "all") rmSync(work, { recursive: true, force: true });
 mkdirSync(`${work}/.done`, { recursive: true });
+// DORAYAKI_SHARD_HASH=1: each shard file ends in the CRC-32 of its records, and the tile jobs check it: a disk that returns other bytes without an error
+// stops the build instead of going into the tiles. It does not see an error made before the hash (reading the LAS, computing the records).
+const SHARD_HASH = process.env.DORAYAKI_SHARD_HASH === "1";
+const HASH_BYTES = 4;
+/** The records of a shard file, checked against its trailing hash if it has one (or must have one). */
+function readShard(path: string): Buffer {
+  const file = readFileSync(path);
+  const body = file.length - HASH_BYTES;
+  if (body >= 0 && body % RECORD === 0) {
+    if (crc32(file.subarray(0, body)) !== file.readUInt32LE(body)) throw new Error(`${path}: the records do not match their hash`);
+    return file.subarray(0, body);
+  }
+  if (SHARD_HASH || file.length % RECORD !== 0) throw new Error(`${path}: not a whole shard file (${file.length} bytes)`);
+  return file;
+}
 const baseOf = (input: string): string => input.replace(/^.*\//, "").replace(/\.las$/i, "");
 if (PHASE === "all" || PHASE === "scatter") for (const input of inputs.split(",")) {
   const doneFile = `${work}/.done/${baseOf(input)}.json`;
@@ -129,7 +144,12 @@ if (PHASE === "all" || PHASE === "scatter") for (const input of inputs.split(","
       for (let c = 0; c < 3; c++) buf[o + 12 + c] = cr[i * 3 + c]!;
     });
     mkdirSync(`${work}/${key}`, { recursive: true });
-    writeFileSync(`${work}/${key}/${baseOf(input)}.bin`, buf);
+    const path = `${work}/${key}/${baseOf(input)}.bin`;
+    if (SHARD_HASH) {
+      const hash = Buffer.alloc(HASH_BYTES);
+      hash.writeUInt32LE(crc32(buf), 0);
+      writeFileSync(path, Buffer.concat([buf, hash]));
+    } else writeFileSync(path, buf);
   }
   writeFileSync(doneFile, JSON.stringify({ input, points: las.count - dropped, dropped, bounds }));
   console.error(`scattered ${input}: ${las.count - dropped} points${dropNoColor ? ` (${dropped} without color left out)` : ""}`);
@@ -173,7 +193,7 @@ function buildTile(order: number, face: number, ix: number, iy: number, under: r
   const acc = new VoxelAccumulator(CELL * k, 16, 0);
   for (const s of under) {
     const dx = s.ix - ix * k, dy = s.iy - iy * k;
-    for (const file of s.files) for (let buf = readFileSync(`${work}/${s.key}/${file}`), o = 0; o < buf.length; o += RECORD) {
+    for (const file of s.files) for (let buf = readShard(`${work}/${s.key}/${file}`), o = 0; o < buf.length; o += RECORD) {
       const pu = (dx + buf.readFloatLE(o)) / k, pv = (dy + buf.readFloatLE(o + 4)) / k;
       const [east, south] = exact ? exactMetres(addr, frame, pu, pv) : uvToMetres(frame, pu, pv);
       acc.add(east, -south, buf.readFloatLE(o + 8), buf[o + 12]! / 255, buf[o + 13]! / 255, buf[o + 14]! / 255, -1);
