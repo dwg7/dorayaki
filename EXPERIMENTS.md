@@ -4336,3 +4336,10 @@ Two Sasebo sheets, orders 15 to 5 (`DORAYAKI_PYRAMID_BELOW=13`): 93 tiles, 32,16
 Ten sheets around Sasebo (01JE3511 to 3514, 3521 to 3523, 3531 to 3533; 86,131,718 points), orders 15 to 5, color work on, low priority beside the Nagasaki build: 634 s, 1.1 GB peak, 375 tiles, 189,531,510 B; order 15: 240 tiles, 151 MB, largest tile 1.2 MB. Orders 5 to 9: 2, 2, 3, 3, 3 tiles.
 
 Not yet: a view of the distant orders against z/x/y, the class plane, the whole prefecture (one face, 80 k tiles at order 15; the scatter reads each LAS whole), hosting.
+
+## E075: the EqualTiles builder in phases, for the whole prefecture
+
+`scripts/equaltiles-build.ts` takes `EQ_PHASE`: `scatter` (the inputs into shards, `<work>/<face_ix_iy>/<sheet>.bin`, a marker in `<work>/.done` per sheet; restartable, several processes on different sheets), `tiles` (`EQ_SLICE=i/n`: the orders from `DORAYAKI_PYRAMID_BELOW` (13) up, the groups of order 13 tiles dealt to n processes) and `pyramid` (the lower orders from the children's splats, the archive); `all` (default) runs them in one process as before. `scripts/ops/equaltiles-full.sh scatter|tiles|pyramid` runs the phases over a codes file (the Nagasaki build's, `<CODE>-<project>` entries from zips-hidden/): a sheet is unzipped, scattered and its LAS removed, `LANES` at a time; nothing is uploaded.
+
+Check: the two Sasebo sheets in phases (scatter, two tile slices, pyramid) give the same archive as in one process (32,064,209 B against 32,064,208 B; the 1 B is the metadata). Three sheets (21,455,700 points) through the script, two lanes and two slices, low priority: scatter 40 s, tiles 71 s, pyramid 3 s; 158 tiles, 49,076,537 B.
+Not run: the whole prefecture (after the Nagasaki z/x/y build; it needs the zips under `on/zips`, the E051 tables and about 15 B a point of shards on the big disk).
