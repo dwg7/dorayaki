@@ -136,6 +136,9 @@ export const PLACES: readonly Place[] = [
     summary: "Midtown East, Manhattan, out to the United Nations headquarters: nine tiles of the city's 2017 airborne lidar, an experiment.",
     attribution: NEW_YORK,
     startView: { center: [-73.9755, 40.749], zoom: 15.6, bearing: 29, pitch: 62 },
+    // The road-level tour (michiyuki's examples/nyc-1st-avenue, 221 s): north up 1st Avenue at 3 m over the road, past the United Nations.
+    // The script is a release of dwg7/michiyuki-tours: the same URL plays in michiyuki's demo.
+    tour: "https://dwg7.unopengis.org/michiyuki-tours/tours/nyc-1st-avenue/2026-12-15.1/shots.json", tourLabel: "Play the tour: 1st Avenue at a driver's height (221 s)",
     note: "The colors come from aerial photographs taken a year after the laser scan; walls are thinly sampled and speckled. " +
       "Outside these nine tiles there is no data. Not for surveying or navigation.",
     flags: { ...AREA, fixtures: "0", dem: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-nyc-midtown-dtm.pmtiles" },
