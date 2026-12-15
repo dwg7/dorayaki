@@ -175,6 +175,8 @@ export const PLACES: readonly Place[] = [
     summary: "The same nine Midtown tiles as above, carried on EqualTiles (equal-area HEALPix tiles, orders 9 to 15) instead of Web Mercator tiles: an experiment.",
     attribution: NEW_YORK,
     startView: { center: [-73.9755, 40.749], zoom: 15.6, bearing: 29, pitch: 62 },
+    // The same tour as New York Midtown (the script is a release of dwg7/michiyuki-tours), for comparing the two tilings.
+    tour: "https://dwg7.unopengis.org/michiyuki-tours/tours/nyc-1st-avenue/2026-12-15.1/shots.json", tourLabel: "Play the tour: 1st Avenue at a driver's height (221 s)",
     note: "Same data and colors as New York Midtown; below about zoom 11 nothing is added. Not for surveying or navigation.",
     flags: { ...AREA, fixtures: "0", dem: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-nyc-midtown-dtm.pmtiles" },
   },
