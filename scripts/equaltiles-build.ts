@@ -7,9 +7,10 @@
  * Writes <out>/{order}/{face}/{ix}/{iy}.mlt, <out>/finest.json (the finest order's tiles), <out>/face{f}.pmtiles and
  * <out>/index.json (the catalog of EqualTiles SPEC.md, which the viewer opens). The points are first scattered to one shard per finest tile; a tile of any order is then
  * built from the shards under it, so memory follows voxels, not points. The merge recipe is the Midtown z17 build's: the voxel edge doubles
- * per order down, and the splat target and the z17 cap are scaled by the tile's area. Below the finest order 9 the flat per-tile frame
- * would be off by more than a pixel (src/equaltiles/frame.ts), so lower orders are not built.
+ * per order down, and the splat target and the z17 cap are scaled by the tile's area. With the flat per-tile frame alone (src/equaltiles/frame.ts)
+ * orders under 9 would be off by more than a pixel at a tile corner: from order 12 down (E073) positions go through the exact projection first.
  *
+ * Below order 13 (`EXACT_BELOW`) a point is placed by the exact projection, not by the tile's flat frame (E073), so orders under 9 can be built (try min order 6).
  * `DORAYAKI_ATTRIBUTION` is written into the archives and the manifest. `DORAYAKI_NOCOLOR=drop` leaves out the points under 3 m whose LAS color
  * is exactly 65535 in all three channels (no color, as in build:tiled). The width of a z17 tile, which the voxel edge, the splat target and the cap
  * follow, is taken at the centre latitude of the points (`DORAYAKI_Z17_WIDTH` sets it in metres: 231.66623 is the Midtown value of E069 and E070).
@@ -25,7 +26,7 @@ import { adaptiveGaussians } from "../src/pointcloud/adaptive.js";
 import { keepLargest } from "../src/pointcloud/pyramid.js";
 import { zoneToLatLng, type Zone } from "../src/geodesy/transverse-mercator.js";
 import { EARTH_CIRCUMFERENCE_METRES } from "../src/tile-geometry.js";
-import { frameError, hpxFrame, metresToUv, uvToMetres } from "../src/equaltiles/frame.js";
+import { exactMetres, frameError, hpxFrame, metresToUv, uvToMetres } from "../src/equaltiles/frame.js";
 import { lonLatToXYF } from "../src/equaltiles/healpix.js";
 import { faceFileName, healpixMetadata, makeCatalog, type CatalogFace } from "../src/equaltiles/catalog.js";
 import { writePmtilesFile } from "../src/pmtiles-file.js";
@@ -37,6 +38,7 @@ const zone: Zone = Number.isFinite(Number(zoneName)) ? Number(zoneName) : zoneNa
 const dropNoColor = process.env.DORAYAKI_NOCOLOR === "drop";
 if (process.env.DORAYAKI_NOCOLOR && !dropNoColor) throw new Error("DORAYAKI_NOCOLOR: only drop is implemented here");
 const ORDER = 15;
+const EXACT_BELOW = 13;
 const minOrder = Number(minOrderArg ?? 9);
 const N = 2 ** ORDER;
 const attribution = process.env.DORAYAKI_ATTRIBUTION ?? "";
@@ -101,13 +103,17 @@ if (points === 0) throw new Error("no point was kept");
 function buildTile(order: number, face: number, ix: number, iy: number, under: readonly { key: string; ix: number; iy: number }[]): Splat[] {
   const d = ORDER - order;
   const k = 2 ** d;
-  const frame = hpxFrame({ order, face, ix, iy });
+  const addr = { order, face, ix, iy };
+  const frame = hpxFrame(addr);
+  // E073: below order 13 the flat frame is off by 0.05 px or more at a tile corner (it doubles per order down): positions go in by the exact projection.
+  const exact = order < EXACT_BELOW;
   const acc = new VoxelAccumulator(CELL * k, 16, 0);
   for (const s of under) {
     const buf = readFileSync(`${work}/${s.key}`);
     const dx = s.ix - ix * k, dy = s.iy - iy * k;
     for (let o = 0; o < buf.length; o += RECORD) {
-      const [east, south] = uvToMetres(frame, (dx + buf.readFloatLE(o)) / k, (dy + buf.readFloatLE(o + 4)) / k);
+      const pu = (dx + buf.readFloatLE(o)) / k, pv = (dy + buf.readFloatLE(o + 4)) / k;
+      const [east, south] = exact ? exactMetres(addr, frame, pu, pv) : uvToMetres(frame, pu, pv);
       acc.add(east, -south, buf.readFloatLE(o + 8), buf[o + 12]! / 255, buf[o + 13]! / 255, buf[o + 14]! / 255, -1);
     }
   }
