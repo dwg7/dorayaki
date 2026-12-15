@@ -10,7 +10,9 @@
  * per order down, and the splat target and the z17 cap are scaled by the tile's area. Below the finest order 9 the flat per-tile frame
  * would be off by more than a pixel (src/equaltiles/frame.ts), so lower orders are not built.
  *
- * `DORAYAKI_ATTRIBUTION` is written into the archives and the manifest.
+ * `DORAYAKI_ATTRIBUTION` is written into the archives and the manifest. `DORAYAKI_NOCOLOR=drop` leaves out the points under 3 m whose LAS color
+ * is exactly 65535 in all three channels (no color, as in build:tiled). The width of a z17 tile, which the voxel edge, the splat target and the cap
+ * follow, is taken at the centre latitude of the points (`DORAYAKI_Z17_WIDTH` sets it in metres: 231.66623 is the Midtown value of E069 and E070).
  */
 import { appendFileSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
@@ -22,6 +24,7 @@ import { VoxelAccumulator } from "../src/pointcloud/voxel-accumulator.js";
 import { adaptiveGaussians } from "../src/pointcloud/adaptive.js";
 import { keepLargest } from "../src/pointcloud/pyramid.js";
 import { zoneToLatLng, type Zone } from "../src/geodesy/transverse-mercator.js";
+import { EARTH_CIRCUMFERENCE_METRES } from "../src/tile-geometry.js";
 import { frameError, hpxFrame, metresToUv, uvToMetres } from "../src/equaltiles/frame.js";
 import { lonLatToXYF } from "../src/equaltiles/healpix.js";
 import { faceFileName, healpixMetadata, makeCatalog, type CatalogFace } from "../src/equaltiles/catalog.js";
@@ -30,16 +33,15 @@ import { PmtilesCompression, PmtilesTileType } from "../src/pmtiles.js";
 
 const [inputs, zoneName, out, name, minOrderArg] = process.argv.slice(2);
 if (!inputs || !zoneName || !out || !name) throw new Error("usage: equaltiles-build <file.las[,...]> <utm zone> <out dir> <name> [min order]");
-const zone = zoneName as Zone;
+const zone: Zone = Number.isFinite(Number(zoneName)) ? Number(zoneName) : zoneName;
+const dropNoColor = process.env.DORAYAKI_NOCOLOR === "drop";
+if (process.env.DORAYAKI_NOCOLOR && !dropNoColor) throw new Error("DORAYAKI_NOCOLOR: only drop is implemented here");
 const ORDER = 15;
 const minOrder = Number(minOrderArg ?? 9);
 const N = 2 ** ORDER;
 const attribution = process.env.DORAYAKI_ATTRIBUTION ?? "";
-/** The z17 recipe's numbers: a z17 tile at Midtown is 231.67 m wide, its voxel edge 0.905 m. */
-const Z17_WIDTH = 231.66623;
-const CELL = (Z17_WIDTH / 512) * 2;
-const AREA_RATIO = (4 * Math.PI * 6378137 ** 2) / (12 * 4 ** ORDER) / Z17_WIDTH ** 2;
-const CAP = Math.floor(((2000000 - 72) / 12) * AREA_RATIO);
+/** The z17 recipe's numbers follow the width of a z17 tile (231.67 m at Midtown, voxel edge 0.905 m); set after the scatter, from the centre latitude. */
+let Z17_WIDTH = 0, CELL = 0, AREA_RATIO = 0, CAP = 0;
 const FACE_NAMES = ["N0", "N1", "N2", "N3", "E0", "E1", "E2", "E3", "S0", "S1", "S2", "S3"];
 /** A shard record: u, v in the finest tile and height as float32, then r, g, b. */
 const RECORD = 15;
@@ -54,9 +56,11 @@ const bounds: [number, number, number, number] = [Infinity, Infinity, -Infinity,
 for (const input of inputs.split(",")) {
   const las = readLas(readFileSync(input));
   if (!las.rgb) throw new Error(`${input}: the LAS file has no color`);
+  let dropped = 0;
   const chunks = new Map<string, number[]>();
   const fu = new Float64Array(las.count), fv = new Float64Array(las.count);
   for (let i = 0; i < las.count; i++) {
+    if (dropNoColor && las.z[i]! < 3 && las.rgb[i * 3] === 65535 && las.rgb[i * 3 + 1] === 65535 && las.rgb[i * 3 + 2] === 65535) { dropped++; continue; }
     const g = zoneToLatLng(zone, las.y[i]!, las.x[i]!);
     bounds[0] = Math.min(bounds[0], g.lng); bounds[1] = Math.min(bounds[1], g.lat);
     bounds[2] = Math.max(bounds[2], g.lng); bounds[3] = Math.max(bounds[3], g.lat);
@@ -80,8 +84,17 @@ for (const input of inputs.split(",")) {
     });
     appendFileSync(`${work}/${key}`, buf);
   }
-  points += las.count;
-  console.error(`scattered ${input}: ${las.count} points`);
+  points += las.count - dropped;
+  console.error(`scattered ${input}: ${las.count - dropped} points${dropNoColor ? ` (${dropped} without color left out)` : ""}`);
+}
+if (points === 0) throw new Error("no point was kept");
+{
+  const lat = (bounds[1] + bounds[3]) / 2;
+  Z17_WIDTH = Number(process.env.DORAYAKI_Z17_WIDTH) || (EARTH_CIRCUMFERENCE_METRES * Math.cos((lat * Math.PI) / 180)) / 2 ** 17;
+  CELL = (Z17_WIDTH / 512) * 2;
+  AREA_RATIO = (4 * Math.PI * 6378137 ** 2) / (12 * 4 ** ORDER) / Z17_WIDTH ** 2;
+  CAP = Math.floor(((2000000 - 72) / 12) * AREA_RATIO);
+  console.error(`z17 tile width ${Z17_WIDTH.toFixed(3)} m, voxel edge ${CELL.toFixed(3)} m, area ratio ${AREA_RATIO.toFixed(3)}, cap ${CAP} splats`);
 }
 
 /** The splats of one tile of `order`, from the finest shards under it. */

@@ -155,11 +155,13 @@ export const PLACES: readonly Place[] = [
   ...([
     ["sasebo-stars", "https://stars.optgeo.org/dorayaki-sasebo?v=20261128a"],
     ["sasebo-168", "tiles/sasebo-168/tilejson.json"],
+    ["sasebo2", "tiles/sasebo2/tilejson.json"],
+    ["sasebo2-hpx", "tiles/sasebo2-hpx/index.json"],
     ["nagasaki-local", "tiles/nagasaki-local/tilejson.json"], // a local build of the prefecture tileset (D30 test: z6 to z17)
     ["ahn-rotterdam", "tiles/ahn-rotterdam/tilejson.json"], // E047: one AHN5 sub-tile (GeoTiles 37HN1_09)
     ["ahn-37hn1-pmtiles", "tiles/dorayaki-ahn-37hn1.pmtiles"], // E052: the local builds read straight from their archives
     ["pmtiles-local", "http://127.0.0.1:8090/archive.pmtiles"], // `npm run serve:throttled`: whatever archive it serves
-  ] as const).map(([id, dev]): Place => ({ id, title: id, group: dev.includes("ahn") ? "world" : "japan", published: false, dev, summary: "A local or test build.", attribution: "", flags: AREA, ...(id.startsWith("sasebo") ? { tour: "sasebo" } : {}) })),
+  ] as const).map(([id, dev]): Place => ({ id, title: id, group: dev.includes("ahn") ? "world" : "japan", published: false, dev, summary: "A local or test build.", attribution: "", flags: AREA, ...(id.startsWith("sasebo") && !id.startsWith("sasebo2") ? { tour: "sasebo" } : {}) })),
   {
     id: "hk-central-pmtiles", title: "hk-central-pmtiles", group: "world", published: false, dev: "tiles/dorayaki-hk-central.pmtiles",
     summary: "A local or test build.", attribution: "", note: "Colors are placeholders by point class, not photographed.",

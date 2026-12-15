@@ -4275,3 +4275,42 @@ from `index.json` and `face3.pmtiles` in the dev page, splats drawn as before. T
 Follow the spec's layout for what Dorayaki publishes. The published nine-tile bundle moves to `nyc-midtown-equaltiles/` (`index.json`, `face3.pmtiles`)
 on Source Cooperative with the owner's go; the old `dorayaki-nyc-midtown-equaltiles*` files stay until he decides. Proposing `kind: "surfels"` to the
 spec's author is for the owner to approve, with the text shown first.
+
+## E072: EqualTiles on a Sasebo area, against z/x/y from the same points (2026-12-15)
+
+### Question
+Does the EqualTiles bundle (E069 to E071) carry a second area with a different latitude and a different recipe constant (a z17 tile is 255.9 m wide at Sasebo, 231.7 m at Midtown),
+and how does it compare with the production z/x/y build of the same points?
+
+### Method
+Two Open Nagasaki sheets of central Sasebo (`01JE3513`, `01JE3531`, JGD2011 zone I, 13,809,467 points), the same LAS files built twice, single process, low priority:
+`npm run equaltiles:build` (orders 15 to 9) and `npm run build:tiled` with the production recipe (D24, E035, D30, D31; no color match). Both with
+`DORAYAKI_NOCOLOR=drop` (no point was dropped in these sheets). Two changes to `scripts/equaltiles-build.ts`: the z17 tile width that the voxel edge, the splat target and the cap
+follow is computed from the centre latitude of the points (`DORAYAKI_Z17_WIDTH` overrides it; the Midtown value 231.66623 was a constant), and `DORAYAKI_NOCOLOR=drop` as in `build:tiled`.
+The viewer reads both through local places (`sasebo2`, `sasebo2-hpx`, uncommitted tiles under `demo/tiles`).
+
+### Measurements
+
+| zoom / order | z/x/y tiles, bytes | EqualTiles tiles, bytes |
+| --- | ---: | ---: |
+| z17 / 15 | 35, 23,838,198 | 55, 23,232,365 |
+| z16 / 14 | 12, 5,827,608 | 20, 5,731,918 |
+| z15 / 13 | 4, 2,125,800 | 8, 2,390,015 |
+| z14 / 12 | 2, 521,820 | 3, 566,844 |
+| z13 / 11 | 2, 113,664 | 1, 112,776 |
+| z12 / 10 | 1, 26,178 | 1, 22,776 |
+| z11 / 9 | 1, 5,873 | 1, 5,171 |
+| z10 to z6 | 5 tiles, 2,676 B | none (orders under 9 are not built) |
+| archive | 32,462,745 B (62 tiles) | 32,062,566 B (89 tiles) |
+
+- Build time at low priority: 81 s (z/x/y, 1 worker) and 177 s (EqualTiles). Worst frame error 10.1 m (order 9 tile corner).
+- At `#map=16.4/33.1768/129.7215/-30/62` the viewer drew 14 tiles, 820,087 splats, 9.8 MB (z/x/y) and 22 tiles, 716,157 splats, 8.6 MB (EqualTiles); the two views look alike by eye.
+
+### Observations
+- Bytes per level agree within about 10 %; EqualTiles has 1.5 to 2 times the tiles at the finest levels (an order 15 tile is 199 m wide, a z17 tile 256 m).
+- The whole area is one face (face 1); the same holds for the whole of Nagasaki Prefecture (a sampled grid over 128.4 to 130.5 E, 32.5 to 34.8 N).
+- The viewer needs range requests for the archive: Python's `http.server` does not give them; esbuild's `--servedir` does.
+- Not done: a larger area, a view across more than one tile at a coarse order, the orders under 9 (the zoom 6 to 10 tiles of z/x/y have no counterpart), the class plane, color offsets.
+
+### Decision
+Proposed for the owner: keep the builder change; orders 9 to 15 behave as at Midtown. Whether and how to add distant tiles under order 9 (a per-splat exact placement) is open, to be decided after this trial.
