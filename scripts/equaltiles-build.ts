@@ -17,13 +17,13 @@
  */
 import { appendFileSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
-import { encodeSurfelBlock, type Splat } from "../src/surfel-block.js";
-import { wrapSurfelBlock } from "../src/mlt-frame.js";
+import { decodeSurfelBlock, encodeSurfelBlock, type Splat } from "../src/surfel-block.js";
+import { extractSurfelBlocks, wrapSurfelBlock } from "../src/mlt-frame.js";
 import { splatOfGaussian, type Gaussian } from "../src/gaussian/to-surfels.js";
 import { readLas } from "../src/pointcloud/las.js";
 import { VoxelAccumulator } from "../src/pointcloud/voxel-accumulator.js";
 import { adaptiveGaussians } from "../src/pointcloud/adaptive.js";
-import { keepLargest } from "../src/pointcloud/pyramid.js";
+import { keepLargest, memberOf, mergeMembers } from "../src/pointcloud/pyramid.js";
 import { zoneToLatLng, type Zone } from "../src/geodesy/transverse-mercator.js";
 import { EARTH_CIRCUMFERENCE_METRES } from "../src/tile-geometry.js";
 import { exactMetres, frameError, hpxFrame, metresToUv, uvToMetres } from "../src/equaltiles/frame.js";
@@ -40,6 +40,8 @@ if (process.env.DORAYAKI_NOCOLOR && !dropNoColor) throw new Error("DORAYAKI_NOCO
 const ORDER = 15;
 const EXACT_BELOW = 13;
 const minOrder = Number(minOrderArg ?? 9);
+/** E074: orders below this one are made from their four children's splats as written (D30), not from the points again. Default: all from points. */
+const PYRAMID_BELOW = Number(process.env.DORAYAKI_PYRAMID_BELOW ?? 0);
 const N = 2 ** ORDER;
 const attribution = process.env.DORAYAKI_ATTRIBUTION ?? "";
 /** The z17 recipe's numbers follow the width of a z17 tile (231.67 m at Midtown, voxel edge 0.905 m); set after the scatter, from the centre latitude. */
@@ -136,13 +138,41 @@ function buildTile(order: number, face: number, ix: number, iy: number, under: r
   return d === 0 && splats.length > CAP ? keepLargest(splats, CAP) : splats;
 }
 
+/** E074: the tile of `order` from the splats of its children on disk (the order above), merged by moments in metres of this tile's frame. */
+function pyramidTile(order: number, face: number, ix: number, iy: number, kids: readonly Listed[]): Splat[] {
+  const addr = { order, face, ix, iy };
+  const frame = hpxFrame(addr);
+  const members = kids.flatMap((c) => {
+    const cf = hpxFrame({ order: c.order, face: c.face, ix: c.ix, iy: c.iy });
+    const splats = extractSurfelBlocks(new Uint8Array(readFileSync(`${out}/${c.order}/${c.face}/${c.ix}/${c.iy}.mlt`))).flatMap((b) => decodeSurfelBlock(b));
+    return splats.map((sp) => {
+      const [e, s] = uvToMetres(cf, sp.x, sp.y); // where the viewer puts it
+      return memberOf(sp, (cf.originX + e / cf.metresPerUnit - frame.originX) * frame.metresPerUnit, (cf.originY + s / cf.metresPerUnit - frame.originY) * frame.metresPerUnit);
+    });
+  });
+  const target = Math.floor((order === ORDER - 1 ? 100000 : 160000) * AREA_RATIO);
+  const inside = (a: number): number => Math.min(Math.max(a, 0), 1 - 1e-7);
+  return mergeMembers(members, Z17_WIDTH * 2 ** (ORDER - order), { maxSplats: target }, true).map((sp) => {
+    const [u, v] = metresToUv(frame, sp.x, sp.y);
+    return { ...sp, x: inside(u), y: inside(v) };
+  });
+}
+
 interface Listed { order: number; face: number; ix: number; iy: number; splats: number; bytes: number }
 const listed: Listed[] = [];
 let worstFrame = 0;
 for (let order = ORDER; order >= minOrder; order--) {
   const k = 2 ** (ORDER - order);
+  const fromKids = order < PYRAMID_BELOW;
   const tiles = new Map<string, { face: number; ix: number; iy: number; under: { key: string; ix: number; iy: number }[] }>();
-  for (const [key, s] of shards) {
+  const kidsOf = new Map<string, Listed[]>();
+  if (fromKids) {
+    for (const c of listed) if (c.order === order + 1) {
+      const id = `${c.face}_${c.ix >> 1}_${c.iy >> 1}`;
+      kidsOf.set(id, [...(kidsOf.get(id) ?? []), c]);
+      if (!tiles.has(id)) tiles.set(id, { face: c.face, ix: c.ix >> 1, iy: c.iy >> 1, under: [] });
+    }
+  } else for (const [key, s] of shards) {
     const ix = Math.floor(s.ix / k), iy = Math.floor(s.iy / k);
     const id = `${s.face}_${ix}_${iy}`;
     const t = tiles.get(id) ?? { face: s.face, ix, iy, under: [] };
@@ -151,7 +181,7 @@ for (let order = ORDER; order >= minOrder; order--) {
   }
   for (const t of tiles.values()) {
     worstFrame = Math.max(worstFrame, frameError({ order, face: t.face, ix: t.ix, iy: t.iy }));
-    const splats = buildTile(order, t.face, t.ix, t.iy, t.under);
+    const splats = fromKids ? pyramidTile(order, t.face, t.ix, t.iy, kidsOf.get(`${t.face}_${t.ix}_${t.iy}`)!) : buildTile(order, t.face, t.ix, t.iy, t.under);
     if (splats.length === 0) continue;
     const bytes = wrapSurfelBlock(encodeSurfelBlock(splats));
     mkdirSync(`${out}/${order}/${t.face}/${t.ix}`, { recursive: true });
