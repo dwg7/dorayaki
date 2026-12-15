@@ -168,7 +168,7 @@ export const PLACES: readonly Place[] = [
   {
     id: "nyc-midtown-equaltiles", title: "New York Midtown (EqualTiles)", group: "world", published: true,
     // E070: the same nine tiles on EqualTiles (equal-area HEALPix tiles, orders 9 to 15), one PMTiles for the face, read with range requests.
-    url: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-nyc-midtown-equaltiles.json?v=1", dev: "tiles/nyc-midtown-un-hpx/equaltiles.json",
+    url: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/nyc-midtown-equaltiles/index.json?v=2", dev: "tiles/nyc-midtown-un-hpx/index.json",
     summary: "The same nine Midtown tiles as above, carried on EqualTiles (equal-area HEALPix tiles, orders 9 to 15) instead of Web Mercator tiles: an experiment.",
     attribution: NEW_YORK,
     startView: { center: [-73.9755, 40.749], zoom: 15.6, bearing: 29, pitch: 62 },
