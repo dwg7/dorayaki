@@ -1,0 +1,30 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { faceFileName, healpixMetadata, makeCatalog, readCatalog } from "../src/equaltiles/catalog.js";
+
+const bounds: [number, number, number, number] = [-74, 40.7, -73.9, 40.8];
+
+test("a catalog has the fields of SPEC.md section 7 and totals its faces", () => {
+  const c = makeCatalog({
+    made: new Date("2026-12-15T00:00:00Z"), attribution: "a", minOrder: 9, maxOrder: 15, bounds,
+    faces: [{ face: 3, file: faceFileName(3), tiles: 228, bytes: 100 }, { face: 4, file: faceFileName(4), tiles: 2, bytes: 5 }],
+  });
+  assert.equal(c.format, "mlt");
+  assert.equal(c.tiles, 230);
+  assert.equal(c.bytes, 105);
+  assert.equal(c.faces[0]!.file, "face3.pmtiles");
+  assert.equal(c.made, "2026-12-15T00:00:00.000Z");
+});
+
+test("the archive metadata names the face-coordinate scheme", () => {
+  assert.deepEqual(healpixMetadata(3), { scheme: "healpix-face", face: 3, z: "Norder", x: "ix", y: "iy", tileY: "up" });
+});
+
+test("a catalog is read back; anything else is refused with its name", () => {
+  const c = makeCatalog({ made: new Date(0), attribution: "a", minOrder: 9, maxOrder: 15, bounds, faces: [{ face: 3, file: "face3.pmtiles", tiles: 1, bytes: 1 }] });
+  const r = readCatalog(JSON.parse(JSON.stringify(c)));
+  assert.equal(r.faces.get(3), "face3.pmtiles");
+  assert.equal(r.maxOrder, 15);
+  assert.throws(() => readCatalog({ faces: { "3": "x" }, minOrder: 9, maxOrder: 15, bounds }, "old.json"), /old\.json: not an EqualTiles catalog/);
+  assert.throws(() => readCatalog({ faces: [], minOrder: 0, maxOrder: 1 }), /needs "bounds"/);
+});

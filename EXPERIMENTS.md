@@ -4244,3 +4244,34 @@ y = iy) and `equaltiles.json`. In the viewer an EqualTiles tile is addressed as 
 
 ### Decision
 Proposed for publication beside the z/x/y build, with the owner's go.
+
+## E071: the layout of EqualTiles SPEC.md (2026-12-15)
+
+### Question
+EqualTiles has a specification draft (SPEC.md v0.1, https://github.com/kenjiyoshidahome2026-bit/equaltiles, CC BY 4.0) and a MapLibre plugin
+(https://github.com/yuiseki/maplibre-gl-equaltiles). How far does the E070 bundle already follow the spec, and what does it take to follow it?
+
+### Method
+Read SPEC.md sections 1 to 7 and compared. Already the same: faces, NESTED numbering, `healpix.ts` (identical to the spec repository's
+`lib/healpix.ts` apart from our header), one PMTiles per face with z = Norder, x = ix, y = iy, y up. Different: the catalog was
+`equaltiles.json` with `faces` as an object; the archives were named `<name>-N3.pmtiles` and carried a `dorayaki` metadata section.
+Changed (`src/equaltiles/catalog.ts`): `index.json` as in section 7 (`faces` a list of {face, file, tiles, bytes}, `format`, `minOrder`,
+`maxOrder`, totals), files `face{f}.pmtiles`, the `healpix` section of section 6 in the archive metadata. The builder's finest-tile list is
+`finest.json`. Additions that are not in the spec: `kind: "surfels"`, `bounds` and `center` in the catalog; the viewer refuses a catalog
+without `bounds`. `layers` and `extent` are left out (a Surfel Block has no layers). The viewer's internal address (z = order + 2, face folded
+into x) is not on disk and stays.
+
+### Measurements
+The nine-tile bundle repacked from the loose tiles (same 228 tiles; archive 116,577,149 B, the metadata being longer): the viewer reads it
+from `index.json` and `face3.pmtiles` in the dev page, splats drawn as before. Three catalog tests; 367 tests pass.
+
+### Observations
+- The spec's way to carry 3D content is a standard MLT container (building meshes in section 5). The Surfel Block frame (tag 0xD0, experimental)
+  is not read by a standard MLT decoder, which skips it by its declared length: a point to settle with the spec's author before proposing `kind: "surfels"`.
+- The plugin's native mode puts the 12 faces in an 8 x 8 plane (grid z = order + 3); it matters only for drawing in MapLibre's HEALPix CRS.
+- Not tried: a catalog from another bundle (it has no `bounds`), several faces, a view across a face edge.
+
+### Decision
+Follow the spec's layout for what Dorayaki publishes. The published nine-tile bundle moves to `nyc-midtown-equaltiles/` (`index.json`, `face3.pmtiles`)
+on Source Cooperative with the owner's go; the old `dorayaki-nyc-midtown-equaltiles*` files stay until he decides. Proposing `kind: "surfels"` to the
+spec's author is for the owner to approve, with the text shown first.

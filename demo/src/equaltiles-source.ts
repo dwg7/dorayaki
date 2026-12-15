@@ -4,6 +4,7 @@
  * with tiles addressed as z/x/y (src/equaltiles/address.ts), so the streamer and the selection are the map tiles' own; only where a tile
  * lies on the ground (`index.point`) and how its splats are placed (`place`) differ. A tile's bytes go to the same Surfel Block decoder.
  */
+import { readCatalog } from "../../src/equaltiles/catalog.js";
 import { FetchSource, PMTiles, type Source } from "pmtiles";
 import { fromTileAddress, hpxTilePoint, NOMINAL_ZOOM_OFFSET } from "../../src/equaltiles/address.js";
 import { hpxFrame } from "../../src/equaltiles/frame.js";
@@ -14,17 +15,7 @@ import type { TileSource } from "./tilejson.js";
 import type { LngLatBoundsArray } from "./tile-view.js";
 
 export function isEqualTilesUrl(url: string): boolean {
-  return /equaltiles\.json(\?[^#]*)?$/.test(url); // `equaltiles.json`, or a name ending in it on a shared folder
-}
-
-interface Manifest {
-  scheme?: string;
-  minOrder?: number;
-  maxOrder?: number;
-  bounds?: [number, number, number, number];
-  center?: [number, number];
-  attribution?: string;
-  faces?: Record<string, string>;
+  return /(^|\/)index\.json(\?[^#]*)?$/.test(url); // the catalog of EqualTiles SPEC.md: `index.json`
 }
 
 /** Points along each side of a rectangle sampled to find its face coordinates' range (a rectangle is curved in them). */
@@ -105,13 +96,10 @@ export async function loadEqualTiles(url: string, baseUrl: string, open: (href: 
   const base = new URL(url, baseUrl);
   const response = await fetch(base);
   if (!response.ok) throw new Error(`GET ${url} failed: ${response.status}`);
-  const m = (await response.json()) as Manifest;
-  if (m.scheme !== "healpix-face" || !m.bounds || m.minOrder === undefined || m.maxOrder === undefined || !m.faces) {
-    throw new Error(`${url}: not an EqualTiles manifest (scheme, bounds, minOrder, maxOrder, faces)`);
-  }
-  const archives = new Map(Object.entries(m.faces).map(([face, file]) => {
+  const m = readCatalog(await response.json(), url);
+  const archives = new Map([...m.faces].map(([face, file]) => {
     const href = new URL(file, base).href;
-    return [Number(face), { href, archive: new PMTiles(open(href)) }] as [number, { href: string; archive: PMTiles }];
+    return [face, { href, archive: new PMTiles(open(href)) }] as [number, { href: string; archive: PMTiles }];
   }));
   return {
     template: `${base.href}#{z}/{x}/{y}`, // a name for the tile in logs; nothing fetches it

@@ -4,8 +4,8 @@
  *
  *   npm run equaltiles:build -- <file.las[,file2.las ...]> <utm zone> <out dir> <name> [min order 9]
  *
- * Writes <out>/{order}/{face}/{ix}/{iy}.mlt, <out>/index.json (the finest order's tiles), <out>/<name>-<face>.pmtiles and
- * <out>/equaltiles.json (what the viewer opens). The points are first scattered to one shard per finest tile; a tile of any order is then
+ * Writes <out>/{order}/{face}/{ix}/{iy}.mlt, <out>/finest.json (the finest order's tiles), <out>/face{f}.pmtiles and
+ * <out>/index.json (the catalog of EqualTiles SPEC.md, which the viewer opens). The points are first scattered to one shard per finest tile; a tile of any order is then
  * built from the shards under it, so memory follows voxels, not points. The merge recipe is the Midtown z17 build's: the voxel edge doubles
  * per order down, and the splat target and the z17 cap are scaled by the tile's area. Below the finest order 9 the flat per-tile frame
  * would be off by more than a pixel (src/equaltiles/frame.ts), so lower orders are not built.
@@ -24,6 +24,7 @@ import { keepLargest } from "../src/pointcloud/pyramid.js";
 import { zoneToLatLng, type Zone } from "../src/geodesy/transverse-mercator.js";
 import { frameError, hpxFrame, metresToUv, uvToMetres } from "../src/equaltiles/frame.js";
 import { lonLatToXYF } from "../src/equaltiles/healpix.js";
+import { faceFileName, healpixMetadata, makeCatalog, type CatalogFace } from "../src/equaltiles/catalog.js";
 import { writePmtilesFile } from "../src/pmtiles-file.js";
 import { PmtilesCompression, PmtilesTileType } from "../src/pmtiles.js";
 
@@ -142,25 +143,24 @@ for (let order = ORDER; order >= minOrder; order--) {
 }
 rmSync(work, { recursive: true, force: true });
 
-const faces: Record<string, string> = {};
-const centre: [number, number] = [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2];
-let archiveBytes = 0;
+const faceList: CatalogFace[] = [];
 for (const face of [...new Set(listed.map((t) => t.face))].sort((a, b) => a - b)) {
-  const file = `${name}-${FACE_NAMES[face]}.pmtiles`;
-  faces[face] = file;
-  writePmtilesFile(`${out}/${file}`, listed.filter((t) => t.face === face).map((t) => ({
+  const file = faceFileName(face);
+  const inFace = listed.filter((t) => t.face === face);
+  writePmtilesFile(`${out}/${file}`, inFace.map((t) => ({
     z: t.order, x: t.ix, y: t.iy, read: () => new Uint8Array(readFileSync(`${out}/${t.order}/${t.face}/${t.ix}/${t.iy}.mlt`)),
   })), {
-    tileType: PmtilesTileType.Mlt, bounds, center: [centre[0], centre[1], ORDER],
+    tileType: PmtilesTileType.Mlt, bounds, center: [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2, ORDER],
     internal: { compression: PmtilesCompression.Gzip, compress: (b) => new Uint8Array(gzipSync(b)) },
-    metadata: { name: `${name} ${FACE_NAMES[face]}`, attribution, dorayaki: { scheme: "healpix-face", face, minOrder, maxOrder: ORDER } },
+    metadata: { name: `${name} ${FACE_NAMES[face]}`, attribution, healpix: healpixMetadata(face) },
   });
-  archiveBytes += statSync(`${out}/${file}`).size;
+  faceList.push({ face, file, tiles: inFace.length, bytes: statSync(`${out}/${file}`).size });
 }
-writeFileSync(`${out}/equaltiles.json`, JSON.stringify({ scheme: "healpix-face", minOrder, maxOrder: ORDER, bounds, center: centre, attribution, faces }, null, 2) + "\n");
-writeFileSync(`${out}/index.json`, JSON.stringify({ scheme: "healpix-face", order: ORDER, cellMetres: CELL, tiles: listed.filter((t) => t.order === ORDER) }));
+const archiveBytes = faceList.reduce((s, f) => s + f.bytes, 0);
+writeFileSync(`${out}/index.json`, JSON.stringify(makeCatalog({ made: new Date(), attribution, minOrder, maxOrder: ORDER, bounds, faces: faceList }), null, 2) + "\n");
+writeFileSync(`${out}/finest.json`, JSON.stringify({ scheme: "healpix-face", order: ORDER, cellMetres: CELL, tiles: listed.filter((t) => t.order === ORDER) }));
 const perOrder = Object.fromEntries([...new Set(listed.map((t) => t.order))].map((o) => {
   const l = listed.filter((t) => t.order === o);
   return [o, { tiles: l.length, splats: l.reduce((s, t) => s + t.splats, 0), bytes: l.reduce((s, t) => s + t.bytes, 0), maxBytes: Math.max(...l.map((t) => t.bytes)) }];
 }));
-console.log(JSON.stringify({ points, faces: Object.values(faces), tiles: listed.length, archiveBytes, worstFrameErrorMetres: worstFrame, perOrder }));
+console.log(JSON.stringify({ points, faces: faceList.map((f) => f.file), tiles: listed.length, archiveBytes, worstFrameErrorMetres: worstFrame, perOrder }));
