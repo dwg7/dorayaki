@@ -4324,3 +4324,15 @@ Change (`scripts/equaltiles-build.ts`, `src/equaltiles/frame.ts`): below order 1
 Trial: the two Sasebo sheets (13,809,467 points), orders 15 to 5, `DORAYAKI_NOCOLOR=drop`, low priority: 93 tiles, 32,064,632 B, no error. Orders 5 to 8 add 4 tiles of 70, 155, 419 and 1,235 B (2, 9, 31, 99 splats); order 9 5,195 B. Orders 9 to 15 are the same as in E072. The viewer (`?fixture=sasebo2-hpx`, zoom 7 to 17) draws the area at zoom 11.5.
 
 Open: the lowest order worth building (6 or 5; the edge band), building low orders from the children's splats (D30) instead of reading all points again for each order, an area of more than two sheets (after the Nagasaki build; memory), the distant-tile policy for the whole prefecture.
+
+## E074: distant orders from the children's splats (D30), the color work at scatter, ten sheets
+
+Changes to `scripts/equaltiles-build.ts` and `src/pointcloud/pyramid.ts` (`memberOf`, `mergeMembers`; `mergeChildren` unchanged, tests 368 pass):
+- `DORAYAKI_PYRAMID_BELOW=<order>`: the orders below it are made from their four children's tiles as written, merged by moments in the parent's metres (children placed where the viewer puts them, parents stored through the inverse frame, so E073's exact placement holds). No point is read again for those orders.
+- `DORAYAKI_COLOR_MATCH` (E033), `DORAYAKI_COLOR_OFFSETS` with `DORAYAKI_COLOR_CODES` (E051; the sheet's index is its line in the build's codes file) at scatter, per sheet, the local ground from the sheet's own points.
+
+Two Sasebo sheets, orders 15 to 5 (`DORAYAKI_PYRAMID_BELOW=13`): 93 tiles, 32,162,632 B (from points: 32,064,632 B); orders 5 to 8 have 6, 16, 43 and 115 splats (118 to 1,427 B), 10 to 20 % more than from points. Area-weighted mean color of the order 15 tiles: 106.3 / 112.1 / 108.3 without the color work, 92.3 / 99.6 / 94.5 with it; the published s6 z17 tiles of the same area: 92.9 / 100.3 / 95.5.
+
+Ten sheets around Sasebo (01JE3511 to 3514, 3521 to 3523, 3531 to 3533; 86,131,718 points), orders 15 to 5, color work on, low priority beside the Nagasaki build: 634 s, 1.1 GB peak, 375 tiles, 189,531,510 B; order 15: 240 tiles, 151 MB, largest tile 1.2 MB. Orders 5 to 9: 2, 2, 3, 3, 3 tiles.
+
+Not yet: a view of the distant orders against z/x/y, the class plane, the whole prefecture (one face, 80 k tiles at order 15; the scatter reads each LAS whole), hosting.
