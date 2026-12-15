@@ -84,7 +84,7 @@ if (PHASE === "all" || PHASE === "scatter") for (const input of inputs.split(","
   // E033, E051: the sheet's project's colors brought to the reference project's by height class, then the sheet's offset and the regional field.
   const project = colorMatchTable ? sheetProject(input, colorMatchTable) : undefined;
   const match = colorMatchTable ? colorMatcher(colorMatchTable, project) : undefined;
-  const sheetIndex2 = colorOffsets ? sheetCodes.indexOf(sheetCode(input)) : -1;
+  const sheetIndex2 = colorOffsets ? (sheetCodes.includes(baseOf(input)) ? sheetCodes.indexOf(baseOf(input)) : sheetCodes.indexOf(sheetCode(input))) : -1; // `<CODE>-<project>` entries of the list (E049) are named so
   if (colorOffsets && sheetIndex2 < 0) throw new Error(`${input}: not in ${process.env.DORAYAKI_COLOR_CODES}`);
   let ground: GroundGrid | undefined;
   if (match || colorOffsets) {
