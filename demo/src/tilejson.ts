@@ -19,6 +19,8 @@ export interface TileSource {
   attribution: string;
   /** E052: reads a tile's bytes itself (a PMTiles archive, pmtiles-source.ts); without it `template` is fetched. Null: no such tile. */
   read?: (tile: TileAddress, signal?: AbortSignal) => Promise<Uint8Array | null>;
+  /** E070: how a tile's splats are placed, for tiles that are not Web Mercator squares (surfel-layer.ts `TilePlacement`). */
+  place?: (tile: TileAddress) => { widthMetres: number; model: Float64Array; xy: [number, number, number, number] };
 }
 
 interface TileJson {

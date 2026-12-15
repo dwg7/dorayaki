@@ -4211,3 +4211,36 @@ tile of a set: no selection, no lower orders, no PMTiles. The HEALPix index math
 
 ### Decision
 Stage 1 is kept as an experiment. Stage 2 (selection, lower orders) is for the owner to decide.
+
+## E070: EqualTiles served as archives and selected by the viewer, stage 2 (2026-12-15)
+
+### Question
+Can the viewer stream EqualTiles splat tiles as it streams map tiles: several orders, chosen by view under the budget, from static files?
+
+### Method
+The nine-tile Midtown East area of the published build (98,442,375 points). `npm run equaltiles:build` now takes several LAS files and writes
+orders 15 to 9 from the points (a shard per order-15 tile, so memory follows voxels), one PMTiles archive per face (z = order, x = ix,
+y = iy) and `equaltiles.json`. In the viewer an EqualTiles tile is addressed as z/x/y with z = order + 2 and the face folded into x
+(`src/equaltiles/address.ts`), so the streamer and the budgeted selection are unchanged; the index says where a tile lies
+(`point`) and how it is placed (`place`). `?fixture=nyc-midtown-equaltiles` on the dev page, beside `nyc-midtown` (z17).
+
+### Measurements
+
+| | z/x/y (published) | EqualTiles |
+| --- | ---: | ---: |
+| zooms or orders | z6 to z17 | orders 9 to 15 |
+| tiles | 170 | 228 |
+| finest tiles / splats | 110 / 7,726,821 | 147 / 7,571,768 |
+| archive bytes | 114,903,534 | 116,577,137 |
+| drawn at the start view | 14 tiles, 0.78 M splats, 9.4 MB | 22 tiles, 0.95 M splats, 11.4 MB |
+
+### Observations
+- Close up (map zoom 17.2) no difference was seen by eye between the two. At the start view (15.6) part of the foreground was coarser in one
+  place and finer in another: the refinement threshold falls differently on rhombic and square tiles.
+- The flat per-tile frame is off by 16 m at a tile corner at order 9 (0.65 of a tile pixel) and by more than a pixel below it, so orders
+  under 9 are not built: below about map zoom 11 there is nothing to add.
+- The viewer's range of face coordinates for a rectangle is sampled; a view that crosses a face edge was not tried (Midtown is one face).
+- Not done: several faces, the class plane, high latitudes, an EqualTiles basemap or terrain (the Web Mercator ones are used).
+
+### Decision
+Proposed for publication beside the z/x/y build, with the owner's go.

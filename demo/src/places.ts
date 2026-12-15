@@ -138,7 +138,7 @@ export const PLACES: readonly Place[] = [
     startView: { center: [-73.9755, 40.749], zoom: 15.6, bearing: 29, pitch: 62 },
     note: "The colors come from aerial photographs taken a year after the laser scan; walls are thinly sampled and speckled. " +
       "Outside these nine tiles there is no data. Not for surveying or navigation.",
-    flags: { ...AREA, dem: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-nyc-midtown-dtm.pmtiles" },
+    flags: { ...AREA, fixtures: "0", dem: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-nyc-midtown-dtm.pmtiles" },
   },
   // Published from a host of the author's own (documents/datasets.md); the dev page keeps the local build.
   {
@@ -164,6 +164,16 @@ export const PLACES: readonly Place[] = [
     id: "hk-central-pmtiles", title: "hk-central-pmtiles", group: "world", published: false, dev: "tiles/dorayaki-hk-central.pmtiles",
     summary: "A local or test build.", attribution: "", note: "Colors are placeholders by point class, not photographed.",
     flags: { ...AREA, dem: "tiles/dorayaki-hk-central-dtm.pmtiles" },
+  },
+  {
+    id: "nyc-midtown-equaltiles", title: "New York Midtown (EqualTiles)", group: "world", published: true,
+    // E070: the same nine tiles on EqualTiles (equal-area HEALPix tiles, orders 9 to 15), one PMTiles for the face, read with range requests.
+    url: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-nyc-midtown-equaltiles.json?v=1", dev: "tiles/nyc-midtown-un-hpx/equaltiles.json",
+    summary: "The same nine Midtown tiles as above, carried on EqualTiles (equal-area HEALPix tiles, orders 9 to 15) instead of Web Mercator tiles: an experiment.",
+    attribution: NEW_YORK,
+    startView: { center: [-73.9755, 40.749], zoom: 15.6, bearing: 29, pitch: 62 },
+    note: "Same data and colors as New York Midtown; below about zoom 11 nothing is added. Not for surveying or navigation.",
+    flags: { ...AREA, fixtures: "0", dem: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-nyc-midtown-dtm.pmtiles" },
   },
   {
     id: "nyc-midtown-base", title: "nyc-midtown-base", group: "world", published: false, dev: "tiles/nyc-midtown/tilejson.json",
