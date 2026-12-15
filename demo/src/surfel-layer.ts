@@ -81,7 +81,20 @@ export interface DrawSummary {
   minRadius: number;
 }
 
+/** E070: a tile's metric frame: its nominal width, the matrix from metres to Web Mercator, and the block's x, y to metres. */
+export interface TilePlacement {
+  widthMetres: number;
+  model: Mat4;
+  xy?: readonly [number, number, number, number];
+}
+
+const mercatorPlacement = (tile: TileAddress): TilePlacement => {
+  const widthMetres = tileWidthMetres(tile);
+  return { widthMetres, model: metricToMercatorMatrix(tile, widthMetres) };
+};
+
 interface TileState {
+  xy: TilePlacement["xy"];
   tile: TileAddress;
   levels: readonly number[];
   widthMetres: number;
@@ -99,6 +112,8 @@ export class SurfelLayer implements CustomLayerInterface {
   readonly renderingMode = "3d" as const;
 
   depthTest = true;
+  /** E070: where each tile lies; set before the first tiles. Web Mercator squares by default. */
+  placement: (tile: TileAddress) => TilePlacement = mercatorPlacement;
   /**
    * Debug aid: choose tiles and levels as if the map were at this zoom
    * (`?lod=` in the demo). Tile selection uses the map zoom by default, which
@@ -245,12 +260,11 @@ export class SurfelLayer implements CustomLayerInterface {
     this.tiles = next.map(({ tile, packed, classes, levels, replaces }, i): TileState => {
       const { kept, buffers: back } = found[i]!;
       if (kept) { kept.replaces = replaces ?? []; return kept; }
-      const widthMetres = tileWidthMetres(tile);
-      const model = metricToMercatorMatrix(tile, widthMetres);
+      const { widthMetres, model, xy } = this.placement(tile);
       if (this.zOffset) model[14] = this.zOffset * model[10]!;
       const buffers = back ?? (packed ? uploadPacked(gl, packed.records, packed.count, packed.zOrigin, packed.zStep, packed.scaleLog2Min, classes) : undefined);
       const count = buffers ? buffers.count : 0;
-      return { tile, levels: levels ?? [count], widthMetres, model, buffers, replaces: replaces ?? [], drawn: false };
+      return { tile, levels: levels ?? [count], widthMetres, model, xy, buffers, replaces: replaces ?? [], drawn: false };
     });
     gl.finish(); // include the driver's copy in the measurement
     this.uploadMs = (this.uploadMs ?? 0) + (performance.now() - t0);
@@ -300,6 +314,7 @@ export class SurfelLayer implements CustomLayerInterface {
       drawSurfels(gl, program, t.buffers, {
         matrix,
         tileWidthMetres: t.widthMetres,
+        ...(t.xy ? { xy: t.xy } : {}),
         count: plan.count,
         minRadius: plan.minRadius,
         extent: this.extent * scale,
@@ -403,7 +418,7 @@ export class SurfelLayer implements CustomLayerInterface {
   setZOffset(metres: number): void {
     this.zOffset = metres;
     for (const t of this.tiles) {
-      t.model = metricToMercatorMatrix(t.tile, t.widthMetres);
+      t.model = this.placement(t.tile).model;
       t.model[14] = metres * t.model[10]!; // z translation in Mercator units: s metres
     }
     this.map?.triggerRepaint();

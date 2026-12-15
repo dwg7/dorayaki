@@ -12,9 +12,10 @@ import { Protocol } from "pmtiles";
 import { FieldRecord, resourceKind } from "./field-record.js";
 import { attachRecorder } from "./record-page.js";
 import { isPmtilesUrl, loadPmtiles, pmtilesHref } from "./pmtiles-source.js";
+import { isEqualTilesUrl, loadEqualTiles } from "./equaltiles-source.js";
 import { loadTileJson, tileUrl, type TileSource } from "./tilejson.js";
 import { decodeSizeTable, type SizeTable } from "./size-table.js";
-import { listIndex, type TileIndex } from "./tile-index.js";
+import { tileIntersects, listIndex, type TileIndex } from "./tile-index.js";
 import { RETAIN, SurfelLayer } from "./surfel-layer.js";
 import { TileStreamer, type StreamedTile } from "./tile-streamer.js";
 import { keepZoomAcrossPans } from "./pan-zoom-keeper.js";
@@ -83,7 +84,7 @@ const fixtureEl = document.getElementById("fixture") as HTMLElement;
 /** Layout C (the default, layout-c.ts; `?ui=panel` for the old panel): controls on the left, one display in the bottom; built after the tileset links, before the map. */
 let layoutC: LayoutC | undefined;
 fixtureEl.replaceChildren(
-  ...[...DEMO_TILESETS, ...Object.keys(EXTERNAL_TILESETS)].flatMap((name, i) => {
+  ...[...(flag("fixtures", tileset) === "0" ? [] : DEMO_TILESETS), ...Object.keys(EXTERNAL_TILESETS)].flatMap((name, i) => {
     const node = name === tileset ? Object.assign(document.createElement("strong"), { textContent: placeById(name)?.title ?? name })
       : Object.assign(document.createElement("a"), { textContent: placeById(name)?.title ?? name, href: `?fixture=${name}` });
     return i === 0 ? [node] : [document.createTextNode(" | "), node];
@@ -133,7 +134,7 @@ const tiltMode = (): "slope" | "aspect" | undefined => (colorEl.value === "slope
 const legendEl = document.getElementById("legend") as HTMLDivElement;
 
 /** A tileset's address names a TileJSON, or (E052) a PMTiles archive read with range requests. */
-const external: TileSource | undefined = isExternal(tileset) ? await (isPmtilesUrl(EXTERNAL_TILESETS[tileset]!) ? loadPmtiles : loadTileJson)(EXTERNAL_TILESETS[tileset]!, document.baseURI) : undefined;
+const external: TileSource | undefined = isExternal(tileset) ? await (isEqualTilesUrl(EXTERNAL_TILESETS[tileset]!) ? loadEqualTiles : isPmtilesUrl(EXTERNAL_TILESETS[tileset]!) ? loadPmtiles : loadTileJson)(EXTERNAL_TILESETS[tileset]!, document.baseURI) : undefined;
 
 /** The synthetic fixtures' tiles (an exact list); an external tileset has no list (D25). */
 const fixtureTiles = external ? [] : tilesetTiles(tileset as DemoTileset);
@@ -333,7 +334,7 @@ async function loadTile(tile: TileAddress, signal?: AbortSignal): Promise<Loaded
     // Without a class plane the guess stands in for the classes, but only when a class feature is on (it costs a pass over the splats);
     // switching one on later reloads the tiles.
     const guessed = !classPlane && classesNeeded();
-    const classes = guessed ? Uint8Array.from(vegetationFlags(packed, tileWidthMetres(tile), vegOptions), (f) => (f ? CLASS_DERIVED_CANOPY : CLASS_UNCLASSIFIED)) : undefined;
+    const classes = guessed ? Uint8Array.from(vegetationFlags(packed, external?.place?.(tile).widthMetres ?? tileWidthMetres(tile), vegOptions), (f) => (f ? CLASS_DERIVED_CANOPY : CLASS_UNCLASSIFIED)) : undefined;
     return { tile, byteLength: bytes.byteLength, count: packed.count, levels: packed.levels, packed, classes, classPlane, guessed };
   }
 }
@@ -488,6 +489,7 @@ map.on("load", () => {
   const retain = { bytes: gpuCacheMB * 1e6, tiles: RETAIN.tiles };
   const makeLayer = (): SurfelLayer => {
     const l = new SurfelLayer("surfels", [], retain);
+    if (external?.place) l.placement = external.place; // E070: tiles that are not Web Mercator squares
     if (lod > 0) l.zoomOverride = lod; // debug: pick tiles and levels as if the map were at this zoom
     applyTune(l);
     if (mixed) l.drawAllTiles = true; // the streamer chose tiles of several zooms by distance
@@ -719,7 +721,7 @@ map.on("load", () => {
       if (churn) {
         const view = visibleBounds(currentView());
         churn.set(performance.now(), loaded.map((t) => ({ tile: t.tile, bytes: t.byteLength, splats: t.count })), chosenFor.camera, chosenFor.cause,
-          (t) => !(tileLongitude(t, 1) <= view[0] || tileLongitude(t, 0) >= view[2] || tileLatitude(t, 0) <= view[1] || tileLatitude(t, 1) >= view[3]));
+          (t) => tileIntersects(t, view, tiles.point));
       }
       // A finer tile over a cover tile that is drawn replaces it (E065): the layer keeps the pairs for the looks to come.
       layer.setTiles(loaded.map((t) => ({ tile: t.tile, packed: t.packed, ...(t.classes ? { classes: t.classes } : {}), levels: t.levels,

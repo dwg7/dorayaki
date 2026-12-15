@@ -8,10 +8,10 @@
  * when it has no finer zoom, or when any of the finer tiles that replace it is missing (the tile may hold data where
  * its children have none). Otherwise the finer tiles replace it. The result is a partition: no tile covers another.
  */
-import { tileLatitude, tileLongitude, type TileAddress } from "../../src/tile-geometry.js";
+import type { TileAddress } from "../../src/tile-geometry.js";
 import { cameraModel, effectiveZoom, mercator, type CameraModel, type V3, type View } from "michiyuki";
 import type { LngLatBoundsArray } from "./tile-view.js";
-import { asIndex, type TileIndex } from "./tile-index.js";
+import { asIndex, mercatorPoint, tileIntersects, type TileIndex, type TilePoint } from "./tile-index.js";
 
 const key = (t: TileAddress): string => `${t.z}/${t.x}/${t.y}`;
 
@@ -24,20 +24,15 @@ const GROUND_SAMPLES = [...SAMPLES, [0.5, 0], [0.5, 1], [0, 0.5], [1, 0.5], [0.2
  * or (E034) at the ground height of its own place when the view knows the ground: a tile on a ridge above the view's centre is nearer
  * than the centre's height says, and deserves a finer zoom.
  */
-function tileEffectiveZoom(t: TileAddress, camera: CameraModel, view: View): number {
+function tileEffectiveZoom(t: TileAddress, camera: CameraModel, view: View, point: TilePoint): number {
   let best = -Infinity;
   for (const [u, v] of view.groundAt ? GROUND_SAMPLES : SAMPLES) {
-    const lng = tileLongitude(t, u), lat = tileLatitude(t, v);
+    const [lng, lat] = point(t, u, v);
     const [X, Y] = mercator(lng, lat);
     const p: V3 = [(X - camera.mx) * camera.K, -(Y - camera.my) * camera.K, view.groundAt?.(lng, lat) ?? view.centreZ];
     best = Math.max(best, effectiveZoom(camera, p));
   }
   return best;
-}
-
-function intersects(t: TileAddress, bounds: LngLatBoundsArray): boolean {
-  const [w, s, e, n] = bounds;
-  return !(tileLongitude(t, 1) <= w || tileLongitude(t, 0) >= e || tileLatitude(t, 0) <= s || tileLatitude(t, 1) >= n);
 }
 
 export interface MixedOptions {
@@ -50,6 +45,7 @@ export interface MixedOptions {
 export function selectMixedTiles(candidates: TileIndex | readonly TileAddress[], bounds: LngLatBoundsArray, view: View, options: MixedOptions): TileAddress[] {
   const camera = cameraModel(view);
   const index = asIndex(candidates);
+  const point = index.point ?? mercatorPoint;
   const zooms = index.zooms;
   if (zooms.length === 0) return [];
   const finest = Math.min(zooms[zooms.length - 1]!, options.maxZoom ?? Infinity);
@@ -57,18 +53,18 @@ export function selectMixedTiles(candidates: TileIndex | readonly TileAddress[],
 
   const visit = (t: TileAddress): void => {
     const next = zooms.find((z) => z > t.z);
-    if (next === undefined || next > finest || tileEffectiveZoom(t, camera, view) < next) { leaves.push(t); return; }
+    if (next === undefined || next > finest || tileEffectiveZoom(t, camera, view, point) < next) { leaves.push(t); return; }
     const k = 2 ** (next - t.z);
     const children: TileAddress[] = [];
     for (let dx = 0; dx < k; dx++) for (let dy = 0; dy < k; dy++) children.push({ z: next, x: t.x * k + dx, y: t.y * k + dy });
     if (!children.every((c) => index.has(c))) { leaves.push(t); return; }
-    for (const c of children) if (intersects(c, bounds)) visit(c);
+    for (const c of children) if (tileIntersects(c, bounds, point)) visit(c);
   };
   for (const t of index.within(bounds, zooms[0]!)) visit(t);
 
   const [mx, my] = [camera.mx, camera.my];
   const centre = (t: TileAddress): number => {
-    const [X, Y] = mercator(tileLongitude(t, 0.5), tileLatitude(t, 0.5));
+    const [X, Y] = mercator(...point(t, 0.5, 0.5));
     return (X - mx) ** 2 + (Y - my) ** 2;
   };
   return leaves.sort((a, b) => centre(a) - centre(b)).slice(0, options.limit);
@@ -100,6 +96,7 @@ export interface BudgetOptions {
 export function selectBudgetedTiles(candidates: TileIndex | readonly TileAddress[], bounds: LngLatBoundsArray, view: View, options: BudgetOptions): TileAddress[] {
   const camera = cameraModel(view);
   const index = asIndex(candidates);
+  const point = index.point ?? mercatorPoint;
   const zooms = index.zooms;
   if (zooms.length === 0) return [];
   const finest = Math.min(zooms[zooms.length - 1]!, options.maxZoom ?? Infinity);
@@ -120,7 +117,7 @@ export function selectBudgetedTiles(candidates: TileIndex | readonly TileAddress
     const present: TileAddress[] = [];
     for (let dx = 0; dx < k; dx++) for (let dy = 0; dy < k; dy++) {
       const c = { z: next, x: t.x * k + dx, y: t.y * k + dy };
-      if (index.has(c) && intersects(c, bounds)) present.push(c);
+      if (index.has(c) && tileIntersects(c, bounds, point)) present.push(c);
     }
     return present.length > 0 ? present : undefined;
   };
@@ -133,7 +130,7 @@ export function selectBudgetedTiles(candidates: TileIndex | readonly TileAddress
     used += costOf(t);
     const next = zooms.find((z) => z > t.z);
     if (next === undefined || next > finest) return;
-    const eff = tileEffectiveZoom(t, camera, view);
+    const eff = tileEffectiveZoom(t, camera, view, point);
     if (eff >= next) open.push({ tile: t, eff });
   };
   for (const t of index.within(bounds, zooms[0]!)) add(t);
@@ -153,7 +150,7 @@ export function selectBudgetedTiles(candidates: TileIndex | readonly TileAddress
 
   const [mx, my] = [camera.mx, camera.my];
   const centre = (t: TileAddress): number => {
-    const [X, Y] = mercator(tileLongitude(t, 0.5), tileLatitude(t, 0.5));
+    const [X, Y] = mercator(...point(t, 0.5, 0.5));
     return (X - mx) ** 2 + (Y - my) ** 2;
   };
   return [...leaves.values()].sort((a, b) => centre(a) - centre(b));
