@@ -15,7 +15,7 @@
  * is exactly 65535 in all three channels (no color, as in build:tiled). The width of a z17 tile, which the voxel edge, the splat target and the cap
  * follow, is taken at the centre latitude of the points (`DORAYAKI_Z17_WIDTH` sets it in metres: 231.66623 is the Midtown value of E069 and E070).
  */
-import { appendFileSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { decodeSurfelBlock, encodeSurfelBlock, type Splat } from "../src/surfel-block.js";
 import { extractSurfelBlocks, wrapSurfelBlock } from "../src/mlt-frame.js";
@@ -52,7 +52,7 @@ const ORDER = 15;
 const EXACT_BELOW = 13;
 const minOrder = Number(minOrderArg ?? 9);
 /** E074: orders below this one are made from their four children's splats as written (D30), not from the points again. Default: all from points. */
-const PYRAMID_BELOW = Number(process.env.DORAYAKI_PYRAMID_BELOW ?? 0);
+const PYRAMID_BELOW = Number(process.env.DORAYAKI_PYRAMID_BELOW ?? (process.env.EQ_PHASE && process.env.EQ_PHASE !== "all" ? 13 : 0));
 const N = 2 ** ORDER;
 const attribution = process.env.DORAYAKI_ATTRIBUTION ?? "";
 /** The z17 recipe's numbers follow the width of a z17 tile (231.67 m at Midtown, voxel edge 0.905 m); set after the scatter, from the centre latitude. */
@@ -61,17 +61,23 @@ const FACE_NAMES = ["N0", "N1", "N2", "N3", "E0", "E1", "E2", "E3", "S0", "S1", 
 /** A shard record: u, v in the finest tile and height as float32, then r, g, b. */
 const RECORD = 15;
 
-// Scatter: one shard per finest tile.
-const work = `${out}/.shards`;
-rmSync(work, { recursive: true, force: true });
-mkdirSync(work, { recursive: true });
-const shards = new Map<string, { face: number; ix: number; iy: number }>();
-let points = 0;
-const bounds: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
-for (const input of inputs.split(",")) {
+// Phases (E075): EQ_PHASE=all (default: everything in this process), scatter (the inputs into shards, one file per sheet and tile, a sheet done once its
+// marker is written: restartable, any number of processes on different inputs), tiles (EQ_SLICE=i/n: the orders from DORAYAKI_PYRAMID_BELOW up, the
+// groups of tiles of that order dealt to n processes), pyramid (the lower orders from the children's splats, the archive). EQ_WORK is the shard directory.
+const PHASE = process.env.EQ_PHASE ?? "all";
+if (!["all", "scatter", "tiles", "pyramid"].includes(PHASE)) throw new Error(`EQ_PHASE: all, scatter, tiles or pyramid, not ${PHASE}`);
+const [SLICE, SLICES] = (process.env.EQ_SLICE ?? "0/1").split("/").map(Number) as [number, number];
+const work = process.env.EQ_WORK ?? `${out}/.shards`;
+if (PHASE === "all") rmSync(work, { recursive: true, force: true });
+mkdirSync(`${work}/.done`, { recursive: true });
+const baseOf = (input: string): string => input.replace(/^.*\//, "").replace(/\.las$/i, "");
+if (PHASE === "all" || PHASE === "scatter") for (const input of inputs.split(",")) {
+  const doneFile = `${work}/.done/${baseOf(input)}.json`;
+  if (existsSync(doneFile)) { console.error(`scattered before: ${input}`); continue; }
   const las = readLas(readFileSync(input));
   if (!las.rgb) throw new Error(`${input}: the LAS file has no color`);
   let dropped = 0;
+  const bounds: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
   const chunks = new Map<string, number[]>();
   const fu = new Float64Array(las.count), fv = new Float64Array(las.count);
   const cr = new Uint8Array(las.count * 3);
@@ -108,7 +114,7 @@ for (const input of inputs.split(",")) {
     const ix = Math.min(N - 1, Math.floor(p.x * N)), iy = Math.min(N - 1, Math.floor(p.y * N));
     const key = `${p.face}_${ix}_${iy}`;
     let list = chunks.get(key);
-    if (!list) { list = []; chunks.set(key, list); if (!shards.has(key)) shards.set(key, { face: p.face, ix, iy }); }
+    if (!list) { list = []; chunks.set(key, list); }
     list.push(i);
     fu[i] = p.x * N - ix;
     fv[i] = p.y * N - iy;
@@ -122,23 +128,42 @@ for (const input of inputs.split(",")) {
       buf.writeFloatLE(las.z[i]!, o + 8);
       for (let c = 0; c < 3; c++) buf[o + 12 + c] = cr[i * 3 + c]!;
     });
-    appendFileSync(`${work}/${key}`, buf);
+    mkdirSync(`${work}/${key}`, { recursive: true });
+    writeFileSync(`${work}/${key}/${baseOf(input)}.bin`, buf);
   }
-  points += las.count - dropped;
+  writeFileSync(doneFile, JSON.stringify({ input, points: las.count - dropped, dropped, bounds }));
   console.error(`scattered ${input}: ${las.count - dropped} points${dropNoColor ? ` (${dropped} without color left out)` : ""}`);
 }
+if (PHASE === "scatter") process.exit(0);
+
+// What the scatter left: the points and bounds of the sheets done, the shards (finest tiles) and the files in each.
+let points = 0;
+const bounds: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+for (const f of readdirSync(`${work}/.done`)) {
+  const d = JSON.parse(readFileSync(`${work}/.done/${f}`, "utf8")) as { points: number; bounds: number[] };
+  if (d.points === 0) continue;
+  points += d.points;
+  bounds[0] = Math.min(bounds[0], d.bounds[0]!); bounds[1] = Math.min(bounds[1], d.bounds[1]!);
+  bounds[2] = Math.max(bounds[2], d.bounds[2]!); bounds[3] = Math.max(bounds[3], d.bounds[3]!);
+}
 if (points === 0) throw new Error("no point was kept");
+const shards = new Map<string, { face: number; ix: number; iy: number; files: string[] }>();
+for (const key of readdirSync(work)) {
+  if (key.startsWith(".")) continue;
+  const [face, ix, iy] = key.split("_").map(Number) as [number, number, number];
+  shards.set(key, { face, ix, iy, files: readdirSync(`${work}/${key}`) });
+}
 {
   const lat = (bounds[1] + bounds[3]) / 2;
   Z17_WIDTH = Number(process.env.DORAYAKI_Z17_WIDTH) || (EARTH_CIRCUMFERENCE_METRES * Math.cos((lat * Math.PI) / 180)) / 2 ** 17;
   CELL = (Z17_WIDTH / 512) * 2;
   AREA_RATIO = (4 * Math.PI * 6378137 ** 2) / (12 * 4 ** ORDER) / Z17_WIDTH ** 2;
   CAP = Math.floor(((2000000 - 72) / 12) * AREA_RATIO);
-  console.error(`z17 tile width ${Z17_WIDTH.toFixed(3)} m, voxel edge ${CELL.toFixed(3)} m, area ratio ${AREA_RATIO.toFixed(3)}, cap ${CAP} splats`);
+  console.error(`z17 tile width ${Z17_WIDTH.toFixed(3)} m, voxel edge ${CELL.toFixed(3)} m, area ratio ${AREA_RATIO.toFixed(3)}, cap ${CAP} splats, ${shards.size} shards`);
 }
 
 /** The splats of one tile of `order`, from the finest shards under it. */
-function buildTile(order: number, face: number, ix: number, iy: number, under: readonly { key: string; ix: number; iy: number }[]): Splat[] {
+function buildTile(order: number, face: number, ix: number, iy: number, under: readonly { key: string; ix: number; iy: number; files: string[] }[]): Splat[] {
   const d = ORDER - order;
   const k = 2 ** d;
   const addr = { order, face, ix, iy };
@@ -147,9 +172,8 @@ function buildTile(order: number, face: number, ix: number, iy: number, under: r
   const exact = order < EXACT_BELOW;
   const acc = new VoxelAccumulator(CELL * k, 16, 0);
   for (const s of under) {
-    const buf = readFileSync(`${work}/${s.key}`);
     const dx = s.ix - ix * k, dy = s.iy - iy * k;
-    for (let o = 0; o < buf.length; o += RECORD) {
+    for (const file of s.files) for (let buf = readFileSync(`${work}/${s.key}/${file}`), o = 0; o < buf.length; o += RECORD) {
       const pu = (dx + buf.readFloatLE(o)) / k, pv = (dy + buf.readFloatLE(o + 4)) / k;
       const [east, south] = exact ? exactMetres(addr, frame, pu, pv) : uvToMetres(frame, pu, pv);
       acc.add(east, -south, buf.readFloatLE(o + 8), buf[o + 12]! / 255, buf[o + 13]! / 255, buf[o + 14]! / 255, -1);
@@ -195,38 +219,75 @@ function pyramidTile(order: number, face: number, ix: number, iy: number, kids: 
 }
 
 interface Listed { order: number; face: number; ix: number; iy: number; splats: number; bytes: number }
-const listed: Listed[] = [];
+let listed: Listed[] = [];
 let worstFrame = 0;
-for (let order = ORDER; order >= minOrder; order--) {
-  const k = 2 ** (ORDER - order);
-  const fromKids = order < PYRAMID_BELOW;
-  const tiles = new Map<string, { face: number; ix: number; iy: number; under: { key: string; ix: number; iy: number }[] }>();
-  const kidsOf = new Map<string, Listed[]>();
-  if (fromKids) {
-    for (const c of listed) if (c.order === order + 1) {
-      const id = `${c.face}_${c.ix >> 1}_${c.iy >> 1}`;
-      kidsOf.set(id, [...(kidsOf.get(id) ?? []), c]);
-      if (!tiles.has(id)) tiles.set(id, { face: c.face, ix: c.ix >> 1, iy: c.iy >> 1, under: [] });
-    }
-  } else for (const [key, s] of shards) {
-    const ix = Math.floor(s.ix / k), iy = Math.floor(s.iy / k);
-    const id = `${s.face}_${ix}_${iy}`;
-    const t = tiles.get(id) ?? { face: s.face, ix, iy, under: [] };
-    t.under.push({ key, ix: s.ix, iy: s.iy });
-    tiles.set(id, t);
-  }
-  for (const t of tiles.values()) {
-    worstFrame = Math.max(worstFrame, frameError({ order, face: t.face, ix: t.ix, iy: t.iy }));
-    const splats = fromKids ? pyramidTile(order, t.face, t.ix, t.iy, kidsOf.get(`${t.face}_${t.ix}_${t.iy}`)!) : buildTile(order, t.face, t.ix, t.iy, t.under);
-    if (splats.length === 0) continue;
-    const bytes = wrapSurfelBlock(encodeSurfelBlock(splats));
-    mkdirSync(`${out}/${order}/${t.face}/${t.ix}`, { recursive: true });
-    writeFileSync(`${out}/${order}/${t.face}/${t.ix}/${t.iy}.mlt`, bytes);
-    listed.push({ order, face: t.face, ix: t.ix, iy: t.iy, splats: splats.length, bytes: bytes.byteLength });
-  }
-  console.error(`order ${order}: ${tiles.size} tiles`);
+const listedDir = `${out}/.listed`;
+function writeTile(order: number, face: number, ix: number, iy: number, splats: Splat[]): void {
+  worstFrame = Math.max(worstFrame, frameError({ order, face, ix, iy }));
+  if (splats.length === 0) return;
+  const bytes = wrapSurfelBlock(encodeSurfelBlock(splats));
+  mkdirSync(`${out}/${order}/${face}/${ix}`, { recursive: true });
+  writeFileSync(`${out}/${order}/${face}/${ix}/${iy}.mlt`, bytes);
+  listed.push({ order, face, ix, iy, splats: splats.length, bytes: bytes.byteLength });
 }
-rmSync(work, { recursive: true, force: true });
+// The orders from points: ORDER down to the lowest of them. The shards are dealt in groups, those under one tile of that lowest order.
+const lowPoints = Math.max(minOrder, PYRAMID_BELOW);
+if (PHASE === "all" || PHASE === "tiles") {
+  const groups = new Map<string, { face: number; shards: { key: string; ix: number; iy: number; files: string[] }[] }>();
+  const kg = 2 ** (ORDER - lowPoints);
+  for (const [key, sh] of shards) {
+    const gx = Math.floor(sh.ix / kg), gy = Math.floor(sh.iy / kg);
+    const id = `${sh.face}_${gx}_${gy}`;
+    const g = groups.get(id) ?? { face: sh.face, shards: [] };
+    g.shards.push({ key, ix: sh.ix, iy: sh.iy, files: sh.files });
+    groups.set(id, g);
+  }
+  let done = 0;
+  for (const [id, g] of groups) {
+    const [gx, gy] = id.split("_").slice(1).map(Number) as [number, number];
+    if ((((gx * 73856093) ^ (gy * 19349663)) >>> 0) % SLICES !== SLICE) continue;
+    for (let order = ORDER; order >= lowPoints; order--) {
+      const k = 2 ** (ORDER - order);
+      const tiles = new Map<string, { ix: number; iy: number; under: typeof g.shards }>();
+      for (const sh of g.shards) {
+        const ix = Math.floor(sh.ix / k), iy = Math.floor(sh.iy / k);
+        const t = tiles.get(`${ix}_${iy}`) ?? { ix, iy, under: [] };
+        t.under.push(sh);
+        tiles.set(`${ix}_${iy}`, t);
+      }
+      for (const t of tiles.values()) writeTile(order, g.face, t.ix, t.iy, buildTile(order, g.face, t.ix, t.iy, t.under));
+    }
+    if (++done % 100 === 0) console.error(`${done} groups of order ${lowPoints} tiles built (${listed.length} tiles)`);
+  }
+  console.error(`slice ${SLICE}/${SLICES}: ${done} groups, ${listed.length} tiles`);
+  if (PHASE === "tiles") {
+    mkdirSync(listedDir, { recursive: true });
+    writeFileSync(`${listedDir}/slice-${SLICE}-of-${SLICES}.json`, JSON.stringify({ listed, worstFrame }));
+    process.exit(0);
+  }
+}
+if (PHASE === "pyramid") {
+  listed = []; worstFrame = 0;
+  for (const f of readdirSync(listedDir)) {
+    const d = JSON.parse(readFileSync(`${listedDir}/${f}`, "utf8")) as { listed: Listed[]; worstFrame: number };
+    listed.push(...d.listed); worstFrame = Math.max(worstFrame, d.worstFrame);
+  }
+  console.error(`${listed.length} tiles from the slices`);
+}
+// E074: the orders below are made from their four children's tiles as written (D30).
+for (let order = lowPoints - 1; order >= minOrder; order--) {
+  const kidsOf = new Map<string, Listed[]>();
+  for (const c of listed) if (c.order === order + 1) {
+    const id = `${c.face}_${c.ix >> 1}_${c.iy >> 1}`;
+    const l = kidsOf.get(id); if (l) l.push(c); else kidsOf.set(id, [c]);
+  }
+  for (const [id, kids] of kidsOf) {
+    const [face, ix, iy] = id.split("_").map(Number) as [number, number, number];
+    writeTile(order, face, ix, iy, pyramidTile(order, face, ix, iy, kids));
+  }
+  console.error(`order ${order}: ${kidsOf.size} tiles`);
+}
+if (PHASE === "all") rmSync(work, { recursive: true, force: true });
 
 const faceList: CatalogFace[] = [];
 for (const face of [...new Set(listed.map((t) => t.face))].sort((a, b) => a - b)) {
