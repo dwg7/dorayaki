@@ -7,14 +7,15 @@
  * scripts/dem-decode.py (Pillow with WebP). Synchronous, for a command-line tool.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { GroundMap } from "michiyuki";
 
 export const DEM_URL = "https://stars.optgeo.org/mapterhorn-japan-bridge";
-export const DEM_MAX_ZOOM = 16;
+/** The finest DEM zoom of the source; DORAYAKI_DEM_MAX_ZOOM for a terrain with fewer zooms (the New York Midtown DTM has 14). */
+export const DEM_MAX_ZOOM = Number(process.env.DORAYAKI_DEM_MAX_ZOOM ?? 16);
 /** The demo lowers the DEM by this much (`?terrainshift=`, default 2; E010). */
 export const DEM_SHIFT_M = 2;
 
@@ -27,7 +28,7 @@ export class DemTerrain implements GroundMap {
   zoom = 16;
   /** The lowering applied to the DEM (metres). */
   readonly shiftM: number;
-  private readonly tiles = new Map<string, Tile>();
+  private readonly tiles = new Map<string, Tile | null>();
   private readonly decoder: string;
   constructor(private readonly cache: string, private readonly url: string = DEM_URL, private readonly shift: number = DEM_SHIFT_M) {
     this.shiftM = shift;
@@ -60,9 +61,12 @@ export class DemTerrain implements GroundMap {
   private tile(z: number, x: number, y: number): Tile | null {
     const key = `${z}/${x}/${y}`;
     const have = this.tiles.get(key);
-    if (have) { this.tiles.delete(key); this.tiles.set(key, have); return have; } // most recent last
+    if (have !== undefined) { this.tiles.delete(key); this.tiles.set(key, have); return have; } // most recent last
     while (this.tiles.size >= MAX_TILES_IN_MEMORY) this.tiles.delete(this.tiles.keys().next().value!);
-    const path = join(this.cache, String(z), String(x), `${y}.webp`);
+    // A cached tile is WebP (fetched) or PNG (a local Terrarium directory used as the cache): dem-decode.py reads either.
+    let path = join(this.cache, String(z), String(x), `${y}.webp`);
+    const png = join(this.cache, String(z), String(x), `${y}.png`);
+    if (!existsSync(path) && existsSync(png)) path = png;
     if (!existsSync(path)) {
       mkdirSync(dirname(path), { recursive: true });
       try {
@@ -71,6 +75,9 @@ export class DemTerrain implements GroundMap {
         return null;
       }
     }
+    // An empty file is a tile the source did not have (a failed fetch leaves one, and keeps the next run from asking again):
+    // the ground there is unknown, as when it is missing. Any other file that does not decode is an error.
+    if (statSync(path).size === 0) { this.tiles.set(key, null); return null; }
     const raw = execFileSync("python3", [this.decoder, path], { maxBuffer: 1 << 26 });
     const w = raw.readUInt32LE(0);
     const h = new Float32Array(raw.buffer.slice(raw.byteOffset + 8, raw.byteOffset + 8 + w * w * 4));
