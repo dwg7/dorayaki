@@ -4273,5 +4273,5 @@ from `index.json` and `face3.pmtiles` in the dev page, splats drawn as before. T
 
 ### Decision
 Follow the spec's layout for what Dorayaki publishes. The published nine-tile bundle moves to `nyc-midtown-equaltiles/` (`index.json`, `face3.pmtiles`)
-on Source Cooperative with the owner's go; the old `dorayaki-nyc-midtown-equaltiles*` files stay until he decides. Proposing `kind: "surfels"` to the
+on Source Cooperative with the owner's go; the old `dorayaki-nyc-midtown-equaltiles*` files were deleted there on 2026-12-16 at his go. Proposing `kind: "surfels"` to the
 spec's author is for the owner to approve, with the text shown first.
