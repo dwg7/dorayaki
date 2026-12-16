@@ -19,10 +19,11 @@ const GROUPS: ReadonlyArray<[PlaceGroup, string]> = [["japan", "Japan"], ["world
 
 function card(p: Place): string {
   const view = `viewer.html?fixture=${p.id}`;
+  const tours = [...(p.tour ? [{ tour: p.tour, label: p.tourLabel ?? "Play the camera tour" }] : []), ...(p.moreTours ?? [])];
   return `      <li class="card">
         <h3><a href="${view}">${esc(p.title)}</a></h3>
         <p>${esc(p.summary)}</p>${p.note ? `\n        <p class="note">${esc(p.note)}</p>` : ""}
-        <p class="credit">${p.attribution}</p>${p.tour ? `\n        <p class="tour"><a href="${view}&amp;shots=${p.tour}">${esc(p.tourLabel ?? "Play the camera tour")}</a></p>` : ""}
+        <p class="credit">${p.attribution}</p>${tours.map((t) => `\n        <p class="tour"><a href="${view}&amp;shots=${t.tour}">${esc(t.label)}</a></p>`).join("")}
       </li>`;
 }
 
