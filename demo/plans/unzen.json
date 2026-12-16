@@ -1,0 +1,226 @@
+{
+  "title": "Unzen: from the Ariake Sea up to Heisei-shinzan",
+  "intent": "A quiet tour of the volcano of the 1990-1995 eruption: seen from the east, up the Mizunashi river to the lava dome, then over to Unzen Onsen. Prototype.",
+  "subjects": {
+    "volcano": {
+      "name": "Unzen volcano, Mayuyama to Heisei-shinzan",
+      "footprint": [
+        [
+          130.285,
+          32.75
+        ],
+        [
+          130.3,
+          32.772
+        ],
+        [
+          130.345,
+          32.778
+        ],
+        [
+          130.35,
+          32.762
+        ],
+        [
+          130.32,
+          32.745
+        ],
+        [
+          130.3,
+          32.745
+        ]
+      ],
+      "look_at": [
+        130.31,
+        32.761
+      ]
+    },
+    "heisei": {
+      "name": "Heisei-shinzan lava dome",
+      "footprint": [
+        [
+          130.2945,
+          32.758
+        ],
+        [
+          130.2945,
+          32.7645
+        ],
+        [
+          130.3035,
+          32.7645
+        ],
+        [
+          130.3035,
+          32.758
+        ]
+      ],
+      "look_at": [
+        130.2989,
+        32.7613
+      ]
+    },
+    "onsen": {
+      "name": "Unzen Onsen",
+      "footprint": [
+        [
+          130.257,
+          32.737
+        ],
+        [
+          130.257,
+          32.744
+        ],
+        [
+          130.267,
+          32.744
+        ],
+        [
+          130.267,
+          32.737
+        ]
+      ],
+      "look_at": [
+        130.262,
+        32.7405
+      ]
+    }
+  },
+  "places": {
+    "fugen": {
+      "name": "Fugen-dake",
+      "at": [
+        130.2923,
+        32.7598
+      ]
+    },
+    "nita": {
+      "name": "Nita pass",
+      "at": [
+        130.2834,
+        32.7512
+      ]
+    }
+  },
+  "lines": {
+    "mizunashi": {
+      "name": "Mizunashi river, upstream",
+      "path": [
+        [
+          130.386,
+          32.7385
+        ],
+        [
+          130.372,
+          32.74
+        ],
+        [
+          130.3555,
+          32.7478
+        ],
+        [
+          130.34,
+          32.7495
+        ],
+        [
+          130.328,
+          32.753
+        ],
+        [
+          130.317,
+          32.7575
+        ],
+        [
+          130.308,
+          32.76
+        ]
+      ]
+    }
+  },
+  "defaults": {
+    "pitch_deg": 68
+  },
+  "beats": [
+    {
+      "purpose": "In from the Ariake Sea and up the Mizunashi river, the path of the pyroclastic flows.",
+      "subject": "heisei",
+      "framing": {
+        "height_m": 700,
+        "pitch_deg": 72
+      },
+      "motion": {
+        "type": "follow",
+        "line": "mizunashi",
+        "speed_mps": 90,
+        "framing_at": [
+          {
+            "point": 1,
+            "height_m": 1000,
+            "pitch_deg": 70
+          },
+          {
+            "point": 3,
+            "height_m": 800,
+            "pitch_deg": 70
+          },
+          {
+            "point": 5,
+            "height_m": 650,
+            "pitch_deg": 72
+          }
+        ]
+      }
+    },
+    {
+      "purpose": "Once round the lava dome.",
+      "subject": "heisei",
+      "framing": {
+        "fill": 0.8,
+        "pitch_deg": 65
+      },
+      "motion": {
+        "type": "orbit",
+        "sweep_deg": 160
+      },
+      "timing": {
+        "pace": 1.5,
+        "join_s": 24
+      }
+    },
+    {
+      "purpose": "Over Fugen-dake and Nita pass to the hot spring town.",
+      "subject": "onsen",
+      "motion": {
+        "type": "travel",
+        "via": [
+          {
+            "place": "fugen",
+            "height_m": 1900
+          },
+          {
+            "place": "nita",
+            "height_m": 1650
+          }
+        ]
+      },
+      "timing": {
+        "pace": 1.1
+      }
+    },
+    {
+      "purpose": "Rest over Unzen Onsen.",
+      "subject": "onsen",
+      "framing": {
+        "fill": 0.6,
+        "pitch_deg": 62
+      },
+      "motion": {
+        "type": "orbit",
+        "sweep_deg": 40
+      },
+      "timing": {
+        "pace": 1.5
+      }
+    }
+  ]
+}
