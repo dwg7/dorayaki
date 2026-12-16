@@ -71,8 +71,9 @@ export const PLACES: readonly Place[] = [
     // The script itself is a release of dwg7/michiyuki-tours, shared with michiyuki's demo: the same URL plays in both.
     // The older hand-written Sasebo and Oshima tour (E036, E037) still plays with `?shots=shipyards`.
     tour: "https://dwg7.unopengis.org/michiyuki-tours/tours/nagasaki-shipyards/2026-12-12.1/shots.json", tourLabel: "Play the tour: Nagasaki shipyards, Fukahori to Sasebo (977 s)",
-    // A second tour (demo/plans/unzen.json): from the Ariake Sea along the Mizunashi river to Heisei-shinzan and Unzen Onsen.
-    moreTours: [{ tour: "unzen", label: "Play the tour: Unzen, from the sea to Heisei-shinzan (368 s)" }],
+    // A second tour (michiyuki's examples/unzen): from the Ariake Sea along the Mizunashi river to Heisei-shinzan and Unzen Onsen.
+    // A release of dwg7/michiyuki-tours; demo/plans/unzen.json is the plan it was compiled from (`?shots=unzen`).
+    moreTours: [{ tour: "https://dwg7.unopengis.org/michiyuki-tours/tours/unzen/2026-12-17.1/shots.json", label: "Play the tour: Unzen, from the sea to Heisei-shinzan (368 s)" }],
     flags: AREA,
   },
   {
