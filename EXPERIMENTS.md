@@ -4319,3 +4319,43 @@ The map without the splats takes 5.8 ms a frame. At dpr 2 the same views take 15
 2. One pass instead of two for soft and surface where the picture allows (the stochastic look is one, E068, and costs flat's).
 3. The surface look's resolution is not worth lowering (pixels are not the limit); lowering the splat count is (selection, みちゆき).
 4. Hiding the stalls of `gl.finish()` and the uploads while a tile set changes is a separate, smaller piece (not measured here).
+
+## E075: three cuts of the vertex work, none of which shortens the frame (2026-12-17)
+
+### Question
+E074's first proposal: the frame is limited by work per splat, so cut the vertex work. Three cuts, each tried alone on top of the
+last, picture unchanged: (1) a program of its own for the surface look's visibility pass (the vertex shader without the color and
+shading work, a fragment shader that reads no varying); (2) an early cull in the vertex shader: from the three position fields and the
+scale codes, a splat none of whose corners can be inside the side planes or in front of the eye is dropped before the rotation and the
+color are decoded; (3) the quaternion decoded without an array indexed by the largest component (a dynamic index of a local array).
+
+### Method
+As E074: `scripts/render-views.mjs`, the second Mac (Apple M4), headless Brave, a 1920 x 1080 canvas, 2 rounds of 25 frames, GPU time of
+the layer from timer queries; a baseline of the unchanged code in the same session, then each change. Views with the same tile set in
+both runs only are compared (the set differs between page loads on the large views: 47 or 48 tiles at Sasebo harbour). Pictures: the
+same views, a pixel difference; two runs of the same code gave identical pictures, so a difference is the change's. Results (not in
+Git): `demo/build/e075/`.
+
+### Results (layer GPU ms, baseline -> cut 1 and 2 -> cut 3)
+
+| view (splats) | flat | soft | surface |
+| --- | ---: | ---: | ---: |
+| sasebo-close (1.65 M) | 7.51 -> 7.59 -> 7.58 | 14.62 -> 14.61 -> 14.63 | 18.03 -> 17.86 -> 17.95 |
+| bern-bridge-close (1.02 M) | 5.73 -> 6.00 -> 6.23 | 8.97 -> 9.00 -> 8.95 | 11.05 -> 10.93 -> 10.89 |
+
+The large views (3.2 to 3.4 million splats; the tile sets differ between runs) moved by 0 to 3 % either way, within the run-to-run
+spread. The cull drops nothing to speak of in these views: the selection already chooses the tiles that touch the view, and with the
+cull switched off in the same page load the pictures are identical (0.000 % of pixels over 8 levels). The rewritten quaternion decode
+changed 0.03 to 0.27 % of the pixels slightly although the arithmetic is the same on paper (not examined further).
+
+### Observations
+- **None of the three shortens the frame on the M4**, so E074's reading that the vertex arithmetic is three quarters of the frame
+  is not what these cuts act on. What scales with the splat count and not with the pixels may be the cost per primitive and per vertex
+  output (on a tile-based GPU every triangle is binned and its varyings are stored before any pixel is shaded): 2 triangles and 4 sets
+  of varyings a splat, in 2 passes for soft and surface. That is a guess; it is not measured.
+- Not tried: one primitive a splat (a point, or one large triangle whose outside is discarded), fewer varyings, and any of this on the
+  M1 (E064's machine), where the shares may differ.
+
+### Decision
+Not adopted; the code was reverted. Next, if the frame time matters: measure what one primitive a splat costs (a point, a single
+triangle), and take the same measurements on the M1 and an iPhone before any shader work.
