@@ -29,6 +29,8 @@ export interface Place {
   tour?: string;
   /** The words of the entry card's link to the tour (default "Play the camera tour"). */
   tourLabel?: string;
+  /** Further tours of the place: more links on its card. The viewer's Play button stays with \`tour\`. */
+  moreTours?: ReadonlyArray<{ tour: string; label: string }>;
   /** Defaults of the viewer's query flags; the address overrides them. */
   flags?: Readonly<Record<string, string>>;
 }
@@ -53,6 +55,11 @@ const HONG_KONG = `Source: 2020 airborne LiDAR data (points) and its digital ter
 /** documents/world.md, "Publishing Bern" (2026-12-06), the same text as in the upload copies' metadata. */
 const BERN = 'Source: <a href="https://www.swisstopo.admin.ch/">©swisstopo</a> (swissSURFACE3D 2023 lidar, SWISSIMAGE 2024 orthophoto; <a href="https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices">terms</a>) · colored from the orthophoto, reprojected and converted to Gaussian splat and terrain tiles by <a href="https://github.com/dwg7/dorayaki">Dorayaki</a>, an experiment, whose own contribution is <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>';
 
+/** documents/world.md, "Publishing New York" (2026-12-15), the same sources as in the upload copies' metadata. */
+const NEW_YORK = `Points: 2017 NYC Topobathymetric LiDAR, City of New York (${link("https://opendata.cityofnewyork.us/", "NYC Open Data")}) · colors: ${link("https://gis.ny.gov/orthoimagery", "New York State Orthoimagery Program")}, spring 2018 (NYS ITS Geospatial Services); ` +
+  `aerial imagery of the City of New York, ${link("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0")} per ${link("https://github.com/CityOfNewYork/nyc-geo-metadata/blob/main/Metadata/Metadata_AerialImagery.md", "its metadata")} · ` +
+  `colored, reprojected and converted to Gaussian splat and terrain tiles by ${link("https://github.com/dwg7/dorayaki", "Dorayaki")}, an experiment, whose own contribution is ${link("https://creativecommons.org/publicdomain/zero/1.0/", "CC0 1.0")}`;
+
 export const PLACES: readonly Place[] = [
   {
     id: "nagasaki", title: "Nagasaki", group: "japan", published: true,
@@ -60,10 +67,13 @@ export const PLACES: readonly Place[] = [
     summary: "The growing prefecture tileset: Sasebo harbour, Nagasaki city, Unzen, Hirado and more, colors matched across surveys.",
     attribution: OPEN_NAGASAKI,
     startView: { center: [129.722, 33.152], zoom: 14.25, bearing: 20, pitch: 60 }, // Sasebo harbour from the south, the town and its names behind
-    // The fifteen-shipyards tour (michiyuki's examples/nagasaki-shipyards, 1187 s): Fukahori to Tabira in Hirado.
+    // The twelve-shipyards tour (michiyuki's examples/nagasaki-shipyards, 977 s): Fukahori to Sasebo.
     // The script itself is a release of dwg7/michiyuki-tours, shared with michiyuki's demo: the same URL plays in both.
     // The older hand-written Sasebo and Oshima tour (E036, E037) still plays with `?shots=shipyards`.
-    tour: "https://dwg7.unopengis.org/michiyuki-tours/tours/nagasaki-shipyards/2026-12-10.1/shots.json", tourLabel: "Play the tour: Nagasaki shipyards, Fukahori to Hirado (1187 s)",
+    tour: "https://dwg7.unopengis.org/michiyuki-tours/tours/nagasaki-shipyards/2026-12-12.1/shots.json", tourLabel: "Play the tour: Nagasaki shipyards, Fukahori to Sasebo (977 s)",
+    // A second tour (michiyuki's examples/unzen): from the Ariake Sea along the Mizunashi river to Heisei-shinzan and Unzen Onsen.
+    // A release of dwg7/michiyuki-tours; demo/plans/unzen.json is the plan it was compiled from (`?shots=unzen`).
+    moreTours: [{ tour: "https://dwg7.unopengis.org/michiyuki-tours/tours/unzen/2026-12-17.1/shots.json", label: "Play the tour: Unzen, from the sea to Heisei-shinzan (368 s)" }],
     flags: AREA,
   },
   {
@@ -124,6 +134,20 @@ export const PLACES: readonly Place[] = [
       "the ground is drawn flat at 530 m. Not for surveying or navigation.",
     flags: { ...AREA, dem: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-bern-2600-1199-dtm.pmtiles" },
   },
+  {
+    id: "nyc-midtown", title: "New York Midtown", group: "world", published: true,
+    // Source Cooperative, read straight from the archives (E052); the dev page keeps the local build.
+    url: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-nyc-midtown.pmtiles", dev: "tiles/nyc-midtown-un/tilejson.json",
+    summary: "Midtown East, Manhattan, out to the United Nations headquarters: nine tiles of the city's 2017 airborne lidar, an experiment.",
+    attribution: NEW_YORK,
+    startView: { center: [-73.9755, 40.749], zoom: 15.6, bearing: 29, pitch: 62 },
+    // The road-level tour (michiyuki's examples/nyc-1st-avenue, 221 s): north up 1st Avenue at 3 m over the road, past the United Nations.
+    // The script is a release of dwg7/michiyuki-tours: the same URL plays in michiyuki's demo.
+    tour: "https://dwg7.unopengis.org/michiyuki-tours/tours/nyc-1st-avenue/2026-12-15.1/shots.json", tourLabel: "Play the tour: 1st Avenue at a driver's height (221 s)",
+    note: "The colors come from aerial photographs taken a year after the laser scan; walls are thinly sampled and speckled. " +
+      "Outside these nine tiles there is no data. Not for surveying or navigation.",
+    flags: { ...AREA, fixtures: "0", dem: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-nyc-midtown-dtm.pmtiles" },
+  },
   // Published from a host of the author's own (documents/datasets.md); the dev page keeps the local build.
   {
     id: "ueno-akiba", title: "Ueno to Akihabara", group: "japan", published: true,
@@ -148,6 +172,30 @@ export const PLACES: readonly Place[] = [
     id: "hk-central-pmtiles", title: "hk-central-pmtiles", group: "world", published: false, dev: "tiles/dorayaki-hk-central.pmtiles",
     summary: "A local or test build.", attribution: "", note: "Colors are placeholders by point class, not photographed.",
     flags: { ...AREA, dem: "tiles/dorayaki-hk-central-dtm.pmtiles" },
+  },
+  {
+    id: "nyc-midtown-equaltiles", title: "New York Midtown (EqualTiles)", group: "world", published: true,
+    // E070: the same nine tiles on EqualTiles (equal-area HEALPix tiles, orders 9 to 15), one PMTiles for the face, read with range requests.
+    url: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/nyc-midtown-equaltiles/index.json?v=2", dev: "tiles/nyc-midtown-un-hpx/index.json",
+    summary: "The same nine Midtown tiles as above, carried on EqualTiles (equal-area HEALPix tiles, orders 9 to 15) instead of Web Mercator tiles: an experiment.",
+    attribution: NEW_YORK,
+    startView: { center: [-73.9755, 40.749], zoom: 15.6, bearing: 29, pitch: 62 },
+    // The same tour as New York Midtown (the script is a release of dwg7/michiyuki-tours), for comparing the two tilings.
+    tour: "https://dwg7.unopengis.org/michiyuki-tours/tours/nyc-1st-avenue/2026-12-15.1/shots.json", tourLabel: "Play the tour: 1st Avenue at a driver's height (221 s)",
+    note: "Same data and colors as New York Midtown; below about zoom 11 nothing is added. Not for surveying or navigation.",
+    flags: { ...AREA, fixtures: "0", dem: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-nyc-midtown-dtm.pmtiles" },
+  },
+  {
+    id: "nyc-midtown-base", title: "nyc-midtown-base", group: "world", published: false, dev: "tiles/nyc-midtown/tilejson.json",
+    summary: "A local or test build (one Midtown tile, the standard recipe).", attribution: "",
+    startView: { center: [-73.9838, 40.7535], zoom: 17.4, bearing: 29, pitch: 55 },
+    flags: { ...AREA, dem: "tiles/nyc-midtown-dtm/{z}/{x}/{y}.png", demmaxzoom: "16" },
+  },
+  {
+    id: "nyc-midtown-fine", title: "nyc-midtown-fine", group: "world", published: false, dev: "tiles/nyc-midtown-fine2/tilejson.json",
+    summary: "A local or test build (one Midtown tile, finer z17).", attribution: "",
+    startView: { center: [-73.9838, 40.7535], zoom: 17.4, bearing: 29, pitch: 55 },
+    flags: { ...AREA, dem: "tiles/nyc-midtown-dtm/{z}/{x}/{y}.png", demmaxzoom: "16" },
   },
   {
     id: "bern-class", title: "bern-class", group: "world", published: false, dev: "tiles/bern-class/tilejson.json",

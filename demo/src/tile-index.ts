@@ -15,13 +15,26 @@ export interface TileIndex {
   has(t: TileAddress): boolean;
   /** The tiles of zoom `z` that may exist and intersect `bounds` (edges exclusive). */
   within(bounds: LngLatBoundsArray, z: number): TileAddress[];
+  /** Where the point (u, v) of a tile lies, [lng, lat], for tiles that are not Web Mercator squares (E070); without it, `mercatorPoint`. */
+  point?: TilePoint;
+}
+
+export type TilePoint = (t: TileAddress, u: number, v: number) => [number, number];
+export const mercatorPoint: TilePoint = (t, u, v) => [tileLongitude(t, u), tileLatitude(t, v)];
+
+/** [west, south, east, north] of a tile's corners. */
+export function tileExtent(t: TileAddress, point: TilePoint = mercatorPoint): [number, number, number, number] {
+  const c = [point(t, 0, 0), point(t, 1, 0), point(t, 0, 1), point(t, 1, 1)];
+  return [Math.min(...c.map((p) => p[0])), Math.min(...c.map((p) => p[1])), Math.max(...c.map((p) => p[0])), Math.max(...c.map((p) => p[1]))];
+}
+
+/** Whether a tile's extent overlaps the bounds (edges exclusive). */
+export function tileIntersects(t: TileAddress, [w, s, e, n]: LngLatBoundsArray, point: TilePoint = mercatorPoint): boolean {
+  const [tw, ts, te, tn] = tileExtent(t, point);
+  return !(te <= w || tw >= e || tn <= s || ts >= n);
 }
 
 const key = (t: TileAddress): string => `${t.z}/${t.x}/${t.y}`;
-
-function intersects(t: TileAddress, [w, s, e, n]: LngLatBoundsArray): boolean {
-  return !(tileLongitude(t, 1) <= w || tileLongitude(t, 0) >= e || tileLatitude(t, 0) <= s || tileLatitude(t, 1) >= n);
-}
 
 /** An exact list (the synthetic fixtures, the tools that read a tile directory). */
 export function listIndex(tiles: readonly TileAddress[]): TileIndex {
@@ -34,7 +47,7 @@ export function listIndex(tiles: readonly TileAddress[]): TileIndex {
   return {
     zooms: [...byZoom.keys()].sort((a, b) => a - b),
     has: (t) => keys.has(key(t)),
-    within: (bounds, z) => (byZoom.get(z) ?? []).filter((t) => intersects(t, bounds)),
+    within: (bounds, z) => (byZoom.get(z) ?? []).filter((t) => tileIntersects(t, bounds)),
   };
 }
 

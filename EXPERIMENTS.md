@@ -4176,3 +4176,186 @@ on it**, in the overlapping feathered rims. That this shows as popping while mov
 Open for hfu. Proposed: do not adopt the stochastic look. If a cheaper moving frame is wanted, draw flat while `moving` and the chosen look
 when settled (E065 proposal 3; the viewer already computes the state with `?cover=`). For the soft look's order dependence, either keep the
 tiles in a stable order in the layer (a few lines, changes today's rims once) or let the surface look replace it.
+
+## E069: the same Surfel Blocks on EqualTiles (HEALPix) tiles, stage 1 (2026-12-15)
+
+### Question
+Does "horizontal addressing uses tiles, tile contents use surfels" hold when the tiles are not Web Mercator squares? Can version 6 blocks be
+carried unchanged on EqualTiles (equal-area HEALPix face tiles, spec 0.1 draft) and drawn on the ordinary map?
+
+### Method
+One 2017 NYC lidar tile of Midtown (13,307,958 points, colored from the 2018 orthoimagery; a local build, not published). The z17 build of
+it (16 tiles) against order 15 (`npm run equaltiles:build`), the same merge rule and voxel edge (0.905 m), the per-tile splat target and cap
+scaled by tile area. A block's x, y become the tile-local face coordinates; the placement is a 2 x 2 matrix per tile
+(`src/equaltiles/frame.ts`), for which the shader takes a matrix where it took the tile width. `demo/equaltiles.html?set=hp|z17` loads every
+tile of a set: no selection, no lower orders, no PMTiles. The HEALPix index math is EqualTiles' own (MIT), copied.
+
+### Measurements
+
+| | z17 (Web Mercator) | EqualTiles order 15 |
+| --- | ---: | ---: |
+| tiles | 16 | 24 |
+| splats | 1,266,325 | 1,248,593 |
+| bytes | 15,197,148 | 14,984,267 |
+
+- The affine frame is within 4 mm of the exact projection at the tile corners.
+- Height grids of the two sets (0.5 m cells, shifts of up to 2 m in 0.5 m steps): the best shift is zero. Mean height difference there
+  2.2 m (differences capped at 10 m), from the different voxel grids in a city of vertical faces; at a 0.5 m shift 3.7 m.
+- Seen from the same cameras, no difference was found by eye.
+
+### Observations
+- The block format did not change.
+- At this latitude a tile is not square on the ground: a parallelogram with edges about 34° either side of north.
+- One small area shows nothing about what equal area would give (world coverage, high latitudes): sizes are as expected equal.
+- Not done: tile selection, lower orders, PMTiles per face, several faces, the class plane, the main viewer.
+
+### Decision
+Stage 1 is kept as an experiment. Stage 2 (selection, lower orders) is for the owner to decide.
+
+## E070: EqualTiles served as archives and selected by the viewer, stage 2 (2026-12-15)
+
+### Question
+Can the viewer stream EqualTiles splat tiles as it streams map tiles: several orders, chosen by view under the budget, from static files?
+
+### Method
+The nine-tile Midtown East area of the published build (98,442,375 points). `npm run equaltiles:build` now takes several LAS files and writes
+orders 15 to 9 from the points (a shard per order-15 tile, so memory follows voxels), one PMTiles archive per face (z = order, x = ix,
+y = iy) and `equaltiles.json`. In the viewer an EqualTiles tile is addressed as z/x/y with z = order + 2 and the face folded into x
+(`src/equaltiles/address.ts`), so the streamer and the budgeted selection are unchanged; the index says where a tile lies
+(`point`) and how it is placed (`place`). `?fixture=nyc-midtown-equaltiles` on the dev page, beside `nyc-midtown` (z17).
+
+### Measurements
+
+| | z/x/y (published) | EqualTiles |
+| --- | ---: | ---: |
+| zooms or orders | z6 to z17 | orders 9 to 15 |
+| tiles | 170 | 228 |
+| finest tiles / splats | 110 / 7,726,821 | 147 / 7,571,768 |
+| archive bytes | 114,903,534 | 116,577,137 |
+| drawn at the start view | 14 tiles, 0.78 M splats, 9.4 MB | 22 tiles, 0.95 M splats, 11.4 MB |
+
+### Observations
+- Close up (map zoom 17.2) no difference was seen by eye between the two. At the start view (15.6) part of the foreground was coarser in one
+  place and finer in another: the refinement threshold falls differently on rhombic and square tiles.
+- The flat per-tile frame is off by 16 m at a tile corner at order 9 (0.65 of a tile pixel) and by more than a pixel below it, so orders
+  under 9 are not built: below about map zoom 11 there is nothing to add.
+- The viewer's range of face coordinates for a rectangle is sampled; a view that crosses a face edge was not tried (Midtown is one face).
+- Not done: several faces, the class plane, high latitudes, an EqualTiles basemap or terrain (the Web Mercator ones are used).
+
+### Decision
+Proposed for publication beside the z/x/y build, with the owner's go.
+
+## E071: the layout of EqualTiles SPEC.md (2026-12-15)
+
+### Question
+EqualTiles has a specification draft (SPEC.md v0.1, https://github.com/kenjiyoshidahome2026-bit/equaltiles, CC BY 4.0) and a MapLibre plugin
+(https://github.com/yuiseki/maplibre-gl-equaltiles). How far does the E070 bundle already follow the spec, and what does it take to follow it?
+
+### Method
+Read SPEC.md sections 1 to 7 and compared. Already the same: faces, NESTED numbering, `healpix.ts` (identical to the spec repository's
+`lib/healpix.ts` apart from our header), one PMTiles per face with z = Norder, x = ix, y = iy, y up. Different: the catalog was
+`equaltiles.json` with `faces` as an object; the archives were named `<name>-N3.pmtiles` and carried a `dorayaki` metadata section.
+Changed (`src/equaltiles/catalog.ts`): `index.json` as in section 7 (`faces` a list of {face, file, tiles, bytes}, `format`, `minOrder`,
+`maxOrder`, totals), files `face{f}.pmtiles`, the `healpix` section of section 6 in the archive metadata. The builder's finest-tile list is
+`finest.json`. Additions that are not in the spec: `kind: "surfels"`, `bounds` and `center` in the catalog; the viewer refuses a catalog
+without `bounds`. `layers` and `extent` are left out (a Surfel Block has no layers). The viewer's internal address (z = order + 2, face folded
+into x) is not on disk and stays.
+
+### Measurements
+The nine-tile bundle repacked from the loose tiles (same 228 tiles; archive 116,577,149 B, the metadata being longer): the viewer reads it
+from `index.json` and `face3.pmtiles` in the dev page, splats drawn as before. Three catalog tests; 367 tests pass.
+
+### Observations
+- The spec's way to carry 3D content is a standard MLT container (building meshes in section 5). The Surfel Block frame (tag 0xD0, experimental)
+  is not read by a standard MLT decoder, which skips it by its declared length: a point to settle with the spec's author before proposing `kind: "surfels"`.
+- The plugin's native mode puts the 12 faces in an 8 x 8 plane (grid z = order + 3); it matters only for drawing in MapLibre's HEALPix CRS.
+- Not tried: a catalog from another bundle (it has no `bounds`), several faces, a view across a face edge.
+
+### Decision
+Follow the spec's layout for what Dorayaki publishes. The published nine-tile bundle moves to `nyc-midtown-equaltiles/` (`index.json`, `face3.pmtiles`)
+on Source Cooperative with the owner's go; the old `dorayaki-nyc-midtown-equaltiles*` files were deleted there on 2026-12-16 at his go. Proposing `kind: "surfels"` to the
+spec's author is for the owner to approve, with the text shown first.
+
+## E074: where the GPU time of a frame goes, flat, soft and surface (2026-12-17)
+
+### Question
+Display speed (E064: soft costs 1.5 to 1.8 times flat; surface costs as much as soft, E067). Before changing any shader: is a frame limited
+by the splats' vertex work, by the pixels they fill, or by the two passes of soft and surface?
+
+### Method
+`scripts/render-views.mjs --frames` with three new settings on a look: `@extent=0.001` (the same splats drawn under a pixel, so almost
+no fragments are left), `@count=0.5` (half of every tile's splats), and `--dpr 2` (a 3840 x 2160 canvas: four times the pixels). Looks
+take turns on one page load, 2 rounds of 25 frames, median of a synchronous `redraw()` plus a one-pixel `readPixels`; GPU time from timer
+queries around `prerender` and `render`. Views: `sasebo-harbour` (3.2 million splats) and `inasa-close` (2.8 to 3.3 million), local
+stage 5 archive. Machine: **Apple M4, 16 GB (the second Mac, not E064's M1)**, headless Brave 156, load about 1.5 to 2.7. The page and
+tiles were served from the first Mac over an SSH tunnel; the numbers are GPU and frame times, not loading. The EqualTiles build was
+running on the first Mac, which is why E064's machine was not used. Results (not in Git): `demo/build/e074/`.
+
+### Results (layer GPU ms; frame ms in the text; sasebo-harbour / inasa-close, dpr 1)
+
+| look | as is | `@extent=0.001` | `@count=0.5` |
+| --- | ---: | ---: | ---: |
+| flat | 15.3 / 13.3 | 11.6 / 11.5 | 7.8 / 7.0 |
+| soft | 28.3 / 26.1 | 23.1 / 22.9 | 14.4 / 13.5 |
+| surface | 33.5 / 29.5 | 24.2 / 24.2 | 17.6 / 16.0 |
+
+The map without the splats takes 5.8 ms a frame. At dpr 2 the same views take 15.9 / 13.7 (flat), 30.7 / 26.3 (soft) and 39.1 / 31.7
+(surface) GPU ms: four times the pixels cost 0 to 1 ms more for flat, 0 to 2.4 for soft and 2 to 5.6 for surface.
+
+### Observations
+- **The frame is limited by work per splat, not by pixels.** Halving the splats halves the time (0.49 to 0.53 of the whole). Shrinking every
+  splat to nothing removes a quarter at most (flat 24 %, soft 18 %, surface 28 %). Four times the pixels barely moves it. The vertex
+  work (the 12-byte record decoded again in each of the four vertices of a quad, the quaternion, three `exp2`, the grade) and triangle
+  setup are about three quarters of flat and soft.
+- **Soft is flat twice** (1.85 times): it draws every splat in two passes, each paying the whole vertex work. Surface likewise
+  (visibility, attribute), and its fragment part is the largest (9 ms at 3.3 million splats), from the blending into half floats.
+- Surface's layer CPU time is 1.1 to 1.5 ms a frame against 0.4 for flat (as in E067); not a limit at these sizes.
+- Not measured here: the first Mac (M1, the E064 baseline), Safari, iPhone, a moving camera. A tile-based GPU (Apple's) may weigh
+  the vertex and fragment parts differently on the M1 than on the M4; the shares above are the M4's.
+
+### What follows (proposed, not done)
+1. Cut the vertex work: a visibility pass needs no color, grade or shading (a shader variant for each pass); decode once for the four
+   corners (one vertex of a point, or a transform-feedback copy at 3 times the memory); drop splats under a pixel before the decode.
+2. One pass instead of two for soft and surface where the picture allows (the stochastic look is one, E068, and costs flat's).
+3. The surface look's resolution is not worth lowering (pixels are not the limit); lowering the splat count is (selection, みちゆき).
+4. Hiding the stalls of `gl.finish()` and the uploads while a tile set changes is a separate, smaller piece (not measured here).
+
+## E075: three cuts of the vertex work, none of which shortens the frame (2026-12-17)
+
+### Question
+E074's first proposal: the frame is limited by work per splat, so cut the vertex work. Three cuts, each tried alone on top of the
+last, picture unchanged: (1) a program of its own for the surface look's visibility pass (the vertex shader without the color and
+shading work, a fragment shader that reads no varying); (2) an early cull in the vertex shader: from the three position fields and the
+scale codes, a splat none of whose corners can be inside the side planes or in front of the eye is dropped before the rotation and the
+color are decoded; (3) the quaternion decoded without an array indexed by the largest component (a dynamic index of a local array).
+
+### Method
+As E074: `scripts/render-views.mjs`, the second Mac (Apple M4), headless Brave, a 1920 x 1080 canvas, 2 rounds of 25 frames, GPU time of
+the layer from timer queries; a baseline of the unchanged code in the same session, then each change. Views with the same tile set in
+both runs only are compared (the set differs between page loads on the large views: 47 or 48 tiles at Sasebo harbour). Pictures: the
+same views, a pixel difference; two runs of the same code gave identical pictures, so a difference is the change's. Results (not in
+Git): `demo/build/e075/`.
+
+### Results (layer GPU ms, baseline -> cut 1 and 2 -> cut 3)
+
+| view (splats) | flat | soft | surface |
+| --- | ---: | ---: | ---: |
+| sasebo-close (1.65 M) | 7.51 -> 7.59 -> 7.58 | 14.62 -> 14.61 -> 14.63 | 18.03 -> 17.86 -> 17.95 |
+| bern-bridge-close (1.02 M) | 5.73 -> 6.00 -> 6.23 | 8.97 -> 9.00 -> 8.95 | 11.05 -> 10.93 -> 10.89 |
+
+The large views (3.2 to 3.4 million splats; the tile sets differ between runs) moved by 0 to 3 % either way, within the run-to-run
+spread. The cull drops nothing to speak of in these views: the selection already chooses the tiles that touch the view, and with the
+cull switched off in the same page load the pictures are identical (0.000 % of pixels over 8 levels). The rewritten quaternion decode
+changed 0.03 to 0.27 % of the pixels slightly although the arithmetic is the same on paper (not examined further).
+
+### Observations
+- **None of the three shortens the frame on the M4**, so E074's reading that the vertex arithmetic is three quarters of the frame
+  is not what these cuts act on. What scales with the splat count and not with the pixels may be the cost per primitive and per vertex
+  output (on a tile-based GPU every triangle is binned and its varyings are stored before any pixel is shaded): 2 triangles and 4 sets
+  of varyings a splat, in 2 passes for soft and surface. That is a guess; it is not measured.
+- Not tried: one primitive a splat (a point, or one large triangle whose outside is discarded), fewer varyings, and any of this on the
+  M1 (E064's machine), where the shares may differ.
+
+### Decision
+Not adopted; the code was reverted. Next, if the frame time matters: measure what one primitive a splat costs (a point, a single
+triangle), and take the same measurements on the M1 and an iPhone before any shader work.

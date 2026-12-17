@@ -94,7 +94,7 @@ const VERTEX_SHADER = `#version 300 es
 precision highp float;
 precision highp int;
 uniform mat4 u_matrix;
-uniform float u_tile_width;
+uniform mat2 u_xy;          // tile-local (x, y) -> metres (east, south): diag(width) for a map tile, a parallelogram for an EqualTiles tile
 uniform float u_min_radius;
 uniform float u_extent;
 uniform vec3 u_light;
@@ -195,7 +195,7 @@ void main() {
   }
   uint cmin = min(codes[0], min(codes[1], codes[2]));
   uint cmax = max(codes[0], max(codes[1], codes[2]));
-  vec3 centre = vec3(pos.xy * u_tile_width, pos.z);
+  vec3 centre = vec3(u_xy * pos.xy, pos.z);
   vec3 u, v;
   float rad = 0.0;
   float shade;
@@ -251,7 +251,7 @@ const LIGHT = normalize3(-0.4, -0.5, 0.75);
 export interface SurfelProgram {
   program: WebGLProgram;
   uMatrix: WebGLUniformLocation;
-  uTileWidth: WebGLUniformLocation;
+  uXy: WebGLUniformLocation;
   uMinRadius: WebGLUniformLocation;
   uExtent: WebGLUniformLocation;
   uLight: WebGLUniformLocation;
@@ -341,7 +341,7 @@ export function createSurfelProgram(gl: WebGL2RenderingContext): SurfelProgram {
   return {
     program,
     uMatrix: uniform("u_matrix"),
-    uTileWidth: uniform("u_tile_width"),
+    uXy: uniform("u_xy"),
     uMinRadius: uniform("u_min_radius"),
     uExtent: uniform("u_extent"),
     uLight: uniform("u_light"),
@@ -403,6 +403,8 @@ export interface DrawOptions {
   matrix: Float32Array;
   /** Metres per tile-local unit. */
   tileWidthMetres: number;
+  /** Instead of the square of that width: tile-local (x, y) -> metres (east, south), column-major 2 x 2 (EqualTiles experiment). */
+  xy?: readonly [number, number, number, number];
   /** Draw only the first `count` instances (default: all). */
   count?: number;
   /** Semi-axis floor in metres (default 0). */
@@ -443,7 +445,7 @@ export function drawSurfels(
   const { right, up } = cameraAxes(opts.matrix);
   gl.useProgram(p.program);
   gl.uniformMatrix4fv(p.uMatrix, false, opts.matrix);
-  gl.uniform1f(p.uTileWidth, opts.tileWidthMetres);
+  gl.uniformMatrix2fv(p.uXy, false, opts.xy ?? [opts.tileWidthMetres, 0, 0, opts.tileWidthMetres]);
   gl.uniform1f(p.uMinRadius, opts.minRadius ?? 0);
   gl.uniform1f(p.uExtent, opts.extent ?? 1);
   gl.uniform3fv(p.uLight, LIGHT);

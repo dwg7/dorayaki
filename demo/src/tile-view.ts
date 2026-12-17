@@ -6,8 +6,8 @@
  * bounds is used, which is wrong for a tilted view (the bounds run out towards the horizon, so their centre lies on
  * the far side and the tiles under the camera are the ones dropped by `limit`).
  */
-import { tileLatitude, tileLongitude, type TileAddress } from "../../src/tile-geometry.js";
-import { asIndex, type TileIndex } from "./tile-index.js";
+import type { TileAddress } from "../../src/tile-geometry.js";
+import { asIndex, tileExtent, type TileIndex } from "./tile-index.js";
 
 /** [west, south, east, north] in degrees. */
 export type LngLatBoundsArray = readonly [number, number, number, number];
@@ -19,8 +19,9 @@ export function viewTiles(candidates: TileIndex | readonly TileAddress[], zoom: 
   const [w, s, e, n] = bounds;
   const cx = centre ? centre[0] : (w + e) / 2, cy = centre ? centre[1] : (s + n) / 2;
   const scored: Array<{ tile: TileAddress; d: number }> = [];
-  for (const t of asIndex(candidates).within(bounds, zoom)) {
-    const tw = tileLongitude(t, 0), te = tileLongitude(t, 1), tn = tileLatitude(t, 0), ts = tileLatitude(t, 1);
+  const index = asIndex(candidates);
+  for (const t of index.within(bounds, zoom)) {
+    const [tw, ts, te, tn] = tileExtent(t, index.point);
     if (te <= w || tw >= e || tn <= s || ts >= n) continue; // no overlap (edges are exclusive)
     scored.push({ tile: t, d: ((tw + te) / 2 - cx) ** 2 + ((tn + ts) / 2 - cy) ** 2 });
   }

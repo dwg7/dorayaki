@@ -1,0 +1,166 @@
+/**
+ * E069, E070 (experiment): the splats of LAS files on EqualTiles (HEALPix face) tiles, one Surfel Block (version 6, MLT frame 0xD0) per
+ * tile, at every order from <min order> to 15, packed as one PMTiles archive per face (z = order, x = ix, y = iy).
+ *
+ *   npm run equaltiles:build -- <file.las[,file2.las ...]> <utm zone> <out dir> <name> [min order 9]
+ *
+ * Writes <out>/{order}/{face}/{ix}/{iy}.mlt, <out>/finest.json (the finest order's tiles), <out>/face{f}.pmtiles and
+ * <out>/index.json (the catalog of EqualTiles SPEC.md, which the viewer opens). The points are first scattered to one shard per finest tile; a tile of any order is then
+ * built from the shards under it, so memory follows voxels, not points. The merge recipe is the Midtown z17 build's: the voxel edge doubles
+ * per order down, and the splat target and the z17 cap are scaled by the tile's area. Below the finest order 9 the flat per-tile frame
+ * would be off by more than a pixel (src/equaltiles/frame.ts), so lower orders are not built.
+ *
+ * `DORAYAKI_ATTRIBUTION` is written into the archives and the manifest.
+ */
+import { appendFileSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
+import { encodeSurfelBlock, type Splat } from "../src/surfel-block.js";
+import { wrapSurfelBlock } from "../src/mlt-frame.js";
+import { splatOfGaussian, type Gaussian } from "../src/gaussian/to-surfels.js";
+import { readLas } from "../src/pointcloud/las.js";
+import { VoxelAccumulator } from "../src/pointcloud/voxel-accumulator.js";
+import { adaptiveGaussians } from "../src/pointcloud/adaptive.js";
+import { keepLargest } from "../src/pointcloud/pyramid.js";
+import { zoneToLatLng, type Zone } from "../src/geodesy/transverse-mercator.js";
+import { frameError, hpxFrame, metresToUv, uvToMetres } from "../src/equaltiles/frame.js";
+import { lonLatToXYF } from "../src/equaltiles/healpix.js";
+import { faceFileName, healpixMetadata, makeCatalog, type CatalogFace } from "../src/equaltiles/catalog.js";
+import { writePmtilesFile } from "../src/pmtiles-file.js";
+import { PmtilesCompression, PmtilesTileType } from "../src/pmtiles.js";
+
+const [inputs, zoneName, out, name, minOrderArg] = process.argv.slice(2);
+if (!inputs || !zoneName || !out || !name) throw new Error("usage: equaltiles-build <file.las[,...]> <utm zone> <out dir> <name> [min order]");
+const zone = zoneName as Zone;
+const ORDER = 15;
+const minOrder = Number(minOrderArg ?? 9);
+const N = 2 ** ORDER;
+const attribution = process.env.DORAYAKI_ATTRIBUTION ?? "";
+/** The z17 recipe's numbers: a z17 tile at Midtown is 231.67 m wide, its voxel edge 0.905 m. */
+const Z17_WIDTH = 231.66623;
+const CELL = (Z17_WIDTH / 512) * 2;
+const AREA_RATIO = (4 * Math.PI * 6378137 ** 2) / (12 * 4 ** ORDER) / Z17_WIDTH ** 2;
+const CAP = Math.floor(((2000000 - 72) / 12) * AREA_RATIO);
+const FACE_NAMES = ["N0", "N1", "N2", "N3", "E0", "E1", "E2", "E3", "S0", "S1", "S2", "S3"];
+/** A shard record: u, v in the finest tile and height as float32, then r, g, b. */
+const RECORD = 15;
+
+// Scatter: one shard per finest tile.
+const work = `${out}/.shards`;
+rmSync(work, { recursive: true, force: true });
+mkdirSync(work, { recursive: true });
+const shards = new Map<string, { face: number; ix: number; iy: number }>();
+let points = 0;
+const bounds: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+for (const input of inputs.split(",")) {
+  const las = readLas(readFileSync(input));
+  if (!las.rgb) throw new Error(`${input}: the LAS file has no color`);
+  const chunks = new Map<string, number[]>();
+  const fu = new Float64Array(las.count), fv = new Float64Array(las.count);
+  for (let i = 0; i < las.count; i++) {
+    const g = zoneToLatLng(zone, las.y[i]!, las.x[i]!);
+    bounds[0] = Math.min(bounds[0], g.lng); bounds[1] = Math.min(bounds[1], g.lat);
+    bounds[2] = Math.max(bounds[2], g.lng); bounds[3] = Math.max(bounds[3], g.lat);
+    const p = lonLatToXYF(g.lng, g.lat);
+    const ix = Math.min(N - 1, Math.floor(p.x * N)), iy = Math.min(N - 1, Math.floor(p.y * N));
+    const key = `${p.face}_${ix}_${iy}`;
+    let list = chunks.get(key);
+    if (!list) { list = []; chunks.set(key, list); if (!shards.has(key)) shards.set(key, { face: p.face, ix, iy }); }
+    list.push(i);
+    fu[i] = p.x * N - ix;
+    fv[i] = p.y * N - iy;
+  }
+  for (const [key, list] of chunks) {
+    const buf = Buffer.alloc(list.length * RECORD);
+    list.forEach((i, j) => {
+      const o = j * RECORD;
+      buf.writeFloatLE(fu[i]!, o);
+      buf.writeFloatLE(fv[i]!, o + 4);
+      buf.writeFloatLE(las.z[i]!, o + 8);
+      for (let c = 0; c < 3; c++) buf[o + 12 + c] = las.rgb![i * 3 + c]! >> 8;
+    });
+    appendFileSync(`${work}/${key}`, buf);
+  }
+  points += las.count;
+  console.error(`scattered ${input}: ${las.count} points`);
+}
+
+/** The splats of one tile of `order`, from the finest shards under it. */
+function buildTile(order: number, face: number, ix: number, iy: number, under: readonly { key: string; ix: number; iy: number }[]): Splat[] {
+  const d = ORDER - order;
+  const k = 2 ** d;
+  const frame = hpxFrame({ order, face, ix, iy });
+  const acc = new VoxelAccumulator(CELL * k, 16, 0);
+  for (const s of under) {
+    const buf = readFileSync(`${work}/${s.key}`);
+    const dx = s.ix - ix * k, dy = s.iy - iy * k;
+    for (let o = 0; o < buf.length; o += RECORD) {
+      const [east, south] = uvToMetres(frame, (dx + buf.readFloatLE(o)) / k, (dy + buf.readFloatLE(o + 4)) / k);
+      acc.add(east, -south, buf.readFloatLE(o + 8), buf[o + 12]! / 255, buf[o + 13]! / 255, buf[o + 14]! / 255, -1);
+    }
+  }
+  const target = Math.floor((d <= 1 ? 100000 : 160000) * AREA_RATIO);
+  let gaussians: Gaussian[] = [];
+  // The finest order loosens its merge at most 2x (E035); the lower ones as far as their target needs.
+  for (const s of d === 0 ? [1, 2] : [1, 2, 4, 8, 16, 32, 64]) {
+    gaussians = adaptiveGaussians(acc, { maxLevel: 3, thickness: 0.2 * s, colorTolerance: Math.min(1, 0.2 * Math.sqrt(s)), sparseSupport: 0 }).gaussians;
+    if (gaussians.length <= target) break;
+  }
+  if (d > 0) {
+    const minLong = (2 * Z17_WIDTH * k) / 512; // E027: under 2 px at the order's own zoom
+    gaussians = gaussians.filter((g) => 4 * Math.max(...g.scales) >= minLong);
+  }
+  const inside = (a: number): number => Math.min(Math.max(a, 0), 1 - 1e-7);
+  const splats = gaussians.map((g) => {
+    const [u, v] = metresToUv(frame, g.position[0], -g.position[1]);
+    return splatOfGaussian(g, inside(u), inside(v));
+  });
+  return d === 0 && splats.length > CAP ? keepLargest(splats, CAP) : splats;
+}
+
+interface Listed { order: number; face: number; ix: number; iy: number; splats: number; bytes: number }
+const listed: Listed[] = [];
+let worstFrame = 0;
+for (let order = ORDER; order >= minOrder; order--) {
+  const k = 2 ** (ORDER - order);
+  const tiles = new Map<string, { face: number; ix: number; iy: number; under: { key: string; ix: number; iy: number }[] }>();
+  for (const [key, s] of shards) {
+    const ix = Math.floor(s.ix / k), iy = Math.floor(s.iy / k);
+    const id = `${s.face}_${ix}_${iy}`;
+    const t = tiles.get(id) ?? { face: s.face, ix, iy, under: [] };
+    t.under.push({ key, ix: s.ix, iy: s.iy });
+    tiles.set(id, t);
+  }
+  for (const t of tiles.values()) {
+    worstFrame = Math.max(worstFrame, frameError({ order, face: t.face, ix: t.ix, iy: t.iy }));
+    const splats = buildTile(order, t.face, t.ix, t.iy, t.under);
+    if (splats.length === 0) continue;
+    const bytes = wrapSurfelBlock(encodeSurfelBlock(splats));
+    mkdirSync(`${out}/${order}/${t.face}/${t.ix}`, { recursive: true });
+    writeFileSync(`${out}/${order}/${t.face}/${t.ix}/${t.iy}.mlt`, bytes);
+    listed.push({ order, face: t.face, ix: t.ix, iy: t.iy, splats: splats.length, bytes: bytes.byteLength });
+  }
+  console.error(`order ${order}: ${tiles.size} tiles`);
+}
+rmSync(work, { recursive: true, force: true });
+
+const faceList: CatalogFace[] = [];
+for (const face of [...new Set(listed.map((t) => t.face))].sort((a, b) => a - b)) {
+  const file = faceFileName(face);
+  const inFace = listed.filter((t) => t.face === face);
+  writePmtilesFile(`${out}/${file}`, inFace.map((t) => ({
+    z: t.order, x: t.ix, y: t.iy, read: () => new Uint8Array(readFileSync(`${out}/${t.order}/${t.face}/${t.ix}/${t.iy}.mlt`)),
+  })), {
+    tileType: PmtilesTileType.Mlt, bounds, center: [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2, ORDER],
+    internal: { compression: PmtilesCompression.Gzip, compress: (b) => new Uint8Array(gzipSync(b)) },
+    metadata: { name: `${name} ${FACE_NAMES[face]}`, attribution, healpix: healpixMetadata(face) },
+  });
+  faceList.push({ face, file, tiles: inFace.length, bytes: statSync(`${out}/${file}`).size });
+}
+const archiveBytes = faceList.reduce((s, f) => s + f.bytes, 0);
+writeFileSync(`${out}/index.json`, JSON.stringify(makeCatalog({ made: new Date(), attribution, minOrder, maxOrder: ORDER, bounds, faces: faceList }), null, 2) + "\n");
+writeFileSync(`${out}/finest.json`, JSON.stringify({ scheme: "healpix-face", order: ORDER, cellMetres: CELL, tiles: listed.filter((t) => t.order === ORDER) }));
+const perOrder = Object.fromEntries([...new Set(listed.map((t) => t.order))].map((o) => {
+  const l = listed.filter((t) => t.order === o);
+  return [o, { tiles: l.length, splats: l.reduce((s, t) => s + t.splats, 0), bytes: l.reduce((s, t) => s + t.bytes, 0), maxBytes: Math.max(...l.map((t) => t.bytes)) }];
+}));
+console.log(JSON.stringify({ points, faces: faceList.map((f) => f.file), tiles: listed.length, archiveBytes, worstFrameErrorMetres: worstFrame, perOrder }));

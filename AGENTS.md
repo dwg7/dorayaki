@@ -33,18 +33,12 @@ The representation must be able to preserve:
 - floating objects; and
 - multiple vertical layers at the same horizontal position.
 
-## Current objective
+## Current state
 
-Build the smallest complete proof of concept:
-
-1. define a naive Surfel Block encoding;
-2. encode and decode synthetic sample data;
-3. embed the Surfel Block in an experimental MapLibre Tile frame;
-4. decode it in a browser; and
-5. render it in MapLibre GL JS.
-
-The initial implementation should optimize for clarity, inspectability,
-and end-to-end operation rather than compression or rendering performance.
+The first proof of concept (encode, frame, decode and render synthetic tiles in MapLibre GL JS) was
+reached early. The work now is on real point clouds: tilesets built tile by tile and published, tile
+selection and loading, rendering, camera tours, and other tile grids (EqualTiles). `README.md` says what
+has been demonstrated, `EXPERIMENTS.md` what was measured, `documents/decisions.md` what was decided.
 
 ## Working method
 
@@ -64,45 +58,16 @@ Introduce it only after the naive implementation exposes the relevant
 problem, except where the optimization is essentially free and does not
 complicate the data model.
 
-## Initial representation
+## Representation
 
-Begin with a circular surfel containing:
-
-- position: x, y, z as float32;
-- normal: nx, ny, nz as float32;
-- radius as float32; and
-- color: r, g, b, a as uint8.
-
-A straightforward 32-byte record is acceptable.
-
-Begin with an Array of Structures layout unless a simpler implementation
-requires otherwise.
-
-The initial implementation does not require:
-
-- elliptical surfels;
-- full covariance matrices;
-- Gaussian spherical harmonics;
-- source point storage;
-- progressive decoding;
-- compression;
-- quantized coordinates;
-- dynamic spatial trees; or
-- server-side tile generation.
-
-These features may be investigated in later loops when a demonstrated
-problem justifies them.
+A tile holds a Surfel Block version 6: splats of 12 bytes each (`documents/format.md`). Add a field,
+compression or a new layout only when a demonstrated problem justifies it.
 
 ## Level of detail
 
-For the initial proof of concept, level of detail is represented by the
-normal tile zoom hierarchy.
-
-Intra-tile progressive refinement is optional and must not be required by
-the initial format or decoder.
-
-Do not create competing mandatory LOD mechanisms at both the tile hierarchy
-and intra-tile levels.
+Level of detail is the normal tile zoom hierarchy. Intra-tile progressive refinement is optional and must
+not be required by the format or decoder. Do not create competing mandatory LOD mechanisms at both the
+tile hierarchy and intra-tile levels.
 
 ## MapLibre Tile integration
 
@@ -126,31 +91,17 @@ An MLT embedding test must verify that:
 - an unknown frame can be skipped by its declared length; and
 - malformed lengths are rejected safely.
 
-Do not modify the upstream MapLibre Tile implementation during the first
-proof of concept.
+Do not modify the upstream MapLibre Tile implementation.
 
 ## PMTiles
 
-PMTiles is a likely archive envelope, but it is not part of the first
-vertical slice.
-
-First load individual z/x/y tile files over ordinary HTTP.
-
-Add PMTiles only after the standalone tile path works. The standalone and
-PMTiles paths should use the same Surfel Block decoder.
+PMTiles is the archive of a built tileset. Tiles served as z/x/y over HTTP and PMTiles read directly use
+the same Surfel Block decoder.
 
 ## Browser implementation
 
-Use TypeScript.
-
-Begin with a MapLibre GL JS CustomLayerInterface implementation using
-`renderingMode: "3d"`.
-
-Do not modify MapLibre GL JS internals for the first proof of concept.
-
-The first renderer should use WebGL2 and a deliberately simple rendering
-method. Instanced circular discs are preferred if they remain simple.
-A point-based debug renderer may be implemented first if useful.
+Use TypeScript. The renderer is a MapLibre GL JS `CustomLayerInterface` with `renderingMode: "3d"` on
+WebGL2. Do not modify MapLibre GL JS internals.
 
 Preserve the separation between:
 
@@ -161,26 +112,13 @@ Preserve the separation between:
 
 ## Synthetic fixtures
 
-Create deterministic synthetic fixtures rather than depending initially on
-large external point-cloud datasets.
+Synthetic fixtures (`src/fixtures/`) are `plane`, `bridge` (ground, deck, underside, supports),
+`overhang`, `boundary` (geometry across tile boundaries) and toy Gaussians. The `bridge` and `overhang`
+fixtures are architectural tests: if they cannot be represented and viewed correctly, the implementation
+has degenerated into a height field.
 
-At minimum, provide:
-
-- `plane`: a horizontal plane;
-- `fold`: a horizontal plane meeting a vertical plane;
-- `bridge`: ground, bridge deck, underside, and supports;
-- `overhang`: an upper surface, vertical face, and downward-facing underside;
-- `floating`: objects disconnected from the ground; and
-- `boundary`: geometry crossing one or more tile boundaries.
-
-The `bridge` and `overhang` fixtures are architectural tests. If they cannot
-be represented and viewed correctly, the implementation has accidentally
-degenerated into a height field.
-
-Fixtures must be deterministic and reproducible from source code.
-
-Do not commit large opaque binary fixtures without also retaining the code
-that generates them.
+Fixtures must be deterministic and reproducible from source code. Do not commit large opaque binary
+fixtures without also retaining the code that generates them.
 
 ## Validation
 
@@ -196,7 +134,8 @@ At minimum, maintain automated tests for:
 - MLT frame wrapping and extraction; and
 - preservation of multiple z values at the same x/y position.
 
-Once package scripts exist, keep the exact working commands in this file.
+Keep the exact working commands in this file. CI (`.github/workflows/ci.yml`) runs `typecheck` and `test`
+on every pull request and on `main`.
 
 Current working commands (Node.js 22 or later):
 
@@ -209,6 +148,7 @@ npm run demo:tile   # write demo tiles (demo/tiles/{bridge,overhang,boundary,toy
 npm run demo:build  # demo:tile + esbuild bundle of demo/src/main.ts
 npm run demo        # demo:tile + bundle + serve http://127.0.0.1:8000/demo/
 npm run site        # rebuild the GitHub Pages site in docs/ (commit the output)
+npm run equaltiles:build -- <file.las[,...]> <utm zone> <out dir> <name> [min order 9]   # E069, E070 (experiment): splats on EqualTiles (HEALPix face) tiles, orders 15 down, one PMTiles per face (`face{f}.pmtiles`) and `index.json`, the catalog of EqualTiles SPEC.md that the viewer opens (`?fixture=`, demo/src/places.ts)
 npm run measure:codec     # encode/decode timing in Node (bridge, Numazu tiles)
 npm run measure:quality -- <tileset dir> <ref zoom> <cand zoom|mixed> [<cand dir>] [--views lng,lat,zoom,bearing,pitch;...] [--out dir]  # E012: software-render both from fixed cameras, print holes/color/depth differences, optional PNGs
 npm run color:stats -- <index.json> <zips dir> <out.json> [--reference sasebo-si_saza-chou] [--per-project 12] [--extend <table.json>] [--projects a,b] [--min-mb 20] [--max-mb 300]   # E033: per-project Lab statistics by height class from sampled sheets, and the sheet-to-project map: the table DORAYAKI_COLOR_MATCH takes; E045: --extend keeps a table's projects as they are and adds the missing ones (a new stage), --max-mb 500 for the dense 2022 projects (Nagayo, Nagasaki city)
@@ -246,6 +186,7 @@ Current repository structure:
 
 ```text
 src/surfel-block.ts          Surfel Block encoder/decoder, version 6 only (12-byte bit-packed records; documents/format.md)
+src/equaltiles/              E069, E070, E071 (catalog.ts: SPEC.md's index.json and archive metadata): the tile frame and z/x/y addressing shared by builder and viewer (demo/src/equaltiles-source.ts); healpix.ts copied from EqualTiles (MIT, do not edit)
 src/splat.ts                 splat geometry: rotations, disc <-> splat conversions
 src/mlt-frame.ts             experimental MLT frame wrapper (tags 0xD0 surfel block, 0xD1 class plane)
 src/class-plane.ts           class plane: one class code per splat beside the block
@@ -263,6 +204,7 @@ src/pointcloud/voxel-accumulator.ts  the same fit, streaming: memory grows with 
 src/pointcloud/adaptive.ts   E005: merge coplanar, same-color voxel Gaussians into larger splats
 src/pointcloud/pyramid.ts    D30, D31: zooms below z13 from their children's splats (moment merge); the per-tile cap's keepLargest
 src/pointcloud/tile-build.ts buildTilePieces: points of one z17 tile -> z17 splats and pieces of the lower zooms (to z13; E022 to E024)
+src/pointcloud/tile-ledger.ts which tiles of a tiled build are done and which are stale
 src/pointcloud/tile-shard.ts shard records (16 bytes) of the tiled build
 src/pointcloud/class-slots.ts class slots of the builder for the class plane (E021)
 src/pointcloud/color-match.ts E033: Lab conversion, per-project color statistics by height class, the local ground grid, the matcher
@@ -321,6 +263,7 @@ documents/director.md        from human intent to camerawork: the merged design 
 documents/camera-api.md     where the camera went: dwg7/michiyuki (2026-12-05)
 documents/camera-product.md  the proposal to split it out (2026-12-05; done the same day)
 documents/recording.md      recording ordinary use on a real machine (`?record=1`, Japanese)
+documents/rendering-a-tour-video.md   runbook of the E039 tour video
 documents/rendering.md       drawing splats as a continuous surface: survey of implementations and research, render targets, shortlist and plan (2026-12-06)
 documents/lineage.md         where surfels and splats come from (1985 to 2024) and what Dorayaki can take from it
 documents/japan.md           the line within Japan after Nagasaki: remaining sheets, Shizuoka, Hiroshima, Nagano; publishing on Source Cooperative (study, 2026-12-06)
@@ -331,21 +274,7 @@ NOTES.md                     observed experimental findings (chronological)
 
 Do not invent commands that are not present in package.json.
 
-Completion criteria for the first vertical slice
-
-The first vertical slice is complete when:
-
-one deterministic synthetic fixture is generated;
-the fixture is encoded into the naive Surfel Block;
-the block survives an encode/decode round trip;
-the block is wrapped in and extracted from an experimental MLT frame;
-a browser demo loads the tile;
-MapLibre GL JS renders the decoded surfels in geographic position; and
-pan, zoom, bearing, and pitch continue to work.
-
-Only after this slice works should additional fixtures and optimizations be added.
-
-Change discipline
+## Change discipline
 
 Prefer small, reviewable commits.
 
@@ -361,7 +290,7 @@ state whether backward compatibility is intentionally broken.
 
 Breaking changes are acceptable during the experimental phase, but they must be explicit.
 
-Documentation
+## Documentation
 
 Keep documentation factual.
 
@@ -378,7 +307,7 @@ Do not describe experimental frame tags as official MLT assignments.
 
 Record important experimental findings in a short NOTES.md or equivalent log after they have been observed. Do not fill it with anticipated findings.
 
-Security and repository hygiene
+## Security and repository hygiene
 
 Do not add credentials, tokens, private URLs, or personal data.
 
