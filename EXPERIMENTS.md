@@ -4275,3 +4275,47 @@ from `index.json` and `face3.pmtiles` in the dev page, splats drawn as before. T
 Follow the spec's layout for what Dorayaki publishes. The published nine-tile bundle moves to `nyc-midtown-equaltiles/` (`index.json`, `face3.pmtiles`)
 on Source Cooperative with the owner's go; the old `dorayaki-nyc-midtown-equaltiles*` files were deleted there on 2026-12-16 at his go. Proposing `kind: "surfels"` to the
 spec's author is for the owner to approve, with the text shown first.
+
+## E074: where the GPU time of a frame goes, flat, soft and surface (2026-12-17)
+
+### Question
+Display speed (E064: soft costs 1.5 to 1.8 times flat; surface costs as much as soft, E067). Before changing any shader: is a frame limited
+by the splats' vertex work, by the pixels they fill, or by the two passes of soft and surface?
+
+### Method
+`scripts/render-views.mjs --frames` with three new settings on a look: `@extent=0.001` (the same splats drawn under a pixel, so almost
+no fragments are left), `@count=0.5` (half of every tile's splats), and `--dpr 2` (a 3840 x 2160 canvas: four times the pixels). Looks
+take turns on one page load, 2 rounds of 25 frames, median of a synchronous `redraw()` plus a one-pixel `readPixels`; GPU time from timer
+queries around `prerender` and `render`. Views: `sasebo-harbour` (3.2 million splats) and `inasa-close` (2.8 to 3.3 million), local
+stage 5 archive. Machine: **Apple M4, 16 GB (the second Mac, not E064's M1)**, headless Brave 156, load about 1.5 to 2.7. The page and
+tiles were served from the first Mac over an SSH tunnel; the numbers are GPU and frame times, not loading. The EqualTiles build was
+running on the first Mac, which is why E064's machine was not used. Results (not in Git): `demo/build/e074/`.
+
+### Results (layer GPU ms; frame ms in the text; sasebo-harbour / inasa-close, dpr 1)
+
+| look | as is | `@extent=0.001` | `@count=0.5` |
+| --- | ---: | ---: | ---: |
+| flat | 15.3 / 13.3 | 11.6 / 11.5 | 7.8 / 7.0 |
+| soft | 28.3 / 26.1 | 23.1 / 22.9 | 14.4 / 13.5 |
+| surface | 33.5 / 29.5 | 24.2 / 24.2 | 17.6 / 16.0 |
+
+The map without the splats takes 5.8 ms a frame. At dpr 2 the same views take 15.9 / 13.7 (flat), 30.7 / 26.3 (soft) and 39.1 / 31.7
+(surface) GPU ms: four times the pixels cost 0 to 1 ms more for flat, 0 to 2.4 for soft and 2 to 5.6 for surface.
+
+### Observations
+- **The frame is limited by work per splat, not by pixels.** Halving the splats halves the time (0.49 to 0.53 of the whole). Shrinking every
+  splat to nothing removes a quarter at most (flat 24 %, soft 18 %, surface 28 %). Four times the pixels barely moves it. The vertex
+  work (the 12-byte record decoded again in each of the four vertices of a quad, the quaternion, three `exp2`, the grade) and triangle
+  setup are about three quarters of flat and soft.
+- **Soft is flat twice** (1.85 times): it draws every splat in two passes, each paying the whole vertex work. Surface likewise
+  (visibility, attribute), and its fragment part is the largest (9 ms at 3.3 million splats), from the blending into half floats.
+- Surface's layer CPU time is 1.1 to 1.5 ms a frame against 0.4 for flat (as in E067); not a limit at these sizes.
+- Not measured here: the first Mac (M1, the E064 baseline), Safari, iPhone, a moving camera. A tile-based GPU (Apple's) may weigh
+  the vertex and fragment parts differently on the M1 than on the M4; the shares above are the M4's.
+
+### What follows (proposed, not done)
+1. Cut the vertex work: a visibility pass needs no color, grade or shading (a shader variant for each pass); decode once for the four
+   corners (one vertex of a point, or a transform-feedback copy at 3 times the memory); drop splats under a pixel before the decode.
+2. One pass instead of two for soft and surface where the picture allows (the stochastic look is one, E068, and costs flat's).
+3. The surface look's resolution is not worth lowering (pixels are not the limit); lowering the splat count is (selection, みちゆき).
+4. Hiding the stalls of `gl.finish()` and the uploads while a tile set changes is a separate, smaller piece (not measured here).
