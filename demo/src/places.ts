@@ -63,7 +63,7 @@ const NEW_YORK = `Points: 2017 NYC Topobathymetric LiDAR, City of New York (${li
 export const PLACES: readonly Place[] = [
   {
     id: "nagasaki", title: "Nagasaki", group: "japan", published: true,
-    url: "https://stars.optgeo.org/dorayaki-nagasaki?v=20261208a",
+    url: "https://stars.optgeo.org/dorayaki-nagasaki?v=20261217a",
     summary: "The growing prefecture tileset: Sasebo harbour, Nagasaki city, Unzen, Hirado and more, colors matched across surveys.",
     attribution: OPEN_NAGASAKI,
     startView: { center: [129.722, 33.152], zoom: 14.25, bearing: 20, pitch: 60 }, // Sasebo harbour from the south, the town and its names behind
@@ -166,6 +166,7 @@ export const PLACES: readonly Place[] = [
     ["nagasaki-local", "tiles/nagasaki-local/tilejson.json"], // a local build of the prefecture tileset (D30 test: z6 to z17)
     ["ahn-rotterdam", "tiles/ahn-rotterdam/tilejson.json"], // E047: one AHN5 sub-tile (GeoTiles 37HN1_09)
     ["ahn-37hn1-pmtiles", "tiles/dorayaki-ahn-37hn1.pmtiles"], // E052: the local builds read straight from their archives
+    ["nagasaki-source-coop", "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-nagasaki-full.pmtiles"], // 2026-12-18: the same archive as the stars one, read by range requests (documents/datasets.md, the whole prefecture)
     ["pmtiles-local", "http://127.0.0.1:8090/archive.pmtiles"], // `npm run serve:throttled`: whatever archive it serves
   ] as const).map(([id, dev]): Place => ({ id, title: id, group: dev.includes("ahn") ? "world" : "japan", published: false, dev, summary: "A local or test build.", attribution: "", flags: AREA, ...(id.startsWith("sasebo") ? { tour: "sasebo" } : {}) })),
   {

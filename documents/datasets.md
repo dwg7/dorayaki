@@ -1002,6 +1002,33 @@ from 12 sheets a project moved by up to 8 in L and 7 in b against 96 sheets (48 
 - The archive's metadata records the rules (documents/build.md), and the gather's memory limit is 6 GB.
 - The build stops after the E051 color offsets, for a look at their measures and a preview before the tiles.
 
+## Nagasaki prefecture, whole: all 7,997 sheets (2026-12-17, `?v=20261217a`)
+
+The last z/x/y stage: every sheet of the Open Nagasaki index, the ones it hides included (the E049 recipe), color-matched with the 96-project table and
+the E051 sheet offsets, built by `build:tiled` at 25dcf51. Points with no color and points below -30 m are left out at scatter (D34).
+
+- Archive: 106,355,027,167 B, SHA-256 `619cb478b5efd013e41ee8a08db2e231fe3228aa220e02dc66c2e32a708d1aab`. 110,114 tiles (z17 80,351; z16 21,367;
+  z15 5,876; z14 1,709; z13 525; z12 176; z11 63; z10 25; z9 10; z8 6; z7 4; z6 2); bounds 128.584 to 130.394 E, 32.547 to 34.737 N. Of
+  96,982,574,521 points, 51,886,213 had no color and 25,926 lay below -30 m. Against the stage before (`dorayaki-nagasaki-s6.pmtiles`, 66.6 GB): every
+  tile of z6 to z15 is there; 7 z16 and 14 z17 tiny tiles of that archive are not (probably tiles made only of the points now left out; not checked one by one).
+- How it was made: the build ran on `/Volumes/dorayaki-ssd2`, which began returning wrong bytes (SMART Failing, 2026-12-16). The shards and tiles
+  were evacuated to another disk (checked tile by tile), the 2,528 sheets whose shards could not be trusted were scattered again from their zips and
+  compared with the old records (points, kept, dropped and tiles equal; 200 tiles byte-equal), eight z17 tiles that had a marker and no file were built
+  again, and the gather and the archive were written from the healthy disks (11,913 s). 708 sampled archive tiles equal the tile files.
+- Two copies, the same bytes: stars, `https://stars.optgeo.org/dorayaki-nagasaki?v=20261217a` (Martin, z/x/y; replaced `dorayaki-nagasaki.pmtiles` by one
+  `mv -f` on 2026-12-17 22:01; 36 tiles and the TileJSON checked with verify-served.py, 0 differences; the stage before is the rollback copy), and Source
+  Cooperative, `https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-nagasaki-full.pmtiles` (read by range requests; ETag
+  `783f11936a02f84900b7e814d10d7b8e-1585`; size, three ranges and the 206 answer checked).
+- Uploading to Source Cooperative (what was learned): the S3 endpoint is `https://data.source.coop`; credentials last about an hour
+  (`source-coop login` by hand, `credential_process = source-coop creds`); parts of 512 MB are refused (413) and the default parts failed with 520, so
+  64 MB parts (1,585) with three in parallel; ListParts is not supported, so the part list is kept locally for resuming; 106 GB took 5 h at about 7 MB/s,
+  with the waits for the login. The same file to stars over the LAN took 2 h (about 15 MB/s).
+- Read speed, one client in Japan, 24 random z17 tiles (25.0 MB), one at a time, twice: stars (z/x/y through Cloudflare) median 0.27 s a tile (first run) and
+  0.22 s (second); Source Cooperative (range request of the same bytes) median 1.40 s and 1.22 s, time to first byte 0.74 s and 0.67 s. About five times slower a
+  tile, so the viewer's tile queue is five times longer there; the viewer reads either (`?fixture=nagasaki-source-coop` on the dev page).
+  Not measured: from other regions, with parallel requests, or the directory reads of the first load.
+- Left for later: the published page (docs/) is rebuilt by `npm run site`; hosting a second copy is a matter of cost, not of the format.
+
 ## Tokyo: Ueno to Akihabara (2026-12-06, `?v=20261206c`)
 
 Tokyo's 23-ward point cloud (東京都デジタルツイン実現プロジェクト 区部点群データ, the 2024 release, airborne `lp`; CC BY on the dataset page
