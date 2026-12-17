@@ -8,7 +8,7 @@ import { readCatalog } from "../../src/equaltiles/catalog.js";
 import { FetchSource, PMTiles, type Source } from "pmtiles";
 import { fromTileAddress, hpxTilePoint, NOMINAL_ZOOM_OFFSET } from "../../src/equaltiles/address.js";
 import { hpxFrame } from "../../src/equaltiles/frame.js";
-import { lonLatToXYF } from "../../src/equaltiles/healpix.js";
+import { lonLatToXYF, setLatitudeMode } from "../../src/equaltiles/geo.js";
 import type { TileAddress } from "../../src/tile-geometry.js";
 import { MAX_WITHIN, type BoundsIndex } from "./tile-index.js";
 import type { TileSource } from "./tilejson.js";
@@ -97,6 +97,7 @@ export async function loadEqualTiles(url: string, baseUrl: string, open: (href: 
   const response = await fetch(base);
   if (!response.ok) throw new Error(`GET ${url} failed: ${response.status}`);
   const m = readCatalog(await response.json(), url);
+  setLatitudeMode(m.latitude); // E076: the tile boundaries' latitude is the tileset's property; before any address is computed
   const archives = new Map([...m.faces].map(([face, file]) => {
     const href = new URL(file, base).href;
     return [face, { href, archive: new PMTiles(open(href)) }] as [number, { href: string; archive: PMTiles }];

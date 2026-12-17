@@ -18,6 +18,8 @@ export interface Catalog {
   source: string;
   format: "mlt";
   kind: "surfels";
+  /** E076: the latitude the tile boundaries are drawn on; absent means `geodetic` (see geo.ts). */
+  latitude?: "authalic";
   minOrder: number;
   maxOrder: number;
   bounds: [number, number, number, number];
@@ -28,7 +30,7 @@ export interface Catalog {
 }
 
 export function makeCatalog(o: {
-  made: Date; attribution: string; minOrder: number; maxOrder: number;
+  made: Date; attribution: string; minOrder: number; maxOrder: number; latitude?: "geodetic" | "authalic";
   bounds: [number, number, number, number]; faces: CatalogFace[];
 }): Catalog {
   return {
@@ -37,6 +39,7 @@ export function makeCatalog(o: {
     attribution: o.attribution,
     format: "mlt",
     kind: "surfels",
+    ...(o.latitude === "authalic" ? { latitude: "authalic" as const } : {}),
     minOrder: o.minOrder,
     maxOrder: o.maxOrder,
     bounds: o.bounds,
@@ -48,14 +51,14 @@ export function makeCatalog(o: {
 }
 
 /** The `healpix` section of an archive's metadata (SPEC.md section 6). In-tile y is face y, up, as for vector tiles. */
-export function healpixMetadata(face: number) {
-  return { scheme: "healpix-face", face, z: "Norder", x: "ix", y: "iy", tileY: "up" };
+export function healpixMetadata(face: number, latitude: "geodetic" | "authalic" = "geodetic") {
+  return { scheme: "healpix-face", face, z: "Norder", x: "ix", y: "iy", tileY: "up", ...(latitude === "authalic" ? { latitude } : {}) };
 }
 
 /** What a viewer needs from a catalog: the archives by face, and the order range and bounds. Throws on anything else. */
 export function readCatalog(json: unknown, where = "catalog"): {
   faces: Map<number, string>; minOrder: number; maxOrder: number;
-  bounds: [number, number, number, number]; center?: [number, number] | undefined; attribution?: string | undefined;
+  bounds: [number, number, number, number]; center?: [number, number] | undefined; attribution?: string | undefined; latitude?: string | undefined;
 } {
   const m = json as Partial<Catalog> & { faces?: unknown };
   if (!m || typeof m !== "object" || !Array.isArray(m.faces) || typeof m.minOrder !== "number" || typeof m.maxOrder !== "number") {
@@ -69,5 +72,5 @@ export function readCatalog(json: unknown, where = "catalog"): {
     if (typeof f?.face !== "number" || typeof f.file !== "string") throw new Error(`${where}: a face entry needs face and file`);
     faces.set(f.face, f.file);
   }
-  return { faces, minOrder: m.minOrder, maxOrder: m.maxOrder, bounds: m.bounds, center: m.center, attribution: m.attribution };
+  return { faces, minOrder: m.minOrder, maxOrder: m.maxOrder, bounds: m.bounds, center: m.center, attribution: m.attribution, latitude: m.latitude };
 }

@@ -29,7 +29,7 @@ import { colorOffsetter, type ColorOffsetTable } from "../src/pointcloud/color-o
 import { zoneToLatLng, type Zone } from "../src/geodesy/transverse-mercator.js";
 import { EARTH_CIRCUMFERENCE_METRES } from "../src/tile-geometry.js";
 import { exactMetres, frameError, hpxFrame, lngLatToMercator, metresToUv, uvToMetres } from "../src/equaltiles/frame.js";
-import { lonLatToXYF } from "../src/equaltiles/healpix.js";
+import { lonLatToXYF, latitudeMode, setLatitudeMode } from "../src/equaltiles/geo.js";
 import { faceFileName, healpixMetadata, makeCatalog, type CatalogFace } from "../src/equaltiles/catalog.js";
 import { writePmtilesFile } from "../src/pmtiles-file.js";
 import { PmtilesCompression, PmtilesTileType } from "../src/pmtiles.js";
@@ -37,6 +37,9 @@ import { PmtilesCompression, PmtilesTileType } from "../src/pmtiles.js";
 const [inputs, zoneName, out, name, minOrderArg] = process.argv.slice(2);
 if (!inputs || !zoneName || !out || !name) throw new Error("usage: equaltiles-build <file.las[,...]> <utm zone> <out dir> <name> [min order]");
 const zone: Zone = Number.isFinite(Number(zoneName)) ? Number(zoneName) : zoneName;
+/** E076: DORAYAKI_EQ_LATITUDE=authalic draws the tile boundaries on the authalic latitude (src/equaltiles/geo.ts); the default is geodetic, as the earlier trials. Every phase must be run with the same value. */
+if (process.env.DORAYAKI_EQ_LATITUDE && !["geodetic", "authalic"].includes(process.env.DORAYAKI_EQ_LATITUDE)) throw new Error("DORAYAKI_EQ_LATITUDE: geodetic or authalic");
+setLatitudeMode(process.env.DORAYAKI_EQ_LATITUDE);
 const dropNoColor = process.env.DORAYAKI_NOCOLOR === "drop";
 if (process.env.DORAYAKI_NOCOLOR && !dropNoColor) throw new Error("DORAYAKI_NOCOLOR: only drop is implemented here");
 /** E074: the color work of build:tiled at scatter: DORAYAKI_COLOR_MATCH (E033), then DORAYAKI_COLOR_OFFSETS (E051) with DORAYAKI_COLOR_CODES (the build's list of sheet codes, one a line: a sheet's index in the table). */
@@ -318,12 +321,12 @@ for (const face of [...new Set(listed.map((t) => t.face))].sort((a, b) => a - b)
   })), {
     tileType: PmtilesTileType.Mlt, bounds, center: [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2, ORDER],
     internal: { compression: PmtilesCompression.Gzip, compress: (b) => new Uint8Array(gzipSync(b)) },
-    metadata: { name: `${name} ${FACE_NAMES[face]}`, attribution, healpix: healpixMetadata(face) },
+    metadata: { name: `${name} ${FACE_NAMES[face]}`, attribution, healpix: healpixMetadata(face, latitudeMode()) },
   });
   faceList.push({ face, file, tiles: inFace.length, bytes: statSync(`${out}/${file}`).size });
 }
 const archiveBytes = faceList.reduce((s, f) => s + f.bytes, 0);
-writeFileSync(`${out}/index.json`, JSON.stringify(makeCatalog({ made: new Date(), attribution, minOrder, maxOrder: ORDER, bounds, faces: faceList }), null, 2) + "\n");
+writeFileSync(`${out}/index.json`, JSON.stringify(makeCatalog({ made: new Date(), attribution, latitude: latitudeMode(), minOrder, maxOrder: ORDER, bounds, faces: faceList }), null, 2) + "\n");
 writeFileSync(`${out}/finest.json`, JSON.stringify({ scheme: "healpix-face", order: ORDER, cellMetres: CELL, tiles: listed.filter((t) => t.order === ORDER) }));
 const perOrder = Object.fromEntries([...new Set(listed.map((t) => t.order))].map((o) => {
   const l = listed.filter((t) => t.order === o);

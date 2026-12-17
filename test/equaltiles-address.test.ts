@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { equalTilesIndex, placeEqualTile } from "../demo/src/equaltiles-source.js";
 import { selectBudgetedTiles } from "../demo/src/mixed-selection.js";
 import { fromTileAddress, hpxTilePoint, toTileAddress } from "../src/equaltiles/address.js";
-import { lonLatToXYF } from "../src/equaltiles/healpix.js";
+import { lonLatToXYF } from "../src/equaltiles/geo.js";
 
 const at = (lng: number, lat: number, order: number) => {
   const p = lonLatToXYF(lng, lat), n = 2 ** order;

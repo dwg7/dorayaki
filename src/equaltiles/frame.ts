@@ -8,7 +8,7 @@
  * the affine map fitted at the tile's centre; its error at the corners is what `frameError` reports.
  */
 import { EARTH_CIRCUMFERENCE_METRES } from "../tile-geometry.js";
-import { xyfToLonLat } from "./healpix.js";
+import { xyfToLonLat } from "./geo.js";
 
 export interface HpxTileAddress {
   readonly order: number;

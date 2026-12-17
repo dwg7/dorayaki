@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { exactMercator, exactMetres, frameError, hpxFrame, metresToUv, uvToMetres } from "../src/equaltiles/frame.js";
-import { lonLatToXYF } from "../src/equaltiles/healpix.js";
+import { lonLatToXYF } from "../src/equaltiles/geo.js";
 
 // Midtown Manhattan, order 15.
 const p = lonLatToXYF(-73.9836, 40.7535);
