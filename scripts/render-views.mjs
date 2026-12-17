@@ -2,14 +2,15 @@
  * E064: the fixed views of the rendering work, each captured in every look from the same camera, and the time of a frame there.
  *
  *   node scripts/render-views.mjs <demo base url> <out dir> [--looks flat,soft] [--views name,name] [--shots] [--frames]
- *     [--size 1920x1080] [--rounds 3] [--per-round 30]
+ *     [--size 1920x1080] [--dpr 1] [--rounds 3] [--per-round 30]
  *
  * A headless Chromium-family browser (BROWSER, default Brave) with an empty profile, driven over the DevTools protocol, one page
  * load a view; the looks are switched on the layer without a reload, so they draw the same set of tiles from the same camera.
  * `--shots` writes `<view>-<look>.png` of the map's canvas (no panels). `--frames` times frames: a synchronous `map.redraw()`
  * followed by a one-pixel `readPixels`, which waits for the GPU, so the number is not capped by the display's refresh; the looks
  * and the map without the splats (`none`) take turns over `--rounds` rounds. GPU time of the layer's draw calls is recorded
- * too where the browser has timer queries. Without both flags, both are done. Results go to `<out dir>/results.json`.
+ * too where the browser has timer queries. E074: in `--frames`, a look may carry `@extent=<factor>` (0.001: the same splats under a
+ * pixel, so the geometry's cost alone) and `@count=<fraction>` (that share of each tile's splats). Without both flags, both are done. Results go to `<out dir>/results.json`.
  *
  * The page must be the dev page of this repository, with the local tilesets its views name (documents/rendering.md).
  */
@@ -47,6 +48,7 @@ const flag = (name) => {
 const looks = opt("looks", "flat,soft").split(",");
 const only = opt("views", "");
 const [width, height] = opt("size", "1920x1080").split("x").map(Number);
+const dpr = Number(opt("dpr", "1")); // E074: device pixel ratio (2: a Retina display, four times the pixels of the same view)
 const rounds = Number(opt("rounds", "3")), perRound = Number(opt("per-round", "30"));
 let shots = flag("shots"), frames = flag("frames");
 // `--published`: the page serves the published tile addresses (built with __DORAYAKI_SITE__), for when the local builds are not at hand.
@@ -135,11 +137,21 @@ function pageOrder(looks) {
 
 async function pageFrames(looks, rounds, perRound, sway) {
   const m = window.dorayaki.map, layer = window.dorayaki.layer;
+  // E074 settings besides the layer's own: `extent=` multiplies the viewer's extent (0.001: splats under a pixel, so almost no fragments),
+  // `count=` draws that fraction of every tile's splats (the first ones in stored order). Each look starts from the viewer's values.
+  const base = { extent: layer.extent };
   const applyLook = (layer, spec) => {
     const [look, ...settings] = spec.split("@");
     layer.look = look;
+    layer.extent = base.extent;
+    for (const t of layer.tiles) { t.fullLevels ??= t.levels; t.levels = t.fullLevels; }
     const names = { eps: "surfaceEps", w: "surfaceFalloff" };
-    for (const kv of settings) { const [k, v] = kv.split("="); layer[names[k] ?? k] = Number(v); }
+    for (const kv of settings) {
+      const [k, v] = kv.split("=");
+      if (k === "extent") layer.extent = base.extent * Number(v);
+      else if (k === "count") for (const t of layer.tiles) t.levels = [Math.floor(t.fullLevels.reduce((a, b) => a + b, 0) * Number(v))];
+      else layer[names[k] ?? k] = Number(v);
+    }
   };
   const gl = m.getCanvas().getContext("webgl2");
   const ext = gl.getExtension("EXT_disjoint_timer_query_webgl2");
@@ -194,6 +206,7 @@ async function pageFrames(looks, rounds, perRound, sway) {
     }
   }
   layer.render = render;
+  applyLook(layer, "flat");
   if (sway) m.jumpTo({ bearing });
   const at = (a, p) => (a.length ? +[...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(p * a.length))].toFixed(2) : null);
   return Object.fromEntries(modes.map((k) => [k, { frames: times[k].length, medianMs: at(times[k], 0.5), p90Ms: at(times[k], 0.9), layerCpuMs: at(cpu[k], 0.5), layerGpuMs: at(gpu[k], 0.5), gpuSamples: gpu[k].length }]));
@@ -230,7 +243,7 @@ try {
     return r.result.result.value;
   };
   await send("Runtime.enable");
-  await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+  await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: dpr, mobile: false });
   for (const v of views) {
     errors = [];
     const url = `${base}?fixture=${(published && PUBLISHED[v.fixture]) || v.fixture}&measure=1${v.camera ? `#map=${v.camera}` : ""}`;
