@@ -4359,3 +4359,45 @@ changed 0.03 to 0.27 % of the pixels slightly although the arithmetic is the sam
 ### Decision
 Not adopted; the code was reverted. Next, if the frame time matters: measure what one primitive a splat costs (a point, a single
 triangle), and take the same measurements on the M1 and an iPhone before any shader work.
+
+## E076: one primitive a splat is slower than the quad (2026-12-17)
+
+### Question
+E075's guess: what scales with the splat count may be the cost per primitive (two triangles and four sets of varyings a splat). Draw
+each splat as one primitive instead and see.
+
+### Method
+As E074 and E075 (the second Mac, an Apple M4, headless Brave, 1920 x 1080, 2 rounds of 25 frames, timer queries; the three looks).
+Three geometries on the same instanced draw, for measurement only (a debug setting, reverted): **quad** as now (a triangle strip of 4
+vertices); **triangle**, 3 vertices from `gl_VertexID` at (-1,-1), (3,-1), (-1,3), which covers the quad and twice its area, the outside
+discarded by the existing circle test; **point**, a point sprite of the splat's projected diameter (at most 256 px; round, so ellipses
+become discs and the picture changes). Results (not in Git): `demo/build/e076/`.
+
+### Results (layer GPU ms: quad / triangle / point)
+
+| view (splats) | flat | soft | surface |
+| --- | ---: | ---: | ---: |
+| sasebo-close (1.4 M) | 7.0 / 19.6 / 17.0 | 12.6 / 39.0 / 33.2 | 15.7 / 39.6 / 33.8 |
+| bern-bridge-close (1.0 M) | 5.6 / 14.1 / 12.3 | 9.0 / 28.0 / 23.9 | 11.1 / 28.2 / 24.0 |
+| sasebo-harbour (3.3 M) | 15.2 / 45.7 / 39.9 | 28.3 / 90.7 / 78.7 | 33.5 / 91.1 / 79.5 |
+| inasa-close (3.9 M) | 15.8 / 52.0 / 44.4 | 31.1 / 103.9 / 88.2 | 35.4 / 101.2 / 85.7 |
+
+The triangle takes 2.7 to 3.3 times the quad's time, the point 2.4 to 2.8 times. On the one-tile fixture (432 splats) the three are the
+same. The triangle's pictures match the quad's in flat (0.0 to 0.5 % of pixels differ, 0.0 to 0.3 % by more than 8 levels), and in
+soft and surface by small amounts (up to 13 % of pixels change by a level or two, 0.0 to 2 % by more than 8; not examined).
+
+### Observations
+- **One primitive a splat is not cheaper; it is much dearer.** The guess of E075 is refuted: the number of primitives and vertex outputs
+  is not what the frame pays for. The quad as drawn is the cheapest of the three.
+- A triangle has twice the quad's area and costs three times as much, yet four times the pixels at device pixel ratio 2 cost nothing
+  (E074). So it is not the count of fragments either: what grows may be the area a primitive's bounding box covers on a tile-based GPU
+  (every tile it touches is binned and shaded), or how ANGLE's Metal backend draws points and large triangles. Not separated here.
+- **What the frame pays for is still not explained**, and three cuts of the vertex work (E075) and a change of primitive (here) have not
+  moved it downward. What does move it is the number of splats: half the splats, half the time (E074).
+
+### Decision
+Not adopted; the code was reverted. The lever that works is the number of splats drawn: a budget that follows the measured frame time
+(or an estimate: splats times about 4.5 ns on the M4 for flat, twice that for soft and surface) instead of the fixed 4 million splats
+and 40 MB would keep a frame in bounds on any device. Selection is みちゆき's, so that is a proposal to them through しき; the E074 table
+and this one are the numbers it needs. To find the cost itself, the next steps are a profile on the M1 and an iPhone (Xcode's Metal
+frame capture), not more guesses from outside.
