@@ -1,297 +1,679 @@
 {
-  "title": "All of Nagasaki: Tsushima to Goto, from far above",
-  "intent": "The whole prefecture at a small scale: the full tileset flown from north to south, island by island (Tsushima, Iki, Hirado and the mainland coast), then across to Goto. Slow over land, fast over the sea between.",
-  "subjects": {
-    "prefecture": {
-      "name": "Nagasaki Prefecture",
-      "footprint": [
-        [
-          128.65,
-          32.55
-        ],
-        [
-          128.65,
-          33.35
-        ],
-        [
-          129.35,
-          34.75
-        ],
-        [
-          129.85,
-          33.95
-        ],
-        [
-          130.45,
-          32.6
-        ],
-        [
-          129.8,
-          32.5
-        ]
-      ],
-      "look_at": [
-        129.55,
-        33.55
-      ]
-    }
+ "title": "All of Nagasaki: Tsushima to Goto, from far above (stops and captions)",
+ "intent": "The whole prefecture at a small scale, island by island: the camera flies high between places and stops to look round each one, its name on screen.",
+ "subjects": {
+  "prefecture": {
+   "name": "Nagasaki Prefecture",
+   "footprint": [
+    [
+     128.65,
+     32.55
+    ],
+    [
+     128.65,
+     33.35
+    ],
+    [
+     129.35,
+     34.75
+    ],
+    [
+     129.85,
+     33.95
+    ],
+    [
+     130.45,
+     32.6
+    ],
+    [
+     129.8,
+     32.5
+    ]
+   ],
+   "look_at": [
+    129.55,
+    33.55
+   ]
   },
-  "lines": {
-    "tsushima": {
-      "name": "Tsushima, north to south",
-      "path": [
-        [
-          129.49,
-          34.66
-        ],
-        [
-          129.29,
-          34.2
-        ]
-      ]
-    },
-    "c1": {
-      "name": "Over the sea to Iki",
-      "path": [
-        [
-          129.29,
-          34.2
-        ],
-        [
-          129.7,
-          33.83
-        ]
-      ]
-    },
-    "iki": {
-      "name": "Iki",
-      "path": [
-        [
-          129.7,
-          33.83
-        ],
-        [
-          129.69,
-          33.74
-        ]
-      ]
-    },
-    "c2": {
-      "name": "Over the sea to Hirado",
-      "path": [
-        [
-          129.69,
-          33.74
-        ],
-        [
-          129.55,
-          33.37
-        ]
-      ]
-    },
-    "main": {
-      "name": "Hirado, Sasebo, Saikai, Nagasaki, Nomozaki and Unzen",
-      "path": [
-        [
-          129.55,
-          33.37
-        ],
-        [
-          129.7,
-          33.33
-        ],
-        [
-          129.72,
-          33.17
-        ],
-        [
-          129.65,
-          32.98
-        ],
-        [
-          129.87,
-          32.75
-        ],
-        [
-          129.76,
-          32.58
-        ],
-        [
-          130.3,
-          32.76
-        ]
-      ]
-    },
-    "c3": {
-      "name": "Across the sea to Goto",
-      "path": [
-        [
-          130.3,
-          32.76
-        ],
-        [
-          128.84,
-          32.7
-        ]
-      ]
-    },
-    "goto": {
-      "name": "Goto: Fukue, Nakadori and Uku",
-      "path": [
-        [
-          128.84,
-          32.7
-        ],
-        [
-          129.07,
-          32.98
-        ],
-        [
-          129.1,
-          33.25
-        ]
-      ]
-    }
+  "tsushimaN": {
+   "name": "Tsushima 対馬 · Hitakatsu 比田勝",
+   "footprint": [
+    [
+     129.4045,
+     34.5457
+    ],
+    [
+     129.4045,
+     34.6543
+    ],
+    [
+     129.5355,
+     34.6543
+    ],
+    [
+     129.5355,
+     34.5457
+    ]
+   ],
+   "look_at": [
+    129.47,
+    34.6
+   ]
   },
-  "defaults": {
-    "pitch_deg": 45
+  "aso": {
+   "name": "Tsushima 対馬 · Asō Bay 浅茅湾",
+   "footprint": [
+    [
+     129.2539,
+     34.2467
+    ],
+    [
+     129.2539,
+     34.3733
+    ],
+    [
+     129.4061,
+     34.3733
+    ],
+    [
+     129.4061,
+     34.2467
+    ]
+   ],
+   "look_at": [
+    129.33,
+    34.31
+   ]
   },
-  "beats": [
-    {
-      "purpose": "The whole prefecture from the south, before the flight begins.",
-      "subject": "prefecture",
-      "framing": {
-        "fill": 0.9,
-        "from": {
-          "bearing_deg": 0
-        },
-        "pitch_deg": 60
-      },
-      "motion": {
-        "type": "hold"
-      },
-      "timing": {
-        "duration_s": 8
-      }
+  "izuhara": {
+   "name": "Tsushima 対馬 · Izuhara 厳原",
+   "footprint": [
+    [
+     129.2466,
+     34.1638
+    ],
+    [
+     129.2466,
+     34.2362
+    ],
+    [
+     129.3334,
+     34.2362
+    ],
+    [
+     129.3334,
+     34.1638
+    ]
+   ],
+   "look_at": [
+    129.29,
+    34.2
+   ]
+  },
+  "iki": {
+   "name": "Iki 壱岐",
+   "footprint": [
+    [
+     129.6351,
+     33.7457
+    ],
+    [
+     129.6351,
+     33.8543
+    ],
+    [
+     129.7649,
+     33.8543
+    ],
+    [
+     129.7649,
+     33.7457
+    ]
+   ],
+   "look_at": [
+    129.7,
+    33.8
+   ]
+  },
+  "hirado": {
+   "name": "Hirado 平戸",
+   "footprint": [
+    [
+     129.5062,
+     33.3248
+    ],
+    [
+     129.5062,
+     33.4152
+    ],
+    [
+     129.6138,
+     33.4152
+    ],
+    [
+     129.6138,
+     33.3248
+    ]
+   ],
+   "look_at": [
+    129.56,
+    33.37
+   ]
+  },
+  "sasebo": {
+   "name": "Sasebo 佐世保 · Kujūkushima 九十九島",
+   "footprint": [
+    [
+     129.6049,
+     33.1157
+    ],
+    [
+     129.6049,
+     33.2243
+    ],
+    [
+     129.7551,
+     33.2243
+    ],
+    [
+     129.7551,
+     33.1157
+    ]
+   ],
+   "look_at": [
+    129.68,
+    33.17
+   ]
+  },
+  "nagasaki": {
+   "name": "Nagasaki 長崎",
+   "footprint": [
+    [
+     129.8173,
+     32.7238
+    ],
+    [
+     129.8173,
+     32.7962
+    ],
+    [
+     129.9027,
+     32.7962
+    ],
+    [
+     129.9027,
+     32.7238
+    ]
+   ],
+   "look_at": [
+    129.86,
+    32.76
+   ]
+  },
+  "unzen": {
+   "name": "Unzen 雲仙 · Heisei-shinzan 平成新山",
+   "footprint": [
+    [
+     130.268,
+     32.7329
+    ],
+    [
+     130.268,
+     32.7871
+    ],
+    [
+     130.332,
+     32.7871
+    ],
+    [
+     130.332,
+     32.7329
+    ]
+   ],
+   "look_at": [
+    130.3,
+    32.76
+   ]
+  },
+  "fukue": {
+   "name": "Gotō 五島 · Fukue 福江",
+   "footprint": [
+    [
+     128.7866,
+     32.6448
+    ],
+    [
+     128.7866,
+     32.7352
+    ],
+    [
+     128.8934,
+     32.7352
+    ],
+    [
+     128.8934,
+     32.6448
+    ]
+   ],
+   "look_at": [
+    128.84,
+    32.69
+   ]
+  },
+  "nakadori": {
+   "name": "Gotō 五島 · Nakadōri 中通島",
+   "footprint": [
+    [
+     129.0165,
+     32.9248
+    ],
+    [
+     129.0165,
+     33.0152
+    ],
+    [
+     129.1235,
+     33.0152
+    ],
+    [
+     129.1235,
+     32.9248
+    ]
+   ],
+   "look_at": [
+    129.07,
+    32.97
+   ]
+  },
+  "uku": {
+   "name": "Gotō 五島 · Uku 宇久",
+   "footprint": [
+    [
+     129.0517,
+     33.2193
+    ],
+    [
+     129.0517,
+     33.3007
+    ],
+    [
+     129.1483,
+     33.3007
+    ],
+    [
+     129.1483,
+     33.2193
+    ]
+   ],
+   "look_at": [
+    129.1,
+    33.26
+   ]
+  }
+ },
+ "defaults": {
+  "pitch_deg": 50.0
+ },
+ "beats": [
+  {
+   "purpose": "The whole prefecture from the south, before the flight begins.",
+   "caption": "Nagasaki Prefecture 長崎県: from Tsushima to Gotō",
+   "subject": "prefecture",
+   "framing": {
+    "fill": 0.9,
+    "from": {
+     "bearing_deg": 180
     },
-    {
-      "purpose": "Tsushima, north to south",
-      "subject": "prefecture",
-      "framing": {
-        "height_m": 6000,
-        "pitch_deg": 45
-      },
-      "motion": {
-        "type": "follow",
-        "line": "tsushima",
-        "smooth_m": 8000
-      },
-      "timing": {
-        "join_s": 16,
-        "pace": 1
-      }
-    },
-    {
-      "purpose": "Over the sea to Iki",
-      "subject": "prefecture",
-      "framing": {
-        "height_m": 6000,
-        "pitch_deg": 45
-      },
-      "motion": {
-        "type": "follow",
-        "line": "c1",
-        "smooth_m": 20000
-      },
-      "timing": {
-        "join_s": 16,
-        "pace": 3
-      }
-    },
-    {
-      "purpose": "Iki",
-      "subject": "prefecture",
-      "framing": {
-        "height_m": 6000,
-        "pitch_deg": 45
-      },
-      "motion": {
-        "type": "follow",
-        "line": "iki",
-        "smooth_m": 8000
-      },
-      "timing": {
-        "join_s": 16,
-        "pace": 1
-      }
-    },
-    {
-      "purpose": "Over the sea to Hirado",
-      "subject": "prefecture",
-      "framing": {
-        "height_m": 6000,
-        "pitch_deg": 45
-      },
-      "motion": {
-        "type": "follow",
-        "line": "c2",
-        "smooth_m": 20000
-      },
-      "timing": {
-        "join_s": 16,
-        "pace": 3
-      }
-    },
-    {
-      "purpose": "Hirado, Sasebo, Saikai, Nagasaki, Nomozaki and Unzen",
-      "subject": "prefecture",
-      "framing": {
-        "height_m": 6000,
-        "pitch_deg": 45
-      },
-      "motion": {
-        "type": "follow",
-        "line": "main",
-        "smooth_m": 8000
-      },
-      "timing": {
-        "join_s": 16,
-        "pace": 1
-      }
-    },
-    {
-      "purpose": "Across the sea to Goto",
-      "subject": "prefecture",
-      "framing": {
-        "height_m": 6000,
-        "pitch_deg": 45
-      },
-      "motion": {
-        "type": "follow",
-        "line": "c3",
-        "smooth_m": 20000
-      },
-      "timing": {
-        "join_s": 16,
-        "pace": 3
-      }
-    },
-    {
-      "purpose": "Goto: Fukue, Nakadori and Uku",
-      "subject": "prefecture",
-      "framing": {
-        "height_m": 6000,
-        "pitch_deg": 45
-      },
-      "motion": {
-        "type": "follow",
-        "line": "goto",
-        "smooth_m": 8000
-      },
-      "timing": {
-        "join_s": 16,
-        "pace": 1
-      }
-    }
-  ]
+    "pitch_deg": 60
+   },
+   "motion": {
+    "type": "orbit",
+    "sweep_deg": 25
+   },
+   "timing": {
+    "pace": 30.0
+   }
+  },
+  {
+   "purpose": "Fly to Tsushima 対馬 · Hitakatsu 比田勝",
+   "caption": "To Tsushima 対馬",
+   "subject": "tsushimaN",
+   "motion": {
+    "type": "travel",
+    "via": [],
+    "clearance_m": 4000.0
+   },
+   "timing": {
+    "pace": 7.0,
+    "join_s": 10
+   }
+  },
+  {
+   "purpose": "Look round Tsushima 対馬 · Hitakatsu 比田勝",
+   "caption": "Tsushima 対馬 · Hitakatsu 比田勝",
+   "subject": "tsushimaN",
+   "framing": {
+    "fill": 1.3,
+    "pitch_deg": 50.0
+   },
+   "motion": {
+    "type": "orbit",
+    "sweep_deg": 50
+   },
+   "timing": {
+    "pace": 8.0,
+    "join_s": 10
+   }
+  },
+  {
+   "purpose": "Fly to Tsushima 対馬 · Asō Bay 浅茅湾",
+   "caption": "Tsushima 対馬",
+   "subject": "aso",
+   "motion": {
+    "type": "travel",
+    "via": [],
+    "clearance_m": 4000.0
+   },
+   "timing": {
+    "pace": 7.0,
+    "join_s": 10
+   }
+  },
+  {
+   "purpose": "Look round Tsushima 対馬 · Asō Bay 浅茅湾",
+   "caption": "Tsushima 対馬 · Asō Bay 浅茅湾",
+   "subject": "aso",
+   "framing": {
+    "fill": 1.3,
+    "pitch_deg": 50.0
+   },
+   "motion": {
+    "type": "orbit",
+    "sweep_deg": 50
+   },
+   "timing": {
+    "pace": 8.0,
+    "join_s": 10
+   }
+  },
+  {
+   "purpose": "Fly to Tsushima 対馬 · Izuhara 厳原",
+   "caption": "Tsushima 対馬",
+   "subject": "izuhara",
+   "motion": {
+    "type": "travel",
+    "via": [],
+    "clearance_m": 4000.0
+   },
+   "timing": {
+    "pace": 7.0,
+    "join_s": 10
+   }
+  },
+  {
+   "purpose": "Look round Tsushima 対馬 · Izuhara 厳原",
+   "caption": "Tsushima 対馬 · Izuhara 厳原",
+   "subject": "izuhara",
+   "framing": {
+    "fill": 1.3,
+    "pitch_deg": 50.0
+   },
+   "motion": {
+    "type": "orbit",
+    "sweep_deg": 45
+   },
+   "timing": {
+    "pace": 8.0,
+    "join_s": 10
+   }
+  },
+  {
+   "purpose": "Fly to Iki 壱岐",
+   "caption": "Over the sea to Iki 壱岐",
+   "subject": "iki",
+   "motion": {
+    "type": "travel",
+    "via": [],
+    "clearance_m": 4000.0
+   },
+   "timing": {
+    "pace": 7.0,
+    "join_s": 10
+   }
+  },
+  {
+   "purpose": "Look round Iki 壱岐",
+   "caption": "Iki 壱岐",
+   "subject": "iki",
+   "framing": {
+    "fill": 1.3,
+    "pitch_deg": 50.0
+   },
+   "motion": {
+    "type": "orbit",
+    "sweep_deg": 50
+   },
+   "timing": {
+    "pace": 8.0,
+    "join_s": 10
+   }
+  },
+  {
+   "purpose": "Fly to Hirado 平戸",
+   "caption": "Over the sea to Hirado 平戸",
+   "subject": "hirado",
+   "motion": {
+    "type": "travel",
+    "via": [],
+    "clearance_m": 4000.0
+   },
+   "timing": {
+    "pace": 7.0,
+    "join_s": 10
+   }
+  },
+  {
+   "purpose": "Look round Hirado 平戸",
+   "caption": "Hirado 平戸",
+   "subject": "hirado",
+   "framing": {
+    "fill": 1.3,
+    "pitch_deg": 50.0
+   },
+   "motion": {
+    "type": "orbit",
+    "sweep_deg": 50
+   },
+   "timing": {
+    "pace": 8.0,
+    "join_s": 10
+   }
+  },
+  {
+   "purpose": "Fly to Sasebo 佐世保 · Kujūkushima 九十九島",
+   "caption": "To Sasebo 佐世保",
+   "subject": "sasebo",
+   "motion": {
+    "type": "travel",
+    "via": [],
+    "clearance_m": 4000.0
+   },
+   "timing": {
+    "pace": 7.0,
+    "join_s": 10
+   }
+  },
+  {
+   "purpose": "Look round Sasebo 佐世保 · Kujūkushima 九十九島",
+   "caption": "Sasebo 佐世保 · Kujūkushima 九十九島",
+   "subject": "sasebo",
+   "framing": {
+    "fill": 1.3,
+    "pitch_deg": 50.0
+   },
+   "motion": {
+    "type": "orbit",
+    "sweep_deg": 45
+   },
+   "timing": {
+    "pace": 8.0,
+    "join_s": 10
+   }
+  },
+  {
+   "purpose": "Fly to Nagasaki 長崎",
+   "caption": "To Nagasaki 長崎",
+   "subject": "nagasaki",
+   "motion": {
+    "type": "travel",
+    "via": [],
+    "clearance_m": 4000.0
+   },
+   "timing": {
+    "pace": 7.0,
+    "join_s": 10
+   }
+  },
+  {
+   "purpose": "Look round Nagasaki 長崎",
+   "caption": "Nagasaki 長崎",
+   "subject": "nagasaki",
+   "framing": {
+    "fill": 1.3,
+    "pitch_deg": 50.0
+   },
+   "motion": {
+    "type": "orbit",
+    "sweep_deg": 45
+   },
+   "timing": {
+    "pace": 8.0,
+    "join_s": 10
+   }
+  },
+  {
+   "purpose": "Fly to Unzen 雲仙 · Heisei-shinzan 平成新山",
+   "caption": "Across the bay to Unzen 雲仙",
+   "subject": "unzen",
+   "motion": {
+    "type": "travel",
+    "via": [],
+    "clearance_m": 4000.0
+   },
+   "timing": {
+    "pace": 7.0,
+    "join_s": 10
+   }
+  },
+  {
+   "purpose": "Look round Unzen 雲仙 · Heisei-shinzan 平成新山",
+   "caption": "Unzen 雲仙 · Heisei-shinzan 平成新山",
+   "subject": "unzen",
+   "framing": {
+    "fill": 0.8,
+    "pitch_deg": 50.0
+   },
+   "motion": {
+    "type": "orbit",
+    "sweep_deg": 55
+   },
+   "timing": {
+    "pace": 8.0,
+    "join_s": 10
+   }
+  },
+  {
+   "purpose": "Fly to Gotō 五島 · Fukue 福江",
+   "caption": "Over the sea to the Gotō islands 五島列島",
+   "subject": "fukue",
+   "motion": {
+    "type": "travel",
+    "via": [],
+    "clearance_m": 4000.0
+   },
+   "timing": {
+    "pace": 7.0,
+    "join_s": 10
+   }
+  },
+  {
+   "purpose": "Look round Gotō 五島 · Fukue 福江",
+   "caption": "Gotō 五島 · Fukue 福江",
+   "subject": "fukue",
+   "framing": {
+    "fill": 1.3,
+    "pitch_deg": 50.0
+   },
+   "motion": {
+    "type": "orbit",
+    "sweep_deg": 50
+   },
+   "timing": {
+    "pace": 8.0,
+    "join_s": 10
+   }
+  },
+  {
+   "purpose": "Fly to Gotō 五島 · Nakadōri 中通島",
+   "caption": "Gotō 五島",
+   "subject": "nakadori",
+   "motion": {
+    "type": "travel",
+    "via": [],
+    "clearance_m": 4000.0
+   },
+   "timing": {
+    "pace": 7.0,
+    "join_s": 10
+   }
+  },
+  {
+   "purpose": "Look round Gotō 五島 · Nakadōri 中通島",
+   "caption": "Gotō 五島 · Nakadōri 中通島",
+   "subject": "nakadori",
+   "framing": {
+    "fill": 1.3,
+    "pitch_deg": 50.0
+   },
+   "motion": {
+    "type": "orbit",
+    "sweep_deg": 50
+   },
+   "timing": {
+    "pace": 8.0,
+    "join_s": 10
+   }
+  },
+  {
+   "purpose": "Fly to Gotō 五島 · Uku 宇久",
+   "caption": "Gotō 五島 · to Uku 宇久",
+   "subject": "uku",
+   "motion": {
+    "type": "travel",
+    "via": [],
+    "clearance_m": 4000.0
+   },
+   "timing": {
+    "pace": 7.0,
+    "join_s": 10
+   }
+  },
+  {
+   "purpose": "Look round Gotō 五島 · Uku 宇久",
+   "caption": "Gotō 五島 · Uku 宇久",
+   "subject": "uku",
+   "framing": {
+    "fill": 1.3,
+    "pitch_deg": 50.0
+   },
+   "motion": {
+    "type": "orbit",
+    "sweep_deg": 50
+   },
+   "timing": {
+    "pace": 8.0,
+    "join_s": 10
+   }
+  }
+ ]
 }
