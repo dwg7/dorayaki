@@ -76,6 +76,13 @@ sheets) took: table 1 min, scatter 2.5 h for the new sheets, colors 55 min, buil
 4. Look before uploading: the run report, `E051_DIR/measure.log` and `gamut.log` against EXPERIMENTS.md E051, and a few views in the
    local demo (new areas, a known problem area, the whole prefecture).
 
+The scatter's rules come from the environment or the stage's config: `DORAYAKI_NOCOLOR=drop` and `DORAYAKI_MIN_Z=-30` for Open
+Nagasaki (documents/build.md). A stage keeps its earlier stages' shards, so a changed rule or color table reaches an old sheet only
+if it is scattered again (remove its `scatter-<index>.json`).
+
+Before the table is used, check that its statistics are stable: 12 sheets a project were not (ground color moved by up to 8 in L
+against 96 sheets); use about 100 sheets for a project added to the table.
+
 Give each stage its own `E051_DIR`: `p0.py` keeps the parts it finds. Check `p1.log` for sheets at a clamp. The limit of sheets in the color statistics is 8,192 (`scripts/color-seams/lib.py`).
 
 ## Memory and disks
