@@ -1,0 +1,297 @@
+{
+  "title": "All of Nagasaki: Tsushima to Goto, from far above",
+  "intent": "The whole prefecture at a small scale: the full tileset flown from north to south, island by island (Tsushima, Iki, Hirado and the mainland coast), then across to Goto. Slow over land, fast over the sea between.",
+  "subjects": {
+    "prefecture": {
+      "name": "Nagasaki Prefecture",
+      "footprint": [
+        [
+          128.65,
+          32.55
+        ],
+        [
+          128.65,
+          33.35
+        ],
+        [
+          129.35,
+          34.75
+        ],
+        [
+          129.85,
+          33.95
+        ],
+        [
+          130.45,
+          32.6
+        ],
+        [
+          129.8,
+          32.5
+        ]
+      ],
+      "look_at": [
+        129.55,
+        33.55
+      ]
+    }
+  },
+  "lines": {
+    "tsushima": {
+      "name": "Tsushima, north to south",
+      "path": [
+        [
+          129.49,
+          34.66
+        ],
+        [
+          129.29,
+          34.2
+        ]
+      ]
+    },
+    "c1": {
+      "name": "Over the sea to Iki",
+      "path": [
+        [
+          129.29,
+          34.2
+        ],
+        [
+          129.7,
+          33.83
+        ]
+      ]
+    },
+    "iki": {
+      "name": "Iki",
+      "path": [
+        [
+          129.7,
+          33.83
+        ],
+        [
+          129.69,
+          33.74
+        ]
+      ]
+    },
+    "c2": {
+      "name": "Over the sea to Hirado",
+      "path": [
+        [
+          129.69,
+          33.74
+        ],
+        [
+          129.55,
+          33.37
+        ]
+      ]
+    },
+    "main": {
+      "name": "Hirado, Sasebo, Saikai, Nagasaki, Nomozaki and Unzen",
+      "path": [
+        [
+          129.55,
+          33.37
+        ],
+        [
+          129.7,
+          33.33
+        ],
+        [
+          129.72,
+          33.17
+        ],
+        [
+          129.65,
+          32.98
+        ],
+        [
+          129.87,
+          32.75
+        ],
+        [
+          129.76,
+          32.58
+        ],
+        [
+          130.3,
+          32.76
+        ]
+      ]
+    },
+    "c3": {
+      "name": "Across the sea to Goto",
+      "path": [
+        [
+          130.3,
+          32.76
+        ],
+        [
+          128.84,
+          32.7
+        ]
+      ]
+    },
+    "goto": {
+      "name": "Goto: Fukue, Nakadori and Uku",
+      "path": [
+        [
+          128.84,
+          32.7
+        ],
+        [
+          129.07,
+          32.98
+        ],
+        [
+          129.1,
+          33.25
+        ]
+      ]
+    }
+  },
+  "defaults": {
+    "pitch_deg": 45
+  },
+  "beats": [
+    {
+      "purpose": "The whole prefecture from the south, before the flight begins.",
+      "subject": "prefecture",
+      "framing": {
+        "fill": 0.9,
+        "from": {
+          "bearing_deg": 0
+        },
+        "pitch_deg": 60
+      },
+      "motion": {
+        "type": "hold"
+      },
+      "timing": {
+        "duration_s": 8
+      }
+    },
+    {
+      "purpose": "Tsushima, north to south",
+      "subject": "prefecture",
+      "framing": {
+        "height_m": 6000,
+        "pitch_deg": 45
+      },
+      "motion": {
+        "type": "follow",
+        "line": "tsushima",
+        "smooth_m": 8000
+      },
+      "timing": {
+        "join_s": 16,
+        "pace": 1
+      }
+    },
+    {
+      "purpose": "Over the sea to Iki",
+      "subject": "prefecture",
+      "framing": {
+        "height_m": 6000,
+        "pitch_deg": 45
+      },
+      "motion": {
+        "type": "follow",
+        "line": "c1",
+        "smooth_m": 20000
+      },
+      "timing": {
+        "join_s": 16,
+        "pace": 3
+      }
+    },
+    {
+      "purpose": "Iki",
+      "subject": "prefecture",
+      "framing": {
+        "height_m": 6000,
+        "pitch_deg": 45
+      },
+      "motion": {
+        "type": "follow",
+        "line": "iki",
+        "smooth_m": 8000
+      },
+      "timing": {
+        "join_s": 16,
+        "pace": 1
+      }
+    },
+    {
+      "purpose": "Over the sea to Hirado",
+      "subject": "prefecture",
+      "framing": {
+        "height_m": 6000,
+        "pitch_deg": 45
+      },
+      "motion": {
+        "type": "follow",
+        "line": "c2",
+        "smooth_m": 20000
+      },
+      "timing": {
+        "join_s": 16,
+        "pace": 3
+      }
+    },
+    {
+      "purpose": "Hirado, Sasebo, Saikai, Nagasaki, Nomozaki and Unzen",
+      "subject": "prefecture",
+      "framing": {
+        "height_m": 6000,
+        "pitch_deg": 45
+      },
+      "motion": {
+        "type": "follow",
+        "line": "main",
+        "smooth_m": 8000
+      },
+      "timing": {
+        "join_s": 16,
+        "pace": 1
+      }
+    },
+    {
+      "purpose": "Across the sea to Goto",
+      "subject": "prefecture",
+      "framing": {
+        "height_m": 6000,
+        "pitch_deg": 45
+      },
+      "motion": {
+        "type": "follow",
+        "line": "c3",
+        "smooth_m": 20000
+      },
+      "timing": {
+        "join_s": 16,
+        "pace": 3
+      }
+    },
+    {
+      "purpose": "Goto: Fukue, Nakadori and Uku",
+      "subject": "prefecture",
+      "framing": {
+        "height_m": 6000,
+        "pitch_deg": 45
+      },
+      "motion": {
+        "type": "follow",
+        "line": "goto",
+        "smooth_m": 8000
+      },
+      "timing": {
+        "join_s": 16,
+        "pace": 1
+      }
+    }
+  ]
+}
