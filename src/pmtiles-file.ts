@@ -7,7 +7,7 @@
  * behind them in chunks. Memory is the index (a few dozen bytes per tile) plus the largest tile, however big the archive;
  * the disk holds the tile data twice for a moment. E022 step 4 (documents/build.md).
  */
-import { closeSync, lstatSync, openSync, readSync, readlinkSync, renameSync, rmSync, writeSync } from "node:fs";
+import { closeSync, fsyncSync, lstatSync, openSync, readSync, readlinkSync, renameSync, rmSync, writeSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
 import { pmtilesHead, sortedIndex, type PmtilesIndexEntry, type PmtilesOptions } from "./pmtiles.js";
@@ -71,6 +71,7 @@ export function writePmtilesFile(linkPath: string, tiles: readonly PmtilesFileTi
     } finally {
       closeSync(src);
     }
+    fsyncSync(outFd); // on the disk before the name points at it
     closeSync(outFd);
     outFd = -1;
     renameSync(outPath, path);

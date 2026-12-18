@@ -35,7 +35,8 @@ import { PLANE_CLASS_SLOTS, planeClassSlot, planeOpacityOf, planeSlotToCode } fr
 import { forEachLasRecord, parseLasHeader } from "../src/pointcloud/las.js";
 import { colorMatcher, GroundGrid, sheetProject, type ColorMatchTable } from "../src/pointcloud/color-match.js";
 import { colorOffsetter, type ColorOffsetTable } from "../src/pointcloud/color-offsets.js";
-import { isStale, piecePaths } from "../src/pointcloud/tile-ledger.js";
+import { writeFileAtomic } from "../src/atomic-write.js";
+import { isStale, markerProblem, piecePaths } from "../src/pointcloud/tile-ledger.js";
 import { parseLasSpec } from "../src/pointcloud/las-spec.js";
 import { buildTilePieces, type TileBuildConfig } from "../src/pointcloud/tile-build.js";
 import { SHARD_RECORD_BYTES, forEachShardRecord, writeShardRecord } from "../src/pointcloud/tile-shard.js";
@@ -286,7 +287,7 @@ function tileJob([work, x, y]: string[]): void {
     if (p.tile.z === ZOOM) {
       const path = `${out}/${ZOOM}/${x}/${y}.mlt`;
       mkdirSync(dirname(path), { recursive: true });
-      writeFileSync(path, encodeTile(p.splats));
+      writeFileAtomic(path, encodeTile(p.splats));
     } else {
       const d = `${work}/pieces/${p.tile.z}/${p.tile.x}/${p.tile.y}`;
       mkdirSync(d, { recursive: true });
@@ -294,12 +295,13 @@ function tileJob([work, x, y]: string[]): void {
       // filled the disk at 32 (E023 note in documents/datasets.md).
       const f = new Float64Array(p.splats.length * PIECE_FIELDS);
       p.splats.forEach((s, i) => f.set([s.x, s.y, s.z, s.sx, s.sy, s.sz, s.qw, s.qx, s.qy, s.qz, s.r, s.g, s.b, s.a], i * PIECE_FIELDS));
-      writeFileSync(`${d}/${x}_${y}.f64.gz`, gzipSync(new Uint8Array(f.buffer), { level: 1 }));
+      writeFileAtomic(`${d}/${x}_${y}.f64.gz`, gzipSync(new Uint8Array(f.buffer), { level: 1 }));
     }
   }
   stats.seconds = (performance.now() - t0) / 1000;
   stats.maxRssMB = process.resourceUsage().maxRSS / 1024;
-  writeFileSync(`${work}/done/${x}_${y}.json`, JSON.stringify(stats));
+  // Last, and whole or not at all: a rerun takes this file's existence to mean the tile and its pieces are on the disk.
+  writeFileAtomic(`${work}/done/${x}_${y}.json`, JSON.stringify(stats));
 }
 
 // ---------------------------------------------------------------------------------------------------------------- orchestrator
@@ -376,21 +378,29 @@ async function orchestrate(argv: string[]): Promise<void> {
     return { x, y, bytes };
   }).sort((a, b) => b.bytes - a.bytes || a.x - b.x || a.y - b.y);
   // D26: a tile built before a later sheet added shards to it is built again; its z17 tile and its pieces of the lower zooms go first.
-  let rebuilt = 0;
+  // A marker is also checked against the disk: it must parse, and the z17 tile and every piece it stands for must be there.
+  let rebuilt = 0, damaged = 0;
   for (const t of tiles) {
     const markerPath = `${work}/done/${t.x}_${t.y}.json`;
     if (!existsSync(markerPath)) continue;
     const dir = `${work}/shards/${t.x}_${t.y}`;
     const files = readdirSync(dir).filter((f) => f.endsWith(".bin"));
     const newest = Math.max(...files.map((f) => statSync(`${dir}/${f}`).mtimeMs));
-    const marker = JSON.parse(readFileSync(markerPath, "utf8")) as { sources?: string[] };
-    if (!isStale(files, marker, newest, statSync(markerPath).mtimeMs)) continue;
+    let marker: { sources?: string[] } | undefined;
+    try { marker = JSON.parse(readFileSync(markerPath, "utf8")) as { sources?: string[] }; } catch { marker = undefined; }
+    const tilePath = `${out}/${ZOOM}/${t.x}/${t.y}.mlt`;
+    const pieces = piecePaths(t.x, t.y, LOWER_ZOOMS, ZOOM);
+    const problem = markerProblem(marker, existsSync(tilePath) ? statSync(tilePath).size : undefined, pieces.filter((p) => !existsSync(`${work}/${p}`)), ZOOM);
+    if (problem) {
+      if (++damaged <= 10) console.log(`tile ${t.x}/${t.y}: ${problem}; building it again`);
+    } else if (!isStale(files, marker, newest, statSync(markerPath).mtimeMs)) continue;
+    else rebuilt++;
     rmSync(markerPath);
-    rmSync(`${out}/${ZOOM}/${t.x}/${t.y}.mlt`, { force: true });
-    for (const p of piecePaths(t.x, t.y, LOWER_ZOOMS, ZOOM)) rmSync(`${work}/${p}`, { force: true });
-    rebuilt++;
+    rmSync(tilePath, { force: true });
+    for (const p of pieces) rmSync(`${work}/${p}`, { force: true });
   }
-  if (rebuilt > 0) console.log(`D26: ${rebuilt} tile(s) gained shards since they were built; building them again`);
+  if (rebuilt > 0) console.log(`D26: ${rebuilt} tile(s) changed their shards since they were built; building them again`);
+  if (damaged > 0) console.log(`${damaged} tile(s) had a marker without all of its output; building them again`);
   await clock("tiles", () => runJobs(
     tiles.flatMap((t) => (existsSync(`${work}/done/${t.x}_${t.y}.json`) ? [] : [["tile", work, String(t.x), String(t.y)]])), workers, { DORAYAKI_TILED_OUT: out }));
   const jobStats = tiles.map((t) => JSON.parse(readFileSync(`${work}/done/${t.x}_${t.y}.json`, "utf8")) as { points: number; seconds: number; maxRssMB: number; perZoom: Record<number, number> });
@@ -406,15 +416,15 @@ async function orchestrate(argv: string[]): Promise<void> {
     pz.tiles++; pz.splats += splats; pz.bytes += bytes;
   };
   await clock("gather", () => {
-    for (const t of tiles) {
-      add({ z: ZOOM, x: t.x, y: t.y }, statSync(`${out}/${ZOOM}/${t.x}/${t.y}.mlt`).size, jobStats[tiles.indexOf(t)]!.perZoom[ZOOM]!);
-    }
+    tiles.forEach((t, i) => {
+      add({ z: ZOOM, x: t.x, y: t.y }, statSync(`${out}/${ZOOM}/${t.x}/${t.y}.mlt`).size, jobStats[i]!.perZoom[ZOOM]!);
+    });
     for (const z of LOWER_ZOOMS) {
       for (const xd of readdirSync(`${work}/pieces/${z}`)) for (const yd of readdirSync(`${work}/pieces/${z}/${xd}`)) {
         const d = `${work}/pieces/${z}/${xd}/${yd}`;
         const splats: Splat[] = [];
         // In the order of the source tiles (y, then x), so the tile does not depend on which job finished first.
-        const parts = readdirSync(d).map((f) => f.replace(".f64.gz", "").split("_").map(Number) as [number, number]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+        const parts = readdirSync(d).filter((f) => f.endsWith(".f64.gz")).map((f) => f.replace(".f64.gz", "").split("_").map(Number) as [number, number]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
         if (parts.length === 0) continue; // every source tile of it was dropped
         for (const [sx, sy] of parts) {
           const raw = gunzipSync(readFileSync(`${d}/${sx}_${sy}.f64.gz`));
@@ -452,8 +462,9 @@ async function orchestrate(argv: string[]): Promise<void> {
   // archive
   await clock("archive", () => {
     const top = manifestTiles.filter((t) => t.z === ZOOM);
-    const minX = Math.min(...top.map((t) => t.x)), maxX = Math.max(...top.map((t) => t.x));
-    const minY = Math.min(...top.map((t) => t.y)), maxY = Math.max(...top.map((t) => t.y));
+    // Loops, not Math.min(...list): a spread of more than about 100,000 numbers throws a RangeError (Nagasaki's z17 has 80,351 tiles).
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const t of top) { minX = Math.min(minX, t.x); maxX = Math.max(maxX, t.x); minY = Math.min(minY, t.y); maxY = Math.max(maxY, t.y); }
     const o = { z: ZOOM, x: minX, y: minY };
     const bounds: [number, number, number, number] = [tileLongitude(o, 0), tileLatitude(o, maxY - minY + 1), tileLongitude(o, maxX - minX + 1), tileLatitude(o, 0)];
     const stats = { inputs: specs, workers, points: scatterStats.reduce((n, s) => n + s.kept, 0), tiles: manifestTiles.length, maxzoomTiles: top.length, perZoom, tileBytes: manifestTiles.reduce((n, t) => n + t.bytes, 0) };
@@ -476,7 +487,7 @@ async function orchestrate(argv: string[]): Promise<void> {
     });
     console.log(JSON.stringify({
       ...stats, pmtilesBytes: archiveBytes, shardBytes, seconds: stage,
-      tileJobs: { count: jobStats.length, secondsSum: jobStats.reduce((n, s) => n + s.seconds, 0), maxRssMB: Math.max(...jobStats.map((s) => s.maxRssMB)) },
+      tileJobs: { count: jobStats.length, secondsSum: jobStats.reduce((n, s) => n + s.seconds, 0), maxRssMB: jobStats.reduce((m, s) => Math.max(m, s.maxRssMB), 0) },
       scatterClamped: scatterStats.reduce((n, s) => n + s.clamped, 0), tileWidthMetres: tileWidthMetres({ z: ZOOM, x: tiles[0]!.x, y: tiles[0]!.y }),
     }, null, 2));
   });
