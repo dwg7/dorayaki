@@ -175,11 +175,8 @@ npm run produce:opennagasaki -- <name> <count | codes file>   # unzip Open Nagas
 # E054: `npm run site` lists the published places of demo/src/places.ts (addresses with ?v= are edited there; documents/datasets.md)
 ```
 
-Removed on 2026-11-27 (compaction; in Git at the tag `pre-compaction-2026-11-27`): `build:tileset`, `merge:tilesets`,
-`demo:numazu`, the finished `measure:*` and prototype scripts, `DORAYAKI_BLOCK_VERSION`, Surfel Block versions 4 and 5.
-
 The camera (director plans, shot scripts and their player, the flight log and the tour linter, `groundOf`) is the package
-`michiyuki`, from [dwg7/michiyuki](https://github.com/dwg7/michiyuki) at a Git tag (it was `camera/` here until 2026-12-05). To change
+`michiyuki`, from [dwg7/michiyuki](https://github.com/dwg7/michiyuki) at a Git tag. To change
 it: a pull request there, `dist/` rebuilt and a new tag, then the tag in `package.json` here. The tools that read our DEM and tiles stay here.
 
 Current repository structure:
@@ -245,9 +242,9 @@ scripts/render-views.mjs     E064: the rendering work's fixed views, pictures an
 scripts/e055-reload.js, e055-run.mjs, e055-webkit.swift   E055: fetch and upload counts of camera moves, in headless Brave or WKWebView
 scripts/measure-quality.ts   E012/E015 quality comparison between tile zooms, tilesets, or the mixed-zoom choice
 demo/index.html              demo page (MapLibre GL JS via import map)
-demo/src/                    demo modules (field-record.ts and record-page.ts: `?record=1`, documents/recording.md; retained.ts: E055, GPU buffers kept after leaving the drawn set; terrain-lift.ts: E042, the lift in pixels; tile-index.ts: D25, the tiles a view may need from the TileJSON's bounds, no list; tour-plan.ts: E029, a tour's tiles planned and fetched in deadline order; frame-render.ts: E039, a tour rendered frame by frame with every tile): load, TileJSON, decode, tile streaming and selection (mixed-selection.ts: E024 budget), placement, GPU (gpu-surfels.ts decodes v6 records in the vertex shader), layer, camera helpers, look controls and tour control (the shot player and the director are in camera/); cpu-render.ts and image-metrics.ts serve measure:quality (documents/demo.md lists them)
+demo/src/                    demo modules (field-record.ts and record-page.ts: `?record=1`, documents/recording.md; retained.ts: E055, GPU buffers kept after leaving the drawn set; terrain-lift.ts: E042, the lift in pixels; tile-index.ts: D25, the tiles a view may need from the TileJSON's bounds, no list; tour-plan.ts: E029, a tour's tiles planned and fetched in deadline order; frame-render.ts: E039, a tour rendered frame by frame with every tile): load, TileJSON, decode, tile streaming and selection (mixed-selection.ts: E024 budget), placement, GPU (gpu-surfels.ts decodes v6 records in the vertex shader), layer, camera helpers, look controls and tour control (the shot player and the director are in the `michiyuki` package); cpu-render.ts and image-metrics.ts serve measure:quality (documents/demo.md lists them)
 demo/shots/                  shot scripts (pure JSON data; copied to docs/shots/ by npm run site); sasebo.json is the worked example; shipyards.json (E036, E037) is nagasaki's tour, sasebo-pois.json the E037 benchmark; sasebo-harbour.json, shipyards-plan.json (E046), muroran-scenic.json, muroran-framed.json and muroran-cityhall*.json (E057 to E059) are compiled from demo/plans/ (do not edit); radio-department.json (michiyuki's examples/radio-department, a benchmark tour over Akihabara, `?fixture=ueno-akiba&shots=radio-department`) is compiled there (do not edit)
-demo/plans/                  director plans (E044, pure JSON data): sasebo-harbour.json, the first case; shipyards.json (E046), the shipyards tour as a plan; muroran-scenic.json (E057), a follow along murorantiles' nine places; muroran-framed.json (E058), the same framed at each place; muroran-cityhall.json (E059), eyes over City Hall
+demo/plans/                  director plans (E044, pure JSON data): sasebo-harbour.json, the first case; shipyards.json (E046), the shipyards tour as a plan; muroran-scenic.json (E057), a follow along murorantiles' nine places; muroran-framed.json (E058), the same framed at each place; muroran-cityhall.json (E059), eyes over City Hall; kawazu-loop.json, unzen.json and nagasaki-all.json, one tour each
 demo/og.jpg                  the link preview's image (og:image), copied to docs/og.jpg by npm run site
 demo/src/surface-splat.ts    E067: surface splatting (`?look=surface`): the offscreen target, the normalization pass and the depth arithmetic
 demo/src/layout-c.ts         the default layout (left controls, bottom display, floating, dark with the dark basemap); ?ui=panel for the old panel
