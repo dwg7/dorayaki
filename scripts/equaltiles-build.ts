@@ -15,7 +15,7 @@
  * is exactly 65535 in all three channels (no color, as in build:tiled). The width of a z17 tile, which the voxel edge, the splat target and the cap
  * follow, is taken at the centre latitude of the points (`DORAYAKI_Z17_WIDTH` sets it in metres: 231.66623 is the Midtown value of E069 and E070).
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { crc32, gzipSync } from "node:zlib";
 import { decodeSurfelBlock, encodeSurfelBlock, type Splat } from "../src/surfel-block.js";
 import { extractSurfelBlocks, wrapSurfelBlock } from "../src/mlt-frame.js";
@@ -266,9 +266,28 @@ if (PHASE === "all" || PHASE === "tiles") {
     groups.set(id, g);
   }
   let done = 0;
+  // E077: a journal per slice, one line a finished group (its id, the tiles it listed, the worst frame error): a stopped slice goes on after the last
+  // finished group (the tiles of a group that was cut off are written again, the same bytes) instead of from the start, and its listing is not lost.
+  const mine = [...groups.keys()].filter((id) => { const [gx, gy] = id.split("_").slice(1).map(Number) as [number, number]; return (((gx * 73856093) ^ (gy * 19349663)) >>> 0) % SLICES === SLICE; });
+  mkdirSync(listedDir, { recursive: true });
+  const journal = `${listedDir}/slice-${SLICE}-of-${SLICES}.journal`;
+  const finished = new Set<string>();
+  if (existsSync(journal)) {
+    for (const line of readFileSync(journal, "utf8").split("\n")) {
+      if (line === "") continue;
+      let j: { id: string; listed: Listed[]; worstFrame: number };
+      try { j = JSON.parse(line); } catch { break; } // a line cut off by the stop: the group after the last whole line is done again
+      if (!groups.has(j.id) || finished.has(j.id)) continue;
+      finished.add(j.id); listed.push(...j.listed); worstFrame = Math.max(worstFrame, j.worstFrame);
+    }
+    done = finished.size;
+  }
+  console.error(`slice ${SLICE}/${SLICES}: ${mine.length} groups, ${finished.size} finished before`);
   for (const [id, g] of groups) {
     const [gx, gy] = id.split("_").slice(1).map(Number) as [number, number];
     if ((((gx * 73856093) ^ (gy * 19349663)) >>> 0) % SLICES !== SLICE) continue;
+    if (finished.has(id)) continue;
+    const listedBefore = listed.length;
     for (let order = ORDER; order >= lowPoints; order--) {
       const k = 2 ** (ORDER - order);
       const tiles = new Map<string, { ix: number; iy: number; under: typeof g.shards }>();
@@ -280,7 +299,8 @@ if (PHASE === "all" || PHASE === "tiles") {
       }
       for (const t of tiles.values()) writeTile(order, g.face, t.ix, t.iy, buildTile(order, g.face, t.ix, t.iy, t.under));
     }
-    if (++done % 100 === 0) console.error(`${done} groups of order ${lowPoints} tiles built (${listed.length} tiles)`);
+    appendFileSync(journal, JSON.stringify({ id, listed: listed.slice(listedBefore), worstFrame }) + "\n");
+    if (++done % 100 === 0) console.error(`${done} of ${mine.length} groups of order ${lowPoints} tiles built (${listed.length} tiles)`);
   }
   console.error(`slice ${SLICE}/${SLICES}: ${done} groups, ${listed.length} tiles`);
   if (PHASE === "tiles") {
@@ -291,7 +311,7 @@ if (PHASE === "all" || PHASE === "tiles") {
 }
 if (PHASE === "pyramid") {
   listed = []; worstFrame = 0;
-  for (const f of readdirSync(listedDir)) {
+  for (const f of readdirSync(listedDir).filter((n) => n.endsWith(".json"))) {
     const d = JSON.parse(readFileSync(`${listedDir}/${f}`, "utf8")) as { listed: Listed[]; worstFrame: number };
     listed.push(...d.listed); worstFrame = Math.max(worstFrame, d.worstFrame);
   }
