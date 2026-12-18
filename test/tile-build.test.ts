@@ -2,8 +2,24 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { buildTilePieces, type TilePointFeed } from "../src/pointcloud/tile-build.js";
-import { isStale, piecePaths } from "../src/pointcloud/tile-ledger.js";
+import { isStale, markerProblem, piecePaths } from "../src/pointcloud/tile-ledger.js";
 import { tileWidthMetres } from "../src/tile-geometry.js";
+
+test("a tile is stale also when a shard file it was built from is gone", () => {
+  assert.equal(isStale(["0.bin"], { sources: ["0.bin", "1.bin"] }, 0, 99), true, "sheet 1's points were removed");
+  assert.equal(isStale([], { sources: ["0.bin"] }, 0, 99), true, "every shard removed");
+});
+
+test("a done marker is trusted only when its output is on the disk", () => {
+  const marker = { perZoom: { 17: 120, 16: 40 } };
+  assert.equal(markerProblem(marker, 5000, []), undefined);
+  assert.match(markerProblem(undefined, 5000, []) ?? "", /does not parse/, "a truncated marker that did not parse");
+  assert.match(markerProblem({ points: 1 }, 5000, []) ?? "", /does not parse|per-zoom/, "no counts");
+  assert.match(markerProblem({ perZoom: { 16: 3 } }, 5000, []) ?? "", /z17 splat count/);
+  assert.match(markerProblem(marker, undefined, []) ?? "", /missing/, "the tile file is gone");
+  assert.match(markerProblem(marker, 0, []) ?? "", /empty/, "the tile file is empty");
+  assert.match(markerProblem(marker, 5000, ["pieces/16/1/1/2_2.f64.gz"]) ?? "", /1 piece file/);
+});
 
 test("D26: a built tile is stale when a later sheet added a shard file to it; old markers fall back to times; pieces sit under each ancestor", () => {
   assert.equal(isStale(["0.bin", "1.bin"], undefined, 0, 0), true, "never built");
