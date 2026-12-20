@@ -157,8 +157,8 @@ export const PLACES: readonly Place[] = [
     ["sasebo-168", "tiles/sasebo-168/tilejson.json"],
     ["sasebo2", "tiles/sasebo2/tilejson.json"],
     ["sasebo2-hpx", "tiles/sasebo2-hpx/index.json"],
-    ["eq8-geodetic-hpx", "tiles/eq8-geodetic-hpx/index.json"], // E076: eight Sasebo sheets, EqualTiles with the geodetic latitude (as the earlier trials)
-    ["eq8-authalic-hpx", "tiles/eq8-authalic-hpx/index.json"], // E076: the same, tile boundaries on the authalic latitude
+    ["eq8-geodetic-hpx", "tiles/eq8-geodetic-hpx/index.json"], // E079: eight Sasebo sheets, EqualTiles with the geodetic latitude (as the earlier trials)
+    ["eq8-authalic-hpx", "tiles/eq8-authalic-hpx/index.json"], // E079: the same, tile boundaries on the authalic latitude
     ["nagasaki-local", "tiles/nagasaki-local/tilejson.json"], // a local build of the prefecture tileset (D30 test: z6 to z17)
     ["ahn-rotterdam", "tiles/ahn-rotterdam/tilejson.json"], // E047: one AHN5 sub-tile (GeoTiles 37HN1_09)
     ["ahn-37hn1-pmtiles", "tiles/dorayaki-ahn-37hn1.pmtiles"], // E052: the local builds read straight from their archives

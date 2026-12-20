@@ -37,7 +37,7 @@ export function mergeChildren(parent: TileAddress, children: ReadonlyArray<{ til
 /** A splat as a weighted Gaussian: position (metres east, south, up), covariance, weight, color. */
 export interface Member { p: [number, number, number]; cov: [number, number, number, number, number, number]; w: number; r: number; g: number; b: number; a: number }
 
-/** The member of a splat whose horizontal position (metres) the caller has worked out (E074: EqualTiles tiles, where it is not a square's fraction). */
+/** The member of a splat whose horizontal position (metres) the caller has worked out (E077: EqualTiles tiles, where it is not a square's fraction). */
 export function memberOf(s: Splat, east: number, south: number): Member {
   {
     {

@@ -4325,7 +4325,7 @@ Trial: the two Sasebo sheets (13,809,467 points), orders 15 to 5, `DORAYAKI_NOCO
 
 Open: the lowest order worth building (6 or 5; the edge band), building low orders from the children's splats (D30) instead of reading all points again for each order, an area of more than two sheets (after the Nagasaki build; memory), the distant-tile policy for the whole prefecture.
 
-## E074: distant orders from the children's splats (D30), the color work at scatter, ten sheets
+## E077: distant orders from the children's splats (D30), the color work at scatter, ten sheets
 
 Changes to `scripts/equaltiles-build.ts` and `src/pointcloud/pyramid.ts` (`memberOf`, `mergeMembers`; `mergeChildren` unchanged, tests 368 pass):
 - `DORAYAKI_PYRAMID_BELOW=<order>`: the orders below it are made from their four children's tiles as written, merged by moments in the parent's metres (children placed where the viewer puts them, parents stored through the inverse frame, so E073's exact placement holds). No point is read again for those orders.
@@ -4337,14 +4337,14 @@ Ten sheets around Sasebo (01JE3511 to 3514, 3521 to 3523, 3531 to 3533; 86,131,7
 
 Not yet: a view of the distant orders against z/x/y, the class plane, the whole prefecture (one face, 80 k tiles at order 15; the scatter reads each LAS whole), hosting.
 
-## E075: the EqualTiles builder in phases, for the whole prefecture
+## E078: the EqualTiles builder in phases, for the whole prefecture
 
 `scripts/equaltiles-build.ts` takes `EQ_PHASE`: `scatter` (the inputs into shards, `<work>/<face_ix_iy>/<sheet>.bin`, a marker in `<work>/.done` per sheet; restartable, several processes on different sheets), `tiles` (`EQ_SLICE=i/n`: the orders from `DORAYAKI_PYRAMID_BELOW` (13) up, the groups of order 13 tiles dealt to n processes) and `pyramid` (the lower orders from the children's splats, the archive); `all` (default) runs them in one process as before. `scripts/ops/equaltiles-full.sh scatter|tiles|pyramid` runs the phases over a codes file (the Nagasaki build's, `<CODE>-<project>` entries from zips-hidden/): a sheet is unzipped, scattered and its LAS removed, `LANES` at a time; nothing is uploaded.
 
 Check: the two Sasebo sheets in phases (scatter, two tile slices, pyramid) give the same archive as in one process (32,064,209 B against 32,064,208 B; the 1 B is the metadata). Three sheets (21,455,700 points) through the script, two lanes and two slices, low priority: scatter 40 s, tiles 71 s, pyramid 3 s; 158 tiles, 49,076,537 B.
 Not run: the whole prefecture (after the Nagasaki z/x/y build; it needs the zips under `on/zips`, the E051 tables and about 15 B a point of shards on the big disk).
 
-## E076: tile boundaries on the authalic latitude (the ellipsoid), and the shard hash measured
+## E079: tile boundaries on the authalic latitude (the ellipsoid), and the shard hash measured
 
 Question: `healpix.ts` takes the geodetic latitude as the latitude of a sphere, so a tile is equal in area only on that sphere. Can the boundaries be drawn on the authalic latitude (areas of the WGS84 ellipsoid in proportion to sin of it) while everything inside a tile stays geodetic?
 
@@ -4352,6 +4352,6 @@ Change: `src/equaltiles/geo.ts` is the one place latitude goes in and out (`lonL
 
 Measured: authalic latitude differs from geodetic by 0.117 degrees (13 km) at Sasebo, at most 0.1283 degrees at 45 degrees north; the round trip is exact to 1e-12 degrees (1e-8 within 0.0001 degrees of a pole). Eight Sasebo sheets (75,077,964 points), orders 15 to 5, geodetic against authalic: order 15 tiles 200 against 195, all tiles 314 against 301, archive 165,767,498 B against 168,373,188 B (+1.6 %); phases 53/142/4 s (authalic) against 53/166/5 s. Area of an order 15 tile on the ellipsoid against the nominal 4 pi Ra^2 / (12 4^15): geodetic -0.0465 % for every tile here (spread 0.0004 %), authalic 0.0000 %. Both variants draw in the viewer without errors.
 
-Shard hash (E075, DORAYAKI_SHARD_HASH=1) on the same eight sheets, run after the plain run: scatter 69 s against 53 s, tiles 182 s against 166 s, the archive byte-identical (a +14 % in time, which the second run's warm zip cache should have lessened).
+Shard hash (E078, DORAYAKI_SHARD_HASH=1) on the same eight sheets, run after the plain run: scatter 69 s against 53 s, tiles 182 s against 166 s, the archive byte-identical (a +14 % in time, which the second run's warm zip cache should have lessened).
 
 Not done: a build of the same points as z/x/y to compare tile for tile (the Nagasaki z/x/y build's color offsets are keyed to the sheet's index in the full codes file); the whole prefecture; the viewer's own timings. Decision (use authalic for the full build, and the hash) is the owner's.

@@ -1,5 +1,5 @@
 /**
- * E076 (experiment): the latitude HEALPix is drawn on. EqualTiles' healpix.ts takes the geodetic latitude as the latitude of a sphere, so a tile is
+ * E079 (experiment): the latitude HEALPix is drawn on. EqualTiles' healpix.ts takes the geodetic latitude as the latitude of a sphere, so a tile is
  * equal in area only on that sphere (the bands of the ellipsoid are off by 0.06 % at 30 to 35 degrees north and -0.28 % at 45 to 50, WGS84).
  * With `authalic` the tile boundaries are drawn on the authalic latitude, the one in which areas of the ellipsoid are in proportion to sin(latitude):
  * every tile then has the same area on the ellipsoid. Inside a tile nothing changes: positions are still geodetic longitude and latitude (the

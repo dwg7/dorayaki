@@ -97,7 +97,7 @@ export async function loadEqualTiles(url: string, baseUrl: string, open: (href: 
   const response = await fetch(base);
   if (!response.ok) throw new Error(`GET ${url} failed: ${response.status}`);
   const m = readCatalog(await response.json(), url);
-  setLatitudeMode(m.latitude); // E076: the tile boundaries' latitude is the tileset's property; before any address is computed
+  setLatitudeMode(m.latitude); // E079: the tile boundaries' latitude is the tileset's property; before any address is computed
   const archives = new Map([...m.faces].map(([face, file]) => {
     const href = new URL(file, base).href;
     return [face, { href, archive: new PMTiles(open(href)) }] as [number, { href: string; archive: PMTiles }];

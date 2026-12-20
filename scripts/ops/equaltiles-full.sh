@@ -1,5 +1,5 @@
 #!/bin/bash
-# E075: the EqualTiles build of a list of Open Nagasaki sheets (the Nagasaki build's codes file), in phases that can be stopped and run again.
+# E078: the EqualTiles build of a list of Open Nagasaki sheets (the Nagasaki build's codes file), in phases that can be stopped and run again.
 #   scripts/ops/equaltiles-full.sh scatter|tiles|pyramid
 # Environment: CODES (the codes file, one sheet a line; `<CODE>-<project>` is a sheet of zips-hidden/), ON_DIR (zips/ and zips-hidden/), WORK (shards,
 # .done markers, outputs: on the big disk), OUT (tiles and the archive), NAME, LANES (scatter processes, default 3), SLICES (tile processes, default 3),

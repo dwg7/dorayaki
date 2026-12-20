@@ -18,7 +18,7 @@ export interface Catalog {
   source: string;
   format: "mlt";
   kind: "surfels";
-  /** E076: the latitude the tile boundaries are drawn on; absent means `geodetic` (see geo.ts). */
+  /** E079: the latitude the tile boundaries are drawn on; absent means `geodetic` (see geo.ts). */
   latitude?: "authalic";
   minOrder: number;
   maxOrder: number;

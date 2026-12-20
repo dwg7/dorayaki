@@ -37,12 +37,12 @@ import { PmtilesCompression, PmtilesTileType } from "../src/pmtiles.js";
 const [inputs, zoneName, out, name, minOrderArg] = process.argv.slice(2);
 if (!inputs || !zoneName || !out || !name) throw new Error("usage: equaltiles-build <file.las[,...]> <utm zone> <out dir> <name> [min order]");
 const zone: Zone = Number.isFinite(Number(zoneName)) ? Number(zoneName) : zoneName;
-/** E076: DORAYAKI_EQ_LATITUDE=authalic draws the tile boundaries on the authalic latitude (src/equaltiles/geo.ts); the default is geodetic, as the earlier trials. Every phase must be run with the same value. */
+/** E079: DORAYAKI_EQ_LATITUDE=authalic draws the tile boundaries on the authalic latitude (src/equaltiles/geo.ts); the default is geodetic, as the earlier trials. Every phase must be run with the same value. */
 if (process.env.DORAYAKI_EQ_LATITUDE && !["geodetic", "authalic"].includes(process.env.DORAYAKI_EQ_LATITUDE)) throw new Error("DORAYAKI_EQ_LATITUDE: geodetic or authalic");
 setLatitudeMode(process.env.DORAYAKI_EQ_LATITUDE);
 const dropNoColor = process.env.DORAYAKI_NOCOLOR === "drop";
 if (process.env.DORAYAKI_NOCOLOR && !dropNoColor) throw new Error("DORAYAKI_NOCOLOR: only drop is implemented here");
-/** E074: the color work of build:tiled at scatter: DORAYAKI_COLOR_MATCH (E033), then DORAYAKI_COLOR_OFFSETS (E051) with DORAYAKI_COLOR_CODES (the build's list of sheet codes, one a line: a sheet's index in the table). */
+/** E077: the color work of build:tiled at scatter: DORAYAKI_COLOR_MATCH (E033), then DORAYAKI_COLOR_OFFSETS (E051) with DORAYAKI_COLOR_CODES (the build's list of sheet codes, one a line: a sheet's index in the table). */
 const colorMatchTable: ColorMatchTable | undefined = process.env.DORAYAKI_COLOR_MATCH ? JSON.parse(readFileSync(process.env.DORAYAKI_COLOR_MATCH, "utf8")) as ColorMatchTable : undefined;
 const colorOffsets = process.env.DORAYAKI_COLOR_OFFSETS ? ((path) => {
   const table = JSON.parse(readFileSync(path, "utf8")) as ColorOffsetTable;
@@ -54,7 +54,7 @@ if (colorOffsets && sheetCodes.length === 0) throw new Error("DORAYAKI_COLOR_OFF
 const ORDER = 15;
 const EXACT_BELOW = 13;
 const minOrder = Number(minOrderArg ?? 9);
-/** E074: orders below this one are made from their four children's splats as written (D30), not from the points again. Default: all from points. */
+/** E077: orders below this one are made from their four children's splats as written (D30), not from the points again. Default: all from points. */
 const PYRAMID_BELOW = Number(process.env.DORAYAKI_PYRAMID_BELOW ?? (process.env.EQ_PHASE && process.env.EQ_PHASE !== "all" ? 13 : 0));
 const N = 2 ** ORDER;
 const attribution = process.env.DORAYAKI_ATTRIBUTION ?? "";
@@ -64,7 +64,7 @@ const FACE_NAMES = ["N0", "N1", "N2", "N3", "E0", "E1", "E2", "E3", "S0", "S1", 
 /** A shard record: u, v in the finest tile and height as float32, then r, g, b. */
 const RECORD = 15;
 
-// Phases (E075): EQ_PHASE=all (default: everything in this process), scatter (the inputs into shards, one file per sheet and tile, a sheet done once its
+// Phases (E078): EQ_PHASE=all (default: everything in this process), scatter (the inputs into shards, one file per sheet and tile, a sheet done once its
 // marker is written: restartable, any number of processes on different inputs), tiles (EQ_SLICE=i/n: the orders from DORAYAKI_PYRAMID_BELOW up, the
 // groups of tiles of that order dealt to n processes), pyramid (the lower orders from the children's splats, the archive). EQ_WORK is the shard directory.
 const PHASE = process.env.EQ_PHASE ?? "all";
@@ -221,7 +221,7 @@ function buildTile(order: number, face: number, ix: number, iy: number, under: r
   return d === 0 && splats.length > CAP ? keepLargest(splats, CAP) : splats;
 }
 
-/** E074: the tile of `order` from the splats of its children on disk (the order above), merged by moments in metres of this tile's frame. */
+/** E077: the tile of `order` from the splats of its children on disk (the order above), merged by moments in metres of this tile's frame. */
 function pyramidTile(order: number, face: number, ix: number, iy: number, kids: readonly Listed[]): Splat[] {
   const addr = { order, face, ix, iy };
   const frame = hpxFrame(addr);
@@ -266,7 +266,7 @@ if (PHASE === "all" || PHASE === "tiles") {
     groups.set(id, g);
   }
   let done = 0;
-  // E077: a journal per slice, one line a finished group (its id, the tiles it listed, the worst frame error): a stopped slice goes on after the last
+  // E080: a journal per slice, one line a finished group (its id, the tiles it listed, the worst frame error): a stopped slice goes on after the last
   // finished group (the tiles of a group that was cut off are written again, the same bytes) instead of from the start, and its listing is not lost.
   const mine = [...groups.keys()].filter((id) => { const [gx, gy] = id.split("_").slice(1).map(Number) as [number, number]; return (((gx * 73856093) ^ (gy * 19349663)) >>> 0) % SLICES === SLICE; });
   mkdirSync(listedDir, { recursive: true });
@@ -317,7 +317,7 @@ if (PHASE === "pyramid") {
   }
   console.error(`${listed.length} tiles from the slices`);
 }
-// E074: the orders below are made from their four children's tiles as written (D30).
+// E077: the orders below are made from their four children's tiles as written (D30).
 for (let order = lowPoints - 1; order >= minOrder; order--) {
   const kidsOf = new Map<string, Listed[]>();
   for (const c of listed) if (c.order === order + 1) {
