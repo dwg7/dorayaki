@@ -35,6 +35,18 @@ export const EXPERIMENTAL_SURFEL_FRAME_TAG = 0xd0;
 export const EXPERIMENTAL_CLASS_PLANE_FRAME_TAG = 0xd1;
 
 /**
+ * EXPERIMENTAL local frame tag for a provenance plane body (src/provenance-plane.ts): one method code per splat of the tile's
+ * inferred block. Not an assigned MLT tag.
+ */
+export const EXPERIMENTAL_PROVENANCE_PLANE_FRAME_TAG = 0xd2;
+
+/**
+ * EXPERIMENTAL local frame tag for the Surfel Block of a tile's inferred splats, kept apart from the observed block (0xD0) so that
+ * a reader that does not know it skips the inferred splats. Not an assigned MLT tag.
+ */
+export const EXPERIMENTAL_INFERRED_BLOCK_FRAME_TAG = 0xd3;
+
+/**
  * Local implementation limit: frame `size` must fit in uint32, so its
  * varint has at most 5 bytes. This limit is Dorayaki's choice, not MLT's.
  */
@@ -188,4 +200,22 @@ export function extractClassPlanes(tile: Uint8Array): Uint8Array[] {
   return readFrames(tile)
     .filter((f) => f.tag === EXPERIMENTAL_CLASS_PLANE_FRAME_TAG)
     .map((f) => f.body);
+}
+
+export function wrapProvenancePlane(plane: Uint8Array): Uint8Array {
+  return encodeFrame(EXPERIMENTAL_PROVENANCE_PLANE_FRAME_TAG, plane);
+}
+
+export function wrapInferredBlock(block: Uint8Array): Uint8Array {
+  return encodeFrame(EXPERIMENTAL_INFERRED_BLOCK_FRAME_TAG, block);
+}
+
+/** Bodies of all provenance plane frames in the tile. Returns views into `tile`, not copies. */
+export function extractProvenancePlanes(tile: Uint8Array): Uint8Array[] {
+  return readFrames(tile).filter((f) => f.tag === EXPERIMENTAL_PROVENANCE_PLANE_FRAME_TAG).map((f) => f.body);
+}
+
+/** Bodies of all inferred block frames in the tile. Returns views into `tile`, not copies. */
+export function extractInferredBlocks(tile: Uint8Array): Uint8Array[] {
+  return readFrames(tile).filter((f) => f.tag === EXPERIMENTAL_INFERRED_BLOCK_FRAME_TAG).map((f) => f.body);
 }
