@@ -4481,3 +4481,11 @@ Not adopted; the code was reverted. The lever that works is the number of splats
 and 40 MB would keep a frame in bounds on any device. Selection is みちゆき's, so that is a proposal to them through しき; the E074 table
 and this one are the numbers it needs. To find the cost itself, the next steps are a profile on the M1 and an iPhone (Xcode's Metal
 frame capture), not more guesses from outside.
+
+## E080: the tile phase of the EqualTiles builder resumes after a stop (2026-12-18)
+
+Question: the tile phase of a whole-prefecture build is 50 hours or more, and a slice kept its list of finished tiles only in memory and wrote it at its end, so a stopped phase would start again from nothing. Change: each slice appends one line per finished group of order-13 tiles to `.listed/slice-K-of-N.journal` (id, tiles listed, worst frame error); a restarted slice replays it, skips those groups, and tolerates a cut-off last line. Measured on eight sheets: a run killed after 75 s (3, 1 and 3 groups finished), resumed, then the pyramid, gave an archive byte-identical to the uninterrupted run (168,373,188 B). Retained.
+
+## E081: all of Nagasaki Prefecture on EqualTiles A (2026-12-18 to 2026-12-20)
+
+The 7,997 sheets of Nagasaki, on the authalic latitude (E079) with the shard hash (E078). Scatter 100,513 s (shards 1.32 TiB, 15.0 B a point, the disk's own limit was memory: swap 6 to 7 GB of 8 GB on the M1), tiles 104,600 s (9,372 groups of order 13, three slices, no restart), pyramid 3,642 s. Archive `face1.pmtiles`: 107,852,243,475 B, 178,172 tiles (orders 5 to 15: 174,296 of orders 13 to 15, 3,876 above), the header's data end equal to the file size; seen in the viewer at Dejima and Omura Bay (zoom 7 to 17). The pyramid's final summary line failed (`Math.max(...)` over 174,000 tiles, call stack) after the archive and `index.json` were written; the summary now takes the largest by a loop. Not measured: the same view against the z/x/y tileset side by side, the read speed of the archive over the network.
