@@ -8,7 +8,7 @@
  * the affine map fitted at the tile's centre; its error at the corners is what `frameError` reports.
  */
 import { EARTH_CIRCUMFERENCE_METRES } from "../tile-geometry.js";
-import { xyfToLonLat } from "./healpix.js";
+import { xyfToLonLat } from "./geo.js";
 
 export interface HpxTileAddress {
   readonly order: number;
@@ -56,6 +56,16 @@ export function hpxFrame(t: HpxTileAddress): HpxFrame {
 
 export function uvToMetres(f: HpxFrame, u: number, v: number): [number, number] {
   return [f.uv[0] * u + f.uv[2] * v, f.uv[1] * u + f.uv[3] * v];
+}
+
+/**
+ * Metres (east, south) from the frame's origin of a point of the tile by the exact projection. A builder that puts these through
+ * `metresToUv` stores the position the viewer's affine map turns back into the exact one: the flat frame's error then stays only
+ * where the position falls outside the tile's own parallelogram (a band along the edges, worst at the corners).
+ */
+export function exactMetres(t: HpxTileAddress, f: HpxFrame, u: number, v: number): [number, number] {
+  const m = exactMercator(t, u, v);
+  return [(m[0] - f.originX) * f.metresPerUnit, (m[1] - f.originY) * f.metresPerUnit];
 }
 
 export function metresToUv(f: HpxFrame, east: number, south: number): [number, number] {

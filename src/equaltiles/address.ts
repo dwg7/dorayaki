@@ -3,7 +3,7 @@
  * arithmetic (children 2x + d, parent x >> 1), work on it unchanged: z = order + 2 (order 15 is near z17 at mid latitudes), and the
  * face is folded into x (x = face * 2^order + ix), which halving keeps: the parent of a tile is on the same face.
  */
-import { xyfToLonLat } from "./healpix.js";
+import { xyfToLonLat } from "./geo.js";
 import type { HpxTileAddress } from "./frame.js";
 import type { TileAddress } from "../tile-geometry.js";
 

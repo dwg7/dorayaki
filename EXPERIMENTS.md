@@ -4276,6 +4276,86 @@ Follow the spec's layout for what Dorayaki publishes. The published nine-tile bu
 on Source Cooperative with the owner's go; the old `dorayaki-nyc-midtown-equaltiles*` files were deleted there on 2026-12-16 at his go. Proposing `kind: "surfels"` to the
 spec's author is for the owner to approve, with the text shown first.
 
+## E072: EqualTiles on a Sasebo area, against z/x/y from the same points (2026-12-15)
+
+### Question
+Does the EqualTiles bundle (E069 to E071) carry a second area with a different latitude and a different recipe constant (a z17 tile is 255.9 m wide at Sasebo, 231.7 m at Midtown),
+and how does it compare with the production z/x/y build of the same points?
+
+### Method
+Two Open Nagasaki sheets of central Sasebo (`01JE3513`, `01JE3531`, JGD2011 zone I, 13,809,467 points), the same LAS files built twice, single process, low priority:
+`npm run equaltiles:build` (orders 15 to 9) and `npm run build:tiled` with the production recipe (D24, E035, D30, D31; no color match). Both with
+`DORAYAKI_NOCOLOR=drop` (no point was dropped in these sheets). Two changes to `scripts/equaltiles-build.ts`: the z17 tile width that the voxel edge, the splat target and the cap
+follow is computed from the centre latitude of the points (`DORAYAKI_Z17_WIDTH` overrides it; the Midtown value 231.66623 was a constant), and `DORAYAKI_NOCOLOR=drop` as in `build:tiled`.
+The viewer reads both through local places (`sasebo2`, `sasebo2-hpx`, uncommitted tiles under `demo/tiles`).
+
+### Measurements
+
+| zoom / order | z/x/y tiles, bytes | EqualTiles tiles, bytes |
+| --- | ---: | ---: |
+| z17 / 15 | 35, 23,838,198 | 55, 23,232,365 |
+| z16 / 14 | 12, 5,827,608 | 20, 5,731,918 |
+| z15 / 13 | 4, 2,125,800 | 8, 2,390,015 |
+| z14 / 12 | 2, 521,820 | 3, 566,844 |
+| z13 / 11 | 2, 113,664 | 1, 112,776 |
+| z12 / 10 | 1, 26,178 | 1, 22,776 |
+| z11 / 9 | 1, 5,873 | 1, 5,171 |
+| z10 to z6 | 5 tiles, 2,676 B | none (orders under 9 are not built) |
+| archive | 32,462,745 B (62 tiles) | 32,062,566 B (89 tiles) |
+
+- Build time at low priority: 81 s (z/x/y, 1 worker) and 177 s (EqualTiles). Worst frame error 10.1 m (order 9 tile corner).
+- At `#map=16.4/33.1768/129.7215/-30/62` the viewer drew 14 tiles, 820,087 splats, 9.8 MB (z/x/y) and 22 tiles, 716,157 splats, 8.6 MB (EqualTiles); the two views look alike by eye.
+
+### Observations
+- Bytes per level agree within about 10 %; EqualTiles has 1.5 to 2 times the tiles at the finest levels (an order 15 tile is 199 m wide, a z17 tile 256 m).
+- The whole area is one face (face 1); the same holds for the whole of Nagasaki Prefecture (a sampled grid over 128.4 to 130.5 E, 32.5 to 34.8 N).
+- The viewer needs range requests for the archive: Python's `http.server` does not give them; esbuild's `--servedir` does.
+- Not done: a larger area, a view across more than one tile at a coarse order, the orders under 9 (the zoom 6 to 10 tiles of z/x/y have no counterpart), the class plane, color offsets.
+
+### Decision
+Proposed for the owner: keep the builder change; orders 9 to 15 behave as at Midtown. Whether and how to add distant tiles under order 9 (a per-splat exact placement) is open, to be decided after this trial.
+
+## E073: distant orders (5 to 8) by exact placement below order 13
+
+Question: can EqualTiles carry distant tiles (z/x/y zooms 6 to 10) if the points are built again for each order? The flat 2 x 2 frame of a tile is off by 0.8 px at order 8, 3.3 px at order 6 and 7 px at order 5 (tile corners, Sasebo), which was why E070 stopped at order 9.
+
+Change (`scripts/equaltiles-build.ts`, `src/equaltiles/frame.ts`): below order 13 (`EXACT_BELOW`) a point is placed by the exact projection (`exactMetres`) before the frame's inverse is applied, so the viewer's affine map returns the exact position. Inside the tile the error is 0 (p95 = 0 down to order 4); only a band at the edge remains, where the position falls outside [0,1) and is clamped (largest at Sasebo: 0.5 px order 8, 0.85 px order 7, 1.7 px order 6, 5.1 px order 5, 9.8 px order 4). Test: `test/equaltiles-frame.test.ts` (368 pass).
+
+Trial: the two Sasebo sheets (13,809,467 points), orders 15 to 5, `DORAYAKI_NOCOLOR=drop`, low priority: 93 tiles, 32,064,632 B, no error. Orders 5 to 8 add 4 tiles of 70, 155, 419 and 1,235 B (2, 9, 31, 99 splats); order 9 5,195 B. Orders 9 to 15 are the same as in E072. The viewer (`?fixture=sasebo2-hpx`, zoom 7 to 17) draws the area at zoom 11.5.
+
+Open: the lowest order worth building (6 or 5; the edge band), building low orders from the children's splats (D30) instead of reading all points again for each order, an area of more than two sheets (after the Nagasaki build; memory), the distant-tile policy for the whole prefecture.
+
+## E077: distant orders from the children's splats (D30), the color work at scatter, ten sheets
+
+Changes to `scripts/equaltiles-build.ts` and `src/pointcloud/pyramid.ts` (`memberOf`, `mergeMembers`; `mergeChildren` unchanged, tests 368 pass):
+- `DORAYAKI_PYRAMID_BELOW=<order>`: the orders below it are made from their four children's tiles as written, merged by moments in the parent's metres (children placed where the viewer puts them, parents stored through the inverse frame, so E073's exact placement holds). No point is read again for those orders.
+- `DORAYAKI_COLOR_MATCH` (E033), `DORAYAKI_COLOR_OFFSETS` with `DORAYAKI_COLOR_CODES` (E051; the sheet's index is its line in the build's codes file) at scatter, per sheet, the local ground from the sheet's own points.
+
+Two Sasebo sheets, orders 15 to 5 (`DORAYAKI_PYRAMID_BELOW=13`): 93 tiles, 32,162,632 B (from points: 32,064,632 B); orders 5 to 8 have 6, 16, 43 and 115 splats (118 to 1,427 B), 10 to 20 % more than from points. Area-weighted mean color of the order 15 tiles: 106.3 / 112.1 / 108.3 without the color work, 92.3 / 99.6 / 94.5 with it; the published s6 z17 tiles of the same area: 92.9 / 100.3 / 95.5.
+
+Ten sheets around Sasebo (01JE3511 to 3514, 3521 to 3523, 3531 to 3533; 86,131,718 points), orders 15 to 5, color work on, low priority beside the Nagasaki build: 634 s, 1.1 GB peak, 375 tiles, 189,531,510 B; order 15: 240 tiles, 151 MB, largest tile 1.2 MB. Orders 5 to 9: 2, 2, 3, 3, 3 tiles.
+
+Not yet: a view of the distant orders against z/x/y, the class plane, the whole prefecture (one face, 80 k tiles at order 15; the scatter reads each LAS whole), hosting.
+
+## E078: the EqualTiles builder in phases, for the whole prefecture
+
+`scripts/equaltiles-build.ts` takes `EQ_PHASE`: `scatter` (the inputs into shards, `<work>/<face_ix_iy>/<sheet>.bin`, a marker in `<work>/.done` per sheet; restartable, several processes on different sheets), `tiles` (`EQ_SLICE=i/n`: the orders from `DORAYAKI_PYRAMID_BELOW` (13) up, the groups of order 13 tiles dealt to n processes) and `pyramid` (the lower orders from the children's splats, the archive); `all` (default) runs them in one process as before. `scripts/ops/equaltiles-full.sh scatter|tiles|pyramid` runs the phases over a codes file (the Nagasaki build's, `<CODE>-<project>` entries from zips-hidden/): a sheet is unzipped, scattered and its LAS removed, `LANES` at a time; nothing is uploaded.
+
+Check: the two Sasebo sheets in phases (scatter, two tile slices, pyramid) give the same archive as in one process (32,064,209 B against 32,064,208 B; the 1 B is the metadata). Three sheets (21,455,700 points) through the script, two lanes and two slices, low priority: scatter 40 s, tiles 71 s, pyramid 3 s; 158 tiles, 49,076,537 B.
+Not run: the whole prefecture (after the Nagasaki z/x/y build; it needs the zips under `on/zips`, the E051 tables and about 15 B a point of shards on the big disk).
+
+## E079: tile boundaries on the authalic latitude (the ellipsoid), and the shard hash measured
+
+Question: `healpix.ts` takes the geodetic latitude as the latitude of a sphere, so a tile is equal in area only on that sphere. Can the boundaries be drawn on the authalic latitude (areas of the WGS84 ellipsoid in proportion to sin of it) while everything inside a tile stays geodetic?
+
+Change: `src/equaltiles/geo.ts` is the one place latitude goes in and out (`lonLatToXYF`, `xyfToLonLat`; healpix.ts stays as upstream); `DORAYAKI_EQ_LATITUDE=authalic` in the builder (every phase the same), `latitude` in the catalog and the archive's `healpix` metadata (absent = geodetic), set by the viewer from the catalog before any address is computed. Default geodetic: the earlier trials (Sasebo, NYC Midtown) stay valid. The frame (frame.ts), the Surfel Block and the placement are unchanged. Tests: `test/equaltiles-latitude.test.ts` (374 pass).
+
+Measured: authalic latitude differs from geodetic by 0.117 degrees (13 km) at Sasebo, at most 0.1283 degrees at 45 degrees north; the round trip is exact to 1e-12 degrees (1e-8 within 0.0001 degrees of a pole). Eight Sasebo sheets (75,077,964 points), orders 15 to 5, geodetic against authalic: order 15 tiles 200 against 195, all tiles 314 against 301, archive 165,767,498 B against 168,373,188 B (+1.6 %); phases 53/142/4 s (authalic) against 53/166/5 s. Area of an order 15 tile on the ellipsoid against the nominal 4 pi Ra^2 / (12 4^15): geodetic -0.0465 % for every tile here (spread 0.0004 %), authalic 0.0000 %. Both variants draw in the viewer without errors.
+
+Shard hash (E078, DORAYAKI_SHARD_HASH=1) on the same eight sheets, run after the plain run: scatter 69 s against 53 s, tiles 182 s against 166 s, the archive byte-identical (a +14 % in time, which the second run's warm zip cache should have lessened).
+
+Not done: a build of the same points as z/x/y to compare tile for tile (the Nagasaki z/x/y build's color offsets are keyed to the sheet's index in the full codes file); the whole prefecture; the viewer's own timings. Decision (use authalic for the full build, and the hash) is the owner's.
+
 ## E074: where the GPU time of a frame goes, flat, soft and surface (2026-12-17)
 
 ### Question
@@ -4401,3 +4481,11 @@ Not adopted; the code was reverted. The lever that works is the number of splats
 and 40 MB would keep a frame in bounds on any device. Selection is みちゆき's, so that is a proposal to them through しき; the E074 table
 and this one are the numbers it needs. To find the cost itself, the next steps are a profile on the M1 and an iPhone (Xcode's Metal
 frame capture), not more guesses from outside.
+
+## E080: the tile phase of the EqualTiles builder resumes after a stop (2026-12-18)
+
+Question: the tile phase of a whole-prefecture build is 50 hours or more, and a slice kept its list of finished tiles only in memory and wrote it at its end, so a stopped phase would start again from nothing. Change: each slice appends one line per finished group of order-13 tiles to `.listed/slice-K-of-N.journal` (id, tiles listed, worst frame error); a restarted slice replays it, skips those groups, and tolerates a cut-off last line. Measured on eight sheets: a run killed after 75 s (3, 1 and 3 groups finished), resumed, then the pyramid, gave an archive byte-identical to the uninterrupted run (168,373,188 B). Retained.
+
+## E081: all of Nagasaki Prefecture on EqualTiles A (2026-12-18 to 2026-12-20)
+
+The 7,997 sheets of Nagasaki, on the authalic latitude (E079) with the shard hash (E078). Scatter 100,513 s (shards 1.32 TiB, 15.0 B a point, the disk's own limit was memory: swap 6 to 7 GB of 8 GB on the M1), tiles 104,600 s (9,372 groups of order 13, three slices, no restart), pyramid 3,642 s. Archive `face1.pmtiles`: 107,852,243,475 B, 178,172 tiles (orders 5 to 15: 174,296 of orders 13 to 15, 3,876 above), the header's data end equal to the file size; seen in the viewer at Dejima and Omura Bay (zoom 7 to 17). The pyramid's final summary line failed (`Math.max(...)` over 174,000 tiles, call stack) after the archive and `index.json` were written; the summary now takes the largest by a loop. Not measured: the same view against the z/x/y tileset side by side, the read speed of the archive over the network.

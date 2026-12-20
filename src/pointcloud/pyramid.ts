@@ -26,12 +26,21 @@ export function mergeChildren(parent: TileAddress, children: ReadonlyArray<{ til
     if (c.tile.z !== parent.z + 1 || c.tile.x >> 1 !== parent.x || c.tile.y >> 1 !== parent.y) throw new RangeError(`${c.tile.z}/${c.tile.x}/${c.tile.y} is not a child of ${parent.z}/${parent.x}/${parent.y}`);
   }
   const W = tileWidthMetres(parent);
-  const minScale = options.minScale ?? 0.01;
-  // Each member once: position (metres, east-south-up from the parent's north-west corner), covariance, weight, color.
-  const members: Array<{ p: [number, number, number]; cov: [number, number, number, number, number, number]; w: number; r: number; g: number; b: number; a: number }> = [];
+  const members: Member[] = [];
   for (const c of children) {
     const dx = c.tile.x - 2 * parent.x, dy = c.tile.y - 2 * parent.y;
-    for (const s of c.splats) {
+    for (const s of c.splats) members.push(memberOf(s, ((dx + s.x) / 2) * W, ((dy + s.y) / 2) * W));
+  }
+  return mergeMembers(members, W, options);
+}
+
+/** A splat as a weighted Gaussian: position (metres east, south, up), covariance, weight, color. */
+export interface Member { p: [number, number, number]; cov: [number, number, number, number, number, number]; w: number; r: number; g: number; b: number; a: number }
+
+/** The member of a splat whose horizontal position (metres) the caller has worked out (E077: EqualTiles tiles, where it is not a square's fraction). */
+export function memberOf(s: Splat, east: number, south: number): Member {
+  {
+    {
       const axes = rotationAxes([s.qw, s.qx, s.qy, s.qz]);
       const sc = [s.sx, s.sy, s.sz];
       const cov: [number, number, number, number, number, number] = [0, 0, 0, 0, 0, 0]; // xx xy xz yy yz zz
@@ -42,9 +51,17 @@ export function mergeChildren(parent: TileAddress, children: ReadonlyArray<{ til
       }
       const sorted = [...sc].sort((a, b) => b - a);
       const w = Math.max(1e-6, sorted[0]! * sorted[1]!) * Math.max(1, s.a) / 255;
-      members.push({ p: [((dx + s.x) / 2) * W, ((dy + s.y) / 2) * W, s.z], cov, w, r: s.r, g: s.g, b: s.b, a: s.a });
+      return { p: [east, south, s.z], cov, w, r: s.r, g: s.g, b: s.b, a: s.a };
     }
   }
+}
+
+/**
+ * Members merged by moments in a grid of cells over a tile of width `W` (metres), the grid made coarser until at most `maxSplats` remain.
+ * The splats' x, y are the mean in metres divided by `W` and kept in [0, 1) unless `metres` is set: then x, y are metres, as they are.
+ */
+export function mergeMembers(members: readonly Member[], W: number, options: PyramidOptions, metres = false): Splat[] {
+  const minScale = options.minScale ?? 0.01;
   if (members.length === 0) return [];
   for (let cells = options.cells ?? 256; ; cells = Math.max(1, cells >> 1)) {
     const cell = W / cells;
@@ -58,11 +75,11 @@ export function mergeChildren(parent: TileAddress, children: ReadonlyArray<{ til
     // In a fixed order (z, then y, then x of the cell), so the tile does not depend on the order of the input.
     const keys = [...groups.keys()].map((k) => k.split(",").map(Number) as [number, number, number])
       .sort((a, b) => a[2] - b[2] || a[1] - b[1] || a[0] - b[0]);
-    return keys.map((key) => merge(groups.get(key.join(","))!.map((i) => members[i]!), W, minScale));
+    return keys.map((key) => merge(groups.get(key.join(","))!.map((i) => members[i]!), metres ? 1 : W, minScale, metres));
   }
 }
 
-function merge(group: ReadonlyArray<{ p: [number, number, number]; cov: [number, number, number, number, number, number]; w: number; r: number; g: number; b: number; a: number }>, W: number, minScale: number): Splat {
+function merge(group: readonly Member[], W: number, minScale: number, metres = false): Splat {
   let sw = 0;
   let mx = 0, my = 0, mz = 0;
   let r = 0, g = 0, b = 0, a = 0;
@@ -90,7 +107,7 @@ function merge(group: ReadonlyArray<{ p: [number, number, number]; cov: [number,
   const s = values.map((v) => Math.max(minScale, Math.sqrt(Math.max(0, v))));
   const byte = (v: number): number => Math.max(0, Math.min(255, Math.round(v / sw)));
   return {
-    x: Math.min(1 - 1e-9, Math.max(0, mu[0] / W)), y: Math.min(1 - 1e-9, Math.max(0, mu[1] / W)), z: mu[2],
+    x: metres ? mu[0] : Math.min(1 - 1e-9, Math.max(0, mu[0] / W)), y: metres ? mu[1] : Math.min(1 - 1e-9, Math.max(0, mu[1] / W)), z: mu[2],
     sx: s[0]!, sy: s[1]!, sz: s[2]!, qw, qx, qy, qz, r: byte(r), g: byte(g), b: byte(b), a: byte(a),
   };
 }

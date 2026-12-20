@@ -167,12 +167,16 @@ export const PLACES: readonly Place[] = [
   ...([
     ["sasebo-stars", "https://stars.optgeo.org/dorayaki-sasebo?v=20261128a"],
     ["sasebo-168", "tiles/sasebo-168/tilejson.json"],
+    ["sasebo2", "tiles/sasebo2/tilejson.json"],
+    ["sasebo2-hpx", "tiles/sasebo2-hpx/index.json"],
+    ["eq8-geodetic-hpx", "tiles/eq8-geodetic-hpx/index.json"], // E079: eight Sasebo sheets, EqualTiles with the geodetic latitude (as the earlier trials)
+    ["eq8-authalic-hpx", "tiles/eq8-authalic-hpx/index.json"], // E079: the same, tile boundaries on the authalic latitude
     ["nagasaki-local", "tiles/nagasaki-local/tilejson.json"], // a local build of the prefecture tileset (D30 test: z6 to z17)
     ["ahn-rotterdam", "tiles/ahn-rotterdam/tilejson.json"], // E047: one AHN5 sub-tile (GeoTiles 37HN1_09)
     ["ahn-37hn1-pmtiles", "tiles/dorayaki-ahn-37hn1.pmtiles"], // E052: the local builds read straight from their archives
     ["nagasaki-source-coop", "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-nagasaki-full.pmtiles"], // 2026-12-18: the same archive as the stars one, read by range requests (documents/datasets.md, the whole prefecture)
     ["pmtiles-local", "http://127.0.0.1:8090/archive.pmtiles"], // `npm run serve:throttled`: whatever archive it serves
-  ] as const).map(([id, dev]): Place => ({ id, title: id, group: dev.includes("ahn") ? "world" : "japan", published: false, dev, summary: "A local or test build.", attribution: "", flags: AREA, ...(id.startsWith("sasebo") ? { tour: "sasebo" } : {}) })),
+  ] as const).map(([id, dev]): Place => ({ id, title: id, group: dev.includes("ahn") ? "world" : "japan", published: false, dev, summary: "A local or test build.", attribution: "", flags: AREA, ...(id.startsWith("sasebo") && !id.startsWith("sasebo2") ? { tour: "sasebo" } : {}) })),
   {
     id: "hk-central-pmtiles", title: "hk-central-pmtiles", group: "world", published: false, dev: "tiles/dorayaki-hk-central.pmtiles",
     summary: "A local or test build.", attribution: "", note: "Colors are placeholders by point class, not photographed.",
@@ -189,6 +193,16 @@ export const PLACES: readonly Place[] = [
     tour: "https://dwg7.unopengis.org/michiyuki-tours/tours/nyc-1st-avenue/2026-12-15.1/shots.json", tourLabel: "Play the tour: 1st Avenue at a driver's height (221 s)",
     note: "Same data and colors as New York Midtown; below about zoom 11 nothing is added. Not for surveying or navigation.",
     flags: { ...AREA, fixtures: "0", dem: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-nyc-midtown-dtm.pmtiles" },
+  },
+  {
+    id: "nagasaki-equaltiles-a", title: "Nagasaki, whole prefecture (EqualTiles A, draft)", group: "japan", published: true,
+    // E081: the same 7,997 sheets as Nagasaki above, on EqualTiles with the tile boundaries on the authalic latitude (A), orders 5 to 15, one PMTiles for the face (100 GiB), read with range requests.
+    url: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/nagasaki-equaltiles-a-2026-12-20/index.json", dev: "tiles/nagasaki-eq-hpx/index.json",
+    summary: "The whole prefecture of Nagasaki, the same points and colors as Nagasaki, carried on EqualTiles (equal-area HEALPix tiles, orders 5 to 15) with the boundaries on the authalic latitude: a draft of EqualTiles A.",
+    attribution: OPEN_NAGASAKI,
+    startView: { center: [129.8699, 32.7440], zoom: 16.2, bearing: -30, pitch: 60 },
+    note: "A draft: a viewer without A (authalic) support places the tiles up to about 14 km off. Not for surveying or navigation.",
+    flags: AREA,
   },
   {
     id: "nyc-midtown-base", title: "nyc-midtown-base", group: "world", published: false, dev: "tiles/nyc-midtown/tilejson.json",
