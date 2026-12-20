@@ -350,6 +350,6 @@ writeFileSync(`${out}/index.json`, JSON.stringify(makeCatalog({ made: new Date()
 writeFileSync(`${out}/finest.json`, JSON.stringify({ scheme: "healpix-face", order: ORDER, cellMetres: CELL, tiles: listed.filter((t) => t.order === ORDER) }));
 const perOrder = Object.fromEntries([...new Set(listed.map((t) => t.order))].map((o) => {
   const l = listed.filter((t) => t.order === o);
-  return [o, { tiles: l.length, splats: l.reduce((s, t) => s + t.splats, 0), bytes: l.reduce((s, t) => s + t.bytes, 0), maxBytes: Math.max(...l.map((t) => t.bytes)) }];
+  return [o, { tiles: l.length, splats: l.reduce((s, t) => s + t.splats, 0), bytes: l.reduce((s, t) => s + t.bytes, 0), maxBytes: l.reduce((m, t) => Math.max(m, t.bytes), 0) }];
 }));
 console.log(JSON.stringify({ points, faces: faceList.map((f) => f.file), tiles: listed.length, archiveBytes, worstFrameErrorMetres: worstFrame, perOrder }));
