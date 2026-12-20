@@ -1,6 +1,6 @@
 # Datasets: Numazu, Kawazu, Sasebo and Open Nagasaki, with size and scale
 
-The tilesets built from real data, where they are hosted, and what they cost. Hosted on stars (Martin): `dorayaki-numazu` (version 6, `?v=20261127a`), `dorayaki-kawazu` (`?v=20261122a`), `dorayaki-sasebo` (32 sheets, production recipe D21 + D24, `?v=20261128a`; historical once the prefecture tileset covers it), `dorayaki-nagasaki` (the growing prefecture tileset, D26: stage 4 since 2026-12-05: stage 3b (01JE, Nagayo, Nagasaki city, Togitsu, Isahaya-Omura, the split sheets the download index hides) with the rest of Higashisonogi, Saikai and Sasebo, Shimabara and Hirado-Matsuura, 4,669 sheets, color-matched and with the E051 sheet offsets, z6 to z17, `?v=20261205a`). The sections below were separate documents until 2026-11-27 and keep their dates.
+The tilesets built from real data, where they are hosted, and what they cost. Hosted on stars (Martin): `dorayaki-numazu` (version 6, `?v=20261127a`), `dorayaki-kawazu` (`?v=20261122a`), `dorayaki-sasebo` (32 sheets, production recipe D21 + D24, `?v=20261128a`; historical once the prefecture tileset covers it), `dorayaki-nagasaki` (the growing prefecture tileset, D26: stage 4 since 2026-12-05: stage 3b (01JE, Nagayo, Nagasaki city, Togitsu, Isahaya-Omura, the split sheets the download index hides) with the rest of Higashisonogi, Saikai and Sasebo, Shimabara and Hirado-Matsuura, 4,669 sheets, color-matched and with the E051 sheet offsets, z6 to z17; since 2026-12-08 without the no-color sea points, `?v=20261208a`). The sections below were separate documents until 2026-11-27 and keep their dates.
 
 Commands named in the older sections below that are no longer in package.json (`build:tileset`, `merge:tilesets`, `demo:numazu`, `measure:*` other than `measure:codec` and `measure:quality`, `prototype:tile-scatter`, `compare:tile-build`) and `DORAYAKI_BLOCK_VERSION` were removed on 2026-11-27 (compaction, [decisions.md](decisions.md)); they are in Git at the tag `pre-compaction-2026-11-27`. Their results are in EXPERIMENTS.md.
 
@@ -978,6 +978,56 @@ of stage 3b: 4,669 sheets. A new work area `nagasaki-s5` started as a copy-on-wr
   answers 204. Pinned `?v=20261208a`. Not done: the 1,127 sheets with fewer than 1,000 such points (0.14 million in all), points with no
   color above 3 m (some hillsides, e.g. 01KE5824), and the color table and E051 statistics, which still include the white points.
   Rollback copy: `data/d27/slim/dorayaki-nagasaki.pmtiles`.
+
+#### The whole prefecture: preparation (2026-12-13 to 14; not built yet, nothing uploaded)
+
+Goal (hfu, 2026-12-13): all of Nagasaki. 3,328 sheets more than stage 4: Goto, Shinkamigoto and Tsushima (2,989) and Iki (339),
+7,997 in all, in a new work area `nagasaki-full` on a second 2 TB disk. The stage 4 shards (from the work area of the served archive,
+`nagasaki-s6`) are linked in rather than copied; a sheet scattered again replaces its link with its own file. Iki's entries in the
+download index are paths without a file name, which the downloader had skipped.
+
+A review before the build (2026-12-14) found, over 7,477 zips' LAS headers: all LAS 1.2 point format 2, one LAS a zip, none empty;
+two sheets with a few hundred points or fewer far outside their sheet's box (01DD8842, 01JE8611). In samples of 10 sheets a project
+every point has class 1, so no class plane. About 150 sheets have points below -20 m (most in Tsushima), one a point at -10,000 m.
+No split sheets hidden from the index turned up around Goto and Shinkamigoto (50 candidate names, all 404). And the color statistics
+from 12 sheets a project moved by up to 8 in L and 7 in b against 96 sheets (48 against 96: mostly within 2). From this:
+
+- **Color table**: the old projects and the reference's statistics as in stage 4 (D28: stage 4 sheets keep their colors); Goto,
+  Shinkamigoto, Tsushima and Iki from 96 sheets each. The reference's own 12-sheet statistics stay as they were, though 96 sheets
+  differ from them by up to 3.3 in L: changing them would recolor every old sheet.
+- **Points below -30 m are left out** (`DORAYAKI_MIN_Z=-30`; dry docks, about -15 m, stay).
+- **The white sea, everywhere the same**: the 1,127 sheets of stage 4 with fewer than 1,000 colorless points under 3 m, left as they
+  were on 2026-12-08, are scattered again with `DORAYAKI_NOCOLOR=drop`; so are the 26 old sheets with points below -30 m (11 are
+  both) and all the new sheets: 4,470 in all. The other 3,527 sheets keep their shards from stage 4.
+- The archive's metadata records the rules (documents/build.md), and the gather's memory limit is 6 GB.
+- The build stops after the E051 color offsets, for a look at their measures and a preview before the tiles.
+
+## Nagasaki prefecture, whole: all 7,997 sheets (2026-12-17, `?v=20261217a`)
+
+The last z/x/y stage: every sheet of the Open Nagasaki index, the ones it hides included (the E049 recipe), color-matched with the 96-project table and
+the E051 sheet offsets, built by `build:tiled` at 25dcf51. Points with no color and points below -30 m are left out at scatter (D34).
+
+- Archive: 106,355,027,167 B, SHA-256 `619cb478b5efd013e41ee8a08db2e231fe3228aa220e02dc66c2e32a708d1aab`. 110,114 tiles (z17 80,351; z16 21,367;
+  z15 5,876; z14 1,709; z13 525; z12 176; z11 63; z10 25; z9 10; z8 6; z7 4; z6 2); bounds 128.584 to 130.394 E, 32.547 to 34.737 N. Of
+  96,982,574,521 points, 51,886,213 had no color and 25,926 lay below -30 m. Against the stage before (`dorayaki-nagasaki-s6.pmtiles`, 66.6 GB): every
+  tile of z6 to z15 is there; 7 z16 and 14 z17 tiny tiles of that archive are not (probably tiles made only of the points now left out; not checked one by one).
+- How it was made: the build ran on `/Volumes/dorayaki-ssd2`, which began returning wrong bytes (SMART Failing, 2026-12-16). The shards and tiles
+  were evacuated to another disk (checked tile by tile), the 2,528 sheets whose shards could not be trusted were scattered again from their zips and
+  compared with the old records (points, kept, dropped and tiles equal; 200 tiles byte-equal), eight z17 tiles that had a marker and no file were built
+  again, and the gather and the archive were written from the healthy disks (11,913 s). 708 sampled archive tiles equal the tile files.
+- Two copies, the same bytes: stars, `https://stars.optgeo.org/dorayaki-nagasaki?v=20261217a` (Martin, z/x/y; replaced `dorayaki-nagasaki.pmtiles` by one
+  `mv -f` on 2026-12-17 22:01; 36 tiles and the TileJSON checked with verify-served.py, 0 differences; the stage before is the rollback copy), and Source
+  Cooperative, `https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-nagasaki-full.pmtiles` (read by range requests; ETag
+  `783f11936a02f84900b7e814d10d7b8e-1585`; size, three ranges and the 206 answer checked).
+- Uploading to Source Cooperative (what was learned): the S3 endpoint is `https://data.source.coop`; credentials last about an hour
+  (`source-coop login` by hand, `credential_process = source-coop creds`); parts of 512 MB are refused (413) and the default parts failed with 520, so
+  64 MB parts (1,585) with three in parallel; ListParts is not supported, so the part list is kept locally for resuming; 106 GB took 5 h at about 7 MB/s,
+  with the waits for the login. The same file to stars over the LAN took 2 h (about 15 MB/s).
+- Read speed, one client in Japan, 24 random z17 tiles (25.0 MB), one at a time, twice: stars (z/x/y through Cloudflare) median 0.27 s a tile (first run) and
+  0.22 s (second); Source Cooperative (range request of the same bytes) median 1.40 s and 1.22 s, time to first byte 0.74 s and 0.67 s. About five times slower a
+  tile, so the viewer's tile queue is five times longer there; the viewer reads either (`?fixture=nagasaki-source-coop` on the dev page).
+  Not measured: from other regions, with parallel requests, or the directory reads of the first load.
+- Left for later: the published page (docs/) is rebuilt by `npm run site`; hosting a second copy is a matter of cost, not of the format.
 
 ## Tokyo: Ueno to Akihabara (2026-12-06, `?v=20261206c`)
 

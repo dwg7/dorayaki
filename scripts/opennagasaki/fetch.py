@@ -81,7 +81,8 @@ def main():
     sheets = []
     for code, e in entries.items():
         path = e.get("path", "")
-        if not path.startswith("data/") or not path.lower().endswith(".las"):
+        # Iki City's entries name no file: the path ends with the sheet code, and the zip is at path + ".zip" like the others.
+        if not path.startswith("data/") or not (path.lower().endswith(".las") or path.endswith("/" + code)):
             continue
         sheets.append((code, base + path[len("data/"):] + ".zip", int(e.get("size") or 0)))
     def rank(s):

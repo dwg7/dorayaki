@@ -29,6 +29,8 @@ export interface Place {
   tour?: string;
   /** The words of the entry card's link to the tour (default "Play the camera tour"). */
   tourLabel?: string;
+  /** Further tours of the place: more links on its card. The viewer's Play button stays with \`tour\`. */
+  moreTours?: ReadonlyArray<{ tour: string; label: string }>;
   /** Defaults of the viewer's query flags; the address overrides them. */
   flags?: Readonly<Record<string, string>>;
 }
@@ -61,7 +63,7 @@ const NEW_YORK = `Points: 2017 NYC Topobathymetric LiDAR, City of New York (${li
 export const PLACES: readonly Place[] = [
   {
     id: "nagasaki", title: "Nagasaki", group: "japan", published: true,
-    url: "https://stars.optgeo.org/dorayaki-nagasaki?v=20261208a",
+    url: "https://stars.optgeo.org/dorayaki-nagasaki?v=20261217a",
     summary: "The growing prefecture tileset: Sasebo harbour, Nagasaki city, Unzen, Hirado and more, colors matched across surveys.",
     attribution: OPEN_NAGASAKI,
     startView: { center: [129.722, 33.152], zoom: 14.25, bearing: 20, pitch: 60 }, // Sasebo harbour from the south, the town and its names behind
@@ -69,6 +71,13 @@ export const PLACES: readonly Place[] = [
     // The script itself is a release of dwg7/michiyuki-tours, shared with michiyuki's demo: the same URL plays in both.
     // The older hand-written Sasebo and Oshima tour (E036, E037) still plays with `?shots=shipyards`.
     tour: "https://dwg7.unopengis.org/michiyuki-tours/tours/nagasaki-shipyards/2026-12-12.1/shots.json", tourLabel: "Play the tour: Nagasaki shipyards, Fukahori to Sasebo (977 s)",
+    // A second tour (michiyuki's examples/unzen): from the Ariake Sea along the Mizunashi river to Heisei-shinzan and Unzen Onsen.
+    // A release of dwg7/michiyuki-tours; demo/plans/unzen.json is the plan it was compiled from (`?shots=unzen`).
+    // A third (demo/plans/nagasaki-all.json, `?shots=nagasaki-all`): the whole prefecture, eleven places with a caption each, from far above; it needs the full tileset (?v=20261217a).
+    moreTours: [
+      { tour: "https://dwg7.unopengis.org/michiyuki-tours/tours/unzen/2026-12-17.1/shots.json", label: "Play the tour: Unzen, from the sea to Heisei-shinzan (368 s)" },
+      { tour: "https://dwg7.unopengis.org/michiyuki-tours/tours/nagasaki-all/2026-12-19.1/shots.json", label: "Play the tour: All of Nagasaki, eleven places from far above (1087 s)" },
+    ],
     flags: AREA,
   },
   {
@@ -136,6 +145,9 @@ export const PLACES: readonly Place[] = [
     summary: "Midtown East, Manhattan, out to the United Nations headquarters: nine tiles of the city's 2017 airborne lidar, an experiment.",
     attribution: NEW_YORK,
     startView: { center: [-73.9755, 40.749], zoom: 15.6, bearing: 29, pitch: 62 },
+    // The road-level tour (michiyuki's examples/nyc-1st-avenue, 221 s): north up 1st Avenue at 3 m over the road, past the United Nations.
+    // The script is a release of dwg7/michiyuki-tours: the same URL plays in michiyuki's demo.
+    tour: "https://dwg7.unopengis.org/michiyuki-tours/tours/nyc-1st-avenue/2026-12-15.1/shots.json", tourLabel: "Play the tour: 1st Avenue at a driver's height (221 s)",
     note: "The colors come from aerial photographs taken a year after the laser scan; walls are thinly sampled and speckled. " +
       "Outside these nine tiles there is no data. Not for surveying or navigation.",
     flags: { ...AREA, fixtures: "0", dem: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-nyc-midtown-dtm.pmtiles" },
@@ -162,6 +174,7 @@ export const PLACES: readonly Place[] = [
     ["nagasaki-local", "tiles/nagasaki-local/tilejson.json"], // a local build of the prefecture tileset (D30 test: z6 to z17)
     ["ahn-rotterdam", "tiles/ahn-rotterdam/tilejson.json"], // E047: one AHN5 sub-tile (GeoTiles 37HN1_09)
     ["ahn-37hn1-pmtiles", "tiles/dorayaki-ahn-37hn1.pmtiles"], // E052: the local builds read straight from their archives
+    ["nagasaki-source-coop", "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-nagasaki-full.pmtiles"], // 2026-12-18: the same archive as the stars one, read by range requests (documents/datasets.md, the whole prefecture)
     ["pmtiles-local", "http://127.0.0.1:8090/archive.pmtiles"], // `npm run serve:throttled`: whatever archive it serves
   ] as const).map(([id, dev]): Place => ({ id, title: id, group: dev.includes("ahn") ? "world" : "japan", published: false, dev, summary: "A local or test build.", attribution: "", flags: AREA, ...(id.startsWith("sasebo") && !id.startsWith("sasebo2") ? { tour: "sasebo" } : {}) })),
   {
@@ -176,6 +189,8 @@ export const PLACES: readonly Place[] = [
     summary: "The same nine Midtown tiles as above, carried on EqualTiles (equal-area HEALPix tiles, orders 9 to 15) instead of Web Mercator tiles: an experiment.",
     attribution: NEW_YORK,
     startView: { center: [-73.9755, 40.749], zoom: 15.6, bearing: 29, pitch: 62 },
+    // The same tour as New York Midtown (the script is a release of dwg7/michiyuki-tours), for comparing the two tilings.
+    tour: "https://dwg7.unopengis.org/michiyuki-tours/tours/nyc-1st-avenue/2026-12-15.1/shots.json", tourLabel: "Play the tour: 1st Avenue at a driver's height (221 s)",
     note: "Same data and colors as New York Midtown; below about zoom 11 nothing is added. Not for surveying or navigation.",
     flags: { ...AREA, fixtures: "0", dem: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-nyc-midtown-dtm.pmtiles" },
   },

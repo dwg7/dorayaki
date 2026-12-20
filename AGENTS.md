@@ -33,18 +33,12 @@ The representation must be able to preserve:
 - floating objects; and
 - multiple vertical layers at the same horizontal position.
 
-## Current objective
+## Current state
 
-Build the smallest complete proof of concept:
-
-1. define a naive Surfel Block encoding;
-2. encode and decode synthetic sample data;
-3. embed the Surfel Block in an experimental MapLibre Tile frame;
-4. decode it in a browser; and
-5. render it in MapLibre GL JS.
-
-The initial implementation should optimize for clarity, inspectability,
-and end-to-end operation rather than compression or rendering performance.
+The first proof of concept (encode, frame, decode and render synthetic tiles in MapLibre GL JS) was
+reached early. The work now is on real point clouds: tilesets built tile by tile and published, tile
+selection and loading, rendering, camera tours, and other tile grids (EqualTiles). `README.md` says what
+has been demonstrated, `EXPERIMENTS.md` what was measured, `documents/decisions.md` what was decided.
 
 ## Working method
 
@@ -64,45 +58,16 @@ Introduce it only after the naive implementation exposes the relevant
 problem, except where the optimization is essentially free and does not
 complicate the data model.
 
-## Initial representation
+## Representation
 
-Begin with a circular surfel containing:
-
-- position: x, y, z as float32;
-- normal: nx, ny, nz as float32;
-- radius as float32; and
-- color: r, g, b, a as uint8.
-
-A straightforward 32-byte record is acceptable.
-
-Begin with an Array of Structures layout unless a simpler implementation
-requires otherwise.
-
-The initial implementation does not require:
-
-- elliptical surfels;
-- full covariance matrices;
-- Gaussian spherical harmonics;
-- source point storage;
-- progressive decoding;
-- compression;
-- quantized coordinates;
-- dynamic spatial trees; or
-- server-side tile generation.
-
-These features may be investigated in later loops when a demonstrated
-problem justifies them.
+A tile holds a Surfel Block version 6: splats of 12 bytes each (`documents/format.md`). Add a field,
+compression or a new layout only when a demonstrated problem justifies it.
 
 ## Level of detail
 
-For the initial proof of concept, level of detail is represented by the
-normal tile zoom hierarchy.
-
-Intra-tile progressive refinement is optional and must not be required by
-the initial format or decoder.
-
-Do not create competing mandatory LOD mechanisms at both the tile hierarchy
-and intra-tile levels.
+Level of detail is the normal tile zoom hierarchy. Intra-tile progressive refinement is optional and must
+not be required by the format or decoder. Do not create competing mandatory LOD mechanisms at both the
+tile hierarchy and intra-tile levels.
 
 ## MapLibre Tile integration
 
@@ -126,31 +91,17 @@ An MLT embedding test must verify that:
 - an unknown frame can be skipped by its declared length; and
 - malformed lengths are rejected safely.
 
-Do not modify the upstream MapLibre Tile implementation during the first
-proof of concept.
+Do not modify the upstream MapLibre Tile implementation.
 
 ## PMTiles
 
-PMTiles is a likely archive envelope, but it is not part of the first
-vertical slice.
-
-First load individual z/x/y tile files over ordinary HTTP.
-
-Add PMTiles only after the standalone tile path works. The standalone and
-PMTiles paths should use the same Surfel Block decoder.
+PMTiles is the archive of a built tileset. Tiles served as z/x/y over HTTP and PMTiles read directly use
+the same Surfel Block decoder.
 
 ## Browser implementation
 
-Use TypeScript.
-
-Begin with a MapLibre GL JS CustomLayerInterface implementation using
-`renderingMode: "3d"`.
-
-Do not modify MapLibre GL JS internals for the first proof of concept.
-
-The first renderer should use WebGL2 and a deliberately simple rendering
-method. Instanced circular discs are preferred if they remain simple.
-A point-based debug renderer may be implemented first if useful.
+Use TypeScript. The renderer is a MapLibre GL JS `CustomLayerInterface` with `renderingMode: "3d"` on
+WebGL2. Do not modify MapLibre GL JS internals.
 
 Preserve the separation between:
 
@@ -161,26 +112,13 @@ Preserve the separation between:
 
 ## Synthetic fixtures
 
-Create deterministic synthetic fixtures rather than depending initially on
-large external point-cloud datasets.
+Synthetic fixtures (`src/fixtures/`) are `plane`, `bridge` (ground, deck, underside, supports),
+`overhang`, `boundary` (geometry across tile boundaries) and toy Gaussians. The `bridge` and `overhang`
+fixtures are architectural tests: if they cannot be represented and viewed correctly, the implementation
+has degenerated into a height field.
 
-At minimum, provide:
-
-- `plane`: a horizontal plane;
-- `fold`: a horizontal plane meeting a vertical plane;
-- `bridge`: ground, bridge deck, underside, and supports;
-- `overhang`: an upper surface, vertical face, and downward-facing underside;
-- `floating`: objects disconnected from the ground; and
-- `boundary`: geometry crossing one or more tile boundaries.
-
-The `bridge` and `overhang` fixtures are architectural tests. If they cannot
-be represented and viewed correctly, the implementation has accidentally
-degenerated into a height field.
-
-Fixtures must be deterministic and reproducible from source code.
-
-Do not commit large opaque binary fixtures without also retaining the code
-that generates them.
+Fixtures must be deterministic and reproducible from source code. Do not commit large opaque binary
+fixtures without also retaining the code that generates them.
 
 ## Validation
 
@@ -196,7 +134,8 @@ At minimum, maintain automated tests for:
 - MLT frame wrapping and extraction; and
 - preservation of multiple z values at the same x/y position.
 
-Once package scripts exist, keep the exact working commands in this file.
+Keep the exact working commands in this file. CI (`.github/workflows/ci.yml`) runs `typecheck` and `test`
+on every pull request and on `main`.
 
 Current working commands (Node.js 22 or later):
 
@@ -227,7 +166,7 @@ npm run shots:poi-tour -- <route.json> <out shots.json>   # E037: a tour past an
 npm run lint:tour -- <tileset dir> <shots.json> [--size WxH] [--mbps a,b] [--latency s] [--parallel n] [--start lng,lat,zoom,bearing,pitch] [--ground dem|none] [--dem-cache data/dem] [--json out.json]   # E028, E044: the tour linter: tiles a tour wants and when (three fetch policies on one link, the wait before playing), then every 0.1 s the camera's clearance over the D32 ground and the data edge (look-at on land without data, the frame's land without data; the sea left out); exit 1 on an error. DEM tiles cached under data/dem; Pillow with WebP. measure:tour-demand is the same command
 npm run plan:compile -- <plan.json> <out shots.json> [--size WxH] [--dem-cache data/dem] [--dem-shift 2] [--lint <tileset dir>] [--json report.json]   # E044, E046: a director plan (demo/plans/) compiled into a shot script (hold, dolly, orbit, travel, crane, follow, eye; framing in screen terms solved into metres, speed planned, joints computed); with --lint written only if the linter passes (D33, proposed)
 npm run plan:revise -- <plan.json> "<beat|all> <word>; ..." <revised plan.json> [--tiles <tileset dir>]   # E053: lower, higher, slower, faster, closer, farther, other-side as plan field changes, with what changed in real values
-npm run build:tiled -- <name> <zone> <file.las[@filters][,file2.las ...]> [--workers N] [--centre lng,lat] [--keep]   # the builder (E022): <zone> is a JGD2011 plane rectangular zone (1 to 19) or a UTM zone (utm31n, utm50n, utm55s; E047, other CRSs reprojected to UTM by PDAL first); scatter to shards, one job per z17 tile, gather, PMTiles; DORAYAKI_ADAPTIVE_LEVELS (required), _REFINE, _THICKNESS, _COLOR, _SPARSE; DORAYAKI_ZOOM_CELL_SCALE/_THICKNESS_SCALE/_COLOR_SCALE coarsen the lower zooms (E023); DORAYAKI_Z17_CELL_SCALE=2 coarsens z17 itself and a 17: entry caps a z17 tile (E025); DORAYAKI_MERGE_MAX_SCALE limits how far a cap loosens the merge rule (E026); DORAYAKI_MIN_LONG_AXIS_PX=16:2,... drops splats under k pixels at those zooms (E027); DORAYAKI_LOWER_ZOOMS=16,15,14,13 and DORAYAKI_ZOOM_TARGET_SPLATS=16:100000,15:160000 (E024); DORAYAKI_CLASS_PLANE=1 writes a class plane (E021); DORAYAKI_COLOR_MATCH=<table.json> brings each sheet's project's colors to the reference project's at scatter (E033); DORAYAKI_COLOR_OFFSETS=<color-offsets.json> adds the E051 sheet offsets and regional field in the tile job (clear done/ to rebuild); DORAYAKI_MAX_TILE_BYTES=17:2000000 caps a z17 tile, the smallest splats going (D31, E040); DORAYAKI_PYRAMID_ZOOMS=12,...,6 builds those zooms from their children's splats (D30, E040); DORAYAKI_TILE_COMPRESSION=gzip (default raw; Martin 1.14 cannot read gzip MLT tiles); DORAYAKI_ATTRIBUTION; work in data/tiled-work/<name>
+npm run build:tiled -- <name> <zone> <file.las[@filters][,file2.las ...]> [--workers N] [--centre lng,lat] [--keep]   # the builder (E022): <zone> is a JGD2011 plane rectangular zone (1 to 19) or a UTM zone (utm31n, utm50n, utm55s; E047, other CRSs reprojected to UTM by PDAL first); scatter to shards, one job per z17 tile, gather, PMTiles; DORAYAKI_ADAPTIVE_LEVELS (required), _REFINE, _THICKNESS, _COLOR, _SPARSE; DORAYAKI_ZOOM_CELL_SCALE/_THICKNESS_SCALE/_COLOR_SCALE coarsen the lower zooms (E023); DORAYAKI_Z17_CELL_SCALE=2 coarsens z17 itself and a 17: entry caps a z17 tile (E025); DORAYAKI_MERGE_MAX_SCALE limits how far a cap loosens the merge rule (E026); DORAYAKI_MIN_LONG_AXIS_PX=16:2,... drops splats under k pixels at those zooms (E027); DORAYAKI_LOWER_ZOOMS=16,15,14,13 and DORAYAKI_ZOOM_TARGET_SPLATS=16:100000,15:160000 (E024); DORAYAKI_CLASS_PLANE=1 writes a class plane (E021); DORAYAKI_COLOR_MATCH=<table.json> brings each sheet's project's colors to the reference project's at scatter (E033); DORAYAKI_COLOR_OFFSETS=<color-offsets.json> adds the E051 sheet offsets and regional field in the tile job (clear done/ to rebuild); DORAYAKI_NOCOLOR=drop and DORAYAKI_MIN_Z=-30 leave out colorless sea points and returns far below ground at scatter (documents/build.md); DORAYAKI_MAX_TILE_BYTES=17:2000000 caps a z17 tile, the smallest splats going (D31, E040); DORAYAKI_PYRAMID_ZOOMS=12,...,6 builds those zooms from their children's splats (D30, E040); DORAYAKI_TILE_COMPRESSION=gzip (default raw; Martin 1.14 cannot read gzip MLT tiles); DORAYAKI_ATTRIBUTION; work in data/tiled-work/<name>
 npm run terrain:samples -- <archive.pmtiles> <out.json> [--tiles 300] [--per-tile 20] [--cell 2] [--seed 42]   # E042: lowest and highest splat of random 2 m cells; then python3 scripts/measure-terrain.py <out.json> [--out result.json] (Pillow with WebP): the terrain of each map zoom against the data
 npm run produce:opennagasaki -- <name> <count | codes file>   # unzip Open Nagasaki sheets and run build:tiled with the E024 and E025 recipe (documents/datasets.md); ON_DIR, LAS_DIR, WORKERS, CENTRE, REMOVE_LAS, INCREMENTAL=1 (scatter each sheet as its zip arrives, then remove its LAS; for areas larger than the disk holds as LAS; a code `<CODE>-<project>` is a sheet the download index hides, from zips-hidden/: E049), LANES, SCATTER_ONLY=1
 # E064: `node scripts/render-views.mjs <demo base url> <out dir> [--looks flat,soft] [--views a,b] [--shots] [--frames]`: the fixed views of the rendering work in headless Brave, pictures and frame times (needs the local tilesets its views name)
@@ -236,11 +175,8 @@ npm run produce:opennagasaki -- <name> <count | codes file>   # unzip Open Nagas
 # E054: `npm run site` lists the published places of demo/src/places.ts (addresses with ?v= are edited there; documents/datasets.md)
 ```
 
-Removed on 2026-11-27 (compaction; in Git at the tag `pre-compaction-2026-11-27`): `build:tileset`, `merge:tilesets`,
-`demo:numazu`, the finished `measure:*` and prototype scripts, `DORAYAKI_BLOCK_VERSION`, Surfel Block versions 4 and 5.
-
 The camera (director plans, shot scripts and their player, the flight log and the tour linter, `groundOf`) is the package
-`michiyuki`, from [dwg7/michiyuki](https://github.com/dwg7/michiyuki) at a Git tag (it was `camera/` here until 2026-12-05). To change
+`michiyuki`, from [dwg7/michiyuki](https://github.com/dwg7/michiyuki) at a Git tag. To change
 it: a pull request there, `dist/` rebuilt and a new tag, then the tag in `package.json` here. The tools that read our DEM and tiles stay here.
 
 Current repository structure:
@@ -265,6 +201,7 @@ src/pointcloud/voxel-accumulator.ts  the same fit, streaming: memory grows with 
 src/pointcloud/adaptive.ts   E005: merge coplanar, same-color voxel Gaussians into larger splats
 src/pointcloud/pyramid.ts    D30, D31: zooms below z13 from their children's splats (moment merge); the per-tile cap's keepLargest
 src/pointcloud/tile-build.ts buildTilePieces: points of one z17 tile -> z17 splats and pieces of the lower zooms (to z13; E022 to E024)
+src/pointcloud/tile-ledger.ts which tiles of a tiled build are done and which are stale
 src/pointcloud/tile-shard.ts shard records (16 bytes) of the tiled build
 src/pointcloud/class-slots.ts class slots of the builder for the class plane (E021)
 src/pointcloud/color-match.ts E033: Lab conversion, per-project color statistics by height class, the local ground grid, the matcher
@@ -305,9 +242,9 @@ scripts/render-views.mjs     E064: the rendering work's fixed views, pictures an
 scripts/e055-reload.js, e055-run.mjs, e055-webkit.swift   E055: fetch and upload counts of camera moves, in headless Brave or WKWebView
 scripts/measure-quality.ts   E012/E015 quality comparison between tile zooms, tilesets, or the mixed-zoom choice
 demo/index.html              demo page (MapLibre GL JS via import map)
-demo/src/                    demo modules (field-record.ts and record-page.ts: `?record=1`, documents/recording.md; retained.ts: E055, GPU buffers kept after leaving the drawn set; terrain-lift.ts: E042, the lift in pixels; tile-index.ts: D25, the tiles a view may need from the TileJSON's bounds, no list; tour-plan.ts: E029, a tour's tiles planned and fetched in deadline order; frame-render.ts: E039, a tour rendered frame by frame with every tile): load, TileJSON, decode, tile streaming and selection (mixed-selection.ts: E024 budget), placement, GPU (gpu-surfels.ts decodes v6 records in the vertex shader), layer, camera helpers, look controls and tour control (the shot player and the director are in camera/); cpu-render.ts and image-metrics.ts serve measure:quality (documents/demo.md lists them)
+demo/src/                    demo modules (field-record.ts and record-page.ts: `?record=1`, documents/recording.md; retained.ts: E055, GPU buffers kept after leaving the drawn set; terrain-lift.ts: E042, the lift in pixels; tile-index.ts: D25, the tiles a view may need from the TileJSON's bounds, no list; tour-plan.ts: E029, a tour's tiles planned and fetched in deadline order; frame-render.ts: E039, a tour rendered frame by frame with every tile): load, TileJSON, decode, tile streaming and selection (mixed-selection.ts: E024 budget), placement, GPU (gpu-surfels.ts decodes v6 records in the vertex shader), layer, camera helpers, look controls and tour control (the shot player and the director are in the `michiyuki` package); cpu-render.ts and image-metrics.ts serve measure:quality (documents/demo.md lists them)
 demo/shots/                  shot scripts (pure JSON data; copied to docs/shots/ by npm run site); sasebo.json is the worked example; shipyards.json (E036, E037) is nagasaki's tour, sasebo-pois.json the E037 benchmark; sasebo-harbour.json, shipyards-plan.json (E046), muroran-scenic.json, muroran-framed.json and muroran-cityhall*.json (E057 to E059) are compiled from demo/plans/ (do not edit); radio-department.json (michiyuki's examples/radio-department, a benchmark tour over Akihabara, `?fixture=ueno-akiba&shots=radio-department`) is compiled there (do not edit)
-demo/plans/                  director plans (E044, pure JSON data): sasebo-harbour.json, the first case; shipyards.json (E046), the shipyards tour as a plan; muroran-scenic.json (E057), a follow along murorantiles' nine places; muroran-framed.json (E058), the same framed at each place; muroran-cityhall.json (E059), eyes over City Hall
+demo/plans/                  director plans (E044, pure JSON data): sasebo-harbour.json, the first case; shipyards.json (E046), the shipyards tour as a plan; muroran-scenic.json (E057), a follow along murorantiles' nine places; muroran-framed.json (E058), the same framed at each place; muroran-cityhall.json (E059), eyes over City Hall; kawazu-loop.json, unzen.json and nagasaki-all.json, one tour each
 demo/og.jpg                  the link preview's image (og:image), copied to docs/og.jpg by npm run site
 demo/src/surface-splat.ts    E067: surface splatting (`?look=surface`): the offscreen target, the normalization pass and the depth arithmetic
 demo/src/layout-c.ts         the default layout (left controls, bottom display, floating, dark with the dark basemap); ?ui=panel for the old panel
@@ -323,6 +260,7 @@ documents/director.md        from human intent to camerawork: the merged design 
 documents/camera-api.md     where the camera went: dwg7/michiyuki (2026-12-05)
 documents/camera-product.md  the proposal to split it out (2026-12-05; done the same day)
 documents/recording.md      recording ordinary use on a real machine (`?record=1`, Japanese)
+documents/rendering-a-tour-video.md   runbook of the E039 tour video
 documents/rendering.md       drawing splats as a continuous surface: survey of implementations and research, render targets, shortlist and plan (2026-12-06)
 documents/lineage.md         where surfels and splats come from (1985 to 2024) and what Dorayaki can take from it
 documents/japan.md           the line within Japan after Nagasaki: remaining sheets, Shizuoka, Hiroshima, Nagano; publishing on Source Cooperative (study, 2026-12-06)
@@ -333,21 +271,7 @@ NOTES.md                     observed experimental findings (chronological)
 
 Do not invent commands that are not present in package.json.
 
-Completion criteria for the first vertical slice
-
-The first vertical slice is complete when:
-
-one deterministic synthetic fixture is generated;
-the fixture is encoded into the naive Surfel Block;
-the block survives an encode/decode round trip;
-the block is wrapped in and extracted from an experimental MLT frame;
-a browser demo loads the tile;
-MapLibre GL JS renders the decoded surfels in geographic position; and
-pan, zoom, bearing, and pitch continue to work.
-
-Only after this slice works should additional fixtures and optimizations be added.
-
-Change discipline
+## Change discipline
 
 Prefer small, reviewable commits.
 
@@ -363,7 +287,7 @@ state whether backward compatibility is intentionally broken.
 
 Breaking changes are acceptable during the experimental phase, but they must be explicit.
 
-Documentation
+## Documentation
 
 Keep documentation factual.
 
@@ -380,7 +304,7 @@ Do not describe experimental frame tags as official MLT assignments.
 
 Record important experimental findings in a short NOTES.md or equivalent log after they have been observed. Do not fill it with anticipated findings.
 
-Security and repository hygiene
+## Security and repository hygiene
 
 Do not add credentials, tokens, private URLs, or personal data.
 

@@ -91,6 +91,8 @@ list=$(IFS=,; echo "${files[*]}")
 
 # 3. Build (E024 recipe for the lower zooms; E025 for z17: cells of about 1 m and at most 100,000 splats per tile, loosened at most 2x: E035).
 # DORAYAKI_COLOR_MATCH (E033) comes from the caller's environment: the table of the projects in the codes file (npm run color:stats).
+# The builder's commit, for the archive's metadata (`+` if the sources differ from it).
+export DORAYAKI_BUILD_COMMIT="$(git rev-parse --short HEAD)$(git diff --quiet HEAD -- src scripts package.json || echo +)"
 free0=$(df -k "$ON_DIR" | tail -1 | awk '{print $4}')
 export DORAYAKI_ATTRIBUTION='点群: 長崎県 オープンナガサキ (CC BY 4.0) を加工して作成'
 export DORAYAKI_ADAPTIVE_LEVELS=3 DORAYAKI_ADAPTIVE_THICKNESS=0.2 DORAYAKI_ADAPTIVE_COLOR=0.2 DORAYAKI_ADAPTIVE_SPARSE=0

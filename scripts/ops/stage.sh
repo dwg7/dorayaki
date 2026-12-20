@@ -15,7 +15,7 @@
 #   LANES, WORKERS (default 3), MIN_FREE_GB (default 300, the check before scatter and build)
 set -euo pipefail
 [ $# -eq 2 ] || { sed -n 2,16p "$0"; exit 2; }
-. "$1"; phase=$2
+set -a; . "$1"; set +a; phase=$2   # exported, so that the config's DORAYAKI_* rules reach the builder
 : "${STAGE_DIR:?}" "${ON_DIR:?}" "${NAME:?}" "${PREV:?}" "${CODES:?}" "${TABLE_FROM:?}" "${E051_DIR:?}"
 LANES=${LANES:-3}; WORKERS=${WORKERS:-3}; MIN_FREE_GB=${MIN_FREE_GB:-300}; PROJECTS=${PROJECTS:-}
 W=data/tiled-work/$NAME; TABLE=$STAGE_DIR/color-match-$NAME.json; LOG=$STAGE_DIR/$NAME.log

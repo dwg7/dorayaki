@@ -21,6 +21,10 @@ WebGL2). The entry page lists the places; each opens in the viewer.
 - Beyond Japan: [Rotterdam](https://dwg7.unopengis.org/dorayaki/viewer.html?fixture=ahn-37hn1),
   [Hong Kong Central](https://dwg7.unopengis.org/dorayaki/viewer.html?fixture=hk-central) and
   [Bern](https://dwg7.unopengis.org/dorayaki/viewer.html?fixture=bern), each one map sheet.
+- [New York Midtown](https://dwg7.unopengis.org/dorayaki/viewer.html?fixture=nyc-midtown),
+  nine tiles of the city's 2017 airborne lidar, and the
+  [same tiles on EqualTiles](https://dwg7.unopengis.org/dorayaki/viewer.html?fixture=nyc-midtown-equaltiles)
+  (equal-area HEALPix tiles instead of Web Mercator tiles), each with a tour of 1st Avenue.
 - The first tilesets: [Sasebo, 17 km2](https://dwg7.unopengis.org/dorayaki/viewer.html?fixture=sasebo),
   [the Kawazu loop bridge](https://dwg7.unopengis.org/dorayaki/viewer.html?fixture=kawazu),
   [a real point cloud at Numazu](https://dwg7.unopengis.org/dorayaki/viewer.html?fixture=numazu#map=20/35.13419/138.81596/0/60),
@@ -66,9 +70,8 @@ scales, a rotation and a color. Here it is quantized into **12 bytes**
   meshes) become an 83 MB PMTiles archive of 6.94 million splats (about 77 bytes
   per square metre), served from stars. The demo loads only the tiles in view.
   Vegetation is kept as coarse blobs; flat, evenly colored ground as large
-  splats. See [documents/datasets.md](documents/datasets.md),
-  [documents/build.md](documents/build.md) and
-  [documents/datasets.md](documents/datasets.md).
+  splats. See [documents/datasets.md](documents/datasets.md) and
+  [documents/build.md](documents/build.md).
 - **A wider area.** Around Sasebo Bay, 32 Open Nagasaki sheets of airborne
   laser points (CC BY 4.0; about 17 km2, 201 million points, about 10 points
   per square metre) become a 714 MB PMTiles archive with zooms 13 to 17,
@@ -84,7 +87,7 @@ scales, a rotation and a color. Here it is quantized into **12 bytes**
   [documents/datasets.md](documents/datasets.md).
 - **A whole prefecture, growing.** The Nagasaki tileset is built in stages by
   the same recipe (`build:tiled`, `produce:opennagasaki`; stage 4: 4,669
-  sheets, 61,786 tiles at z6 to z17), colors matched across surveys, served
+  sheets, 61,542 tiles at z6 to z17), colors matched across surveys, served
   from stars (Martin on a Raspberry Pi). See [documents/datasets.md](documents/datasets.md)
   and [documents/operations.md](documents/operations.md).
 - **Other countries and other kinds of data.** Rotterdam (AHN5, colored from
@@ -93,6 +96,9 @@ scales, a rotation and a color. Here it is quantized into **12 bytes**
   of Tokyo's 2024 point cloud were converted with the same code, one map sheet
   or a few at a time; the first three are served as PMTiles read straight from
   Source Cooperative. See [documents/world.md](documents/world.md).
+- **Another tile grid.** The splats of New York Midtown are also carried on
+  [EqualTiles](https://equaltiles.org/) (HEALPix faces as PMTiles with an `index.json`
+  catalog; `equaltiles:build`): an experiment (E069 to E072 in [EXPERIMENTS.md](EXPERIMENTS.md)).
 - **Camera tours.** A tour is a camera as a function of time, written as a
   director plan or a shot script and compiled ahead of time, checked before
   it plays (speed, acceleration, turning, clearance over the ground). The
@@ -159,7 +165,7 @@ Please read this before depending on anything here.
   default for real data. Browser decoding measured about 0.23 µs per splat on
   a warm 389,000-splat tile (E011, [datasets.md](documents/datasets.md)); a
   first, cold call on a small tile was about 3 µs (NOTES.md).
-- **Mercator only**: no globe. Terrain is needed for data far above sea
+- **Mercator only** (the EqualTiles build is drawn on the Mercator map too): no globe. Terrain is needed for data far above sea
   level (the camera is otherwise relative to 0 m): the Kawazu demo turns it
   on by default (lowered by 2 m); elsewhere it is the `?terrain=1` flag. Heights are orthometric (標高); the geoid
   model is not recorded in the block.
@@ -226,7 +232,8 @@ package [michiyuki](https://github.com/dwg7/michiyuki), installed from a Git tag
 ズーム 6〜17、事業ごとの色の違いを揃えたもの)。佐世保の造船所と大島の造船所を巡る
 カメラツアーがあります(Tour から Play)。東京都の区部点群(2024年)から作った上野〜秋葉原もあり、
 その上空を飛ぶムービー(92 秒、ラジオデパート)を再生できます。ロッテルダム、香港、ベルンは
-それぞれ 1 図郭です。カメラは別のパッケージ [michiyuki](https://github.com/dwg7/michiyuki)
+それぞれ 1 図郭です。ニューヨークのミッドタウン(9 タイル)は、Web メルカトルのタイルと
+EqualTiles(等面積の HEALPix タイル)の両方で載せた実験を公開しています。カメラは別のパッケージ [michiyuki](https://github.com/dwg7/michiyuki)
 で、ツアーは再生前に速度・加速度・旋回・地面との間隔を検査します。タイルの到着が遅いときに
 画面に何が出るかの実験(E050〜E066)もあります。
 [ブラウザで試す](https://dwg7.unopengis.org/dorayaki/)。

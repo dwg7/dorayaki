@@ -1,6 +1,7 @@
 /**
  * Demo entry point: wires loading -> decoding -> custom layer.
  */
+import { tourCaption } from "./tour-caption.js";
 import { Map as MapLibreMap, NavigationControl, setWorkerUrl, type ExpressionSpecification, type FilterSpecification, type SymbolLayerSpecification, addProtocol } from "maplibre-gl";
 
 import { packSurfelTile } from "./decode-tile.js";
@@ -907,13 +908,14 @@ map.on("load", () => {
             rails.setTime(0);
             if (!map.getLayer(rails.id)) map.addLayer(rails);
           }
+          const caption = tourCaption(map.getContainer());
           stop = playShots(map, script, {
             ...(terrain > 0 ? { groundAt: ground } : {}), // D32: the one ground
             // Load the tiles the camera will need 1.5 and 3 s from now (with `?mixed=1`, as the view would choose them there).
             ...(mixed ? { onAhead: (views) => prefetchViews(views, 6) } : {}),
             ignoreInput: isShotControlEvent,
             rate: control.rate,
-            onShot: (i, shot) => { index = i; e028.tour.shot = i; console.info(`shots: ${i + 1}/${script.shots.length} ${shot.type} (${shot.duration_s} s)`); },
+            onShot: (i, shot) => { index = i; caption.set(shot.caption); e028.tour.shot = i; console.info(`shots: ${i + 1}/${script.shots.length} ${shot.type} (${shot.duration_s} s)`); },
             onFrame: (t, d) => {
               time = t; duration = d;
               e028.tour.s = t;
@@ -921,6 +923,7 @@ map.on("load", () => {
               control.show({ kind: "playing", index, count: script.shots.length, type: script.shots[index]!.type, time: t, duration: d, rate: stop?.rate() ?? control.rate });
             },
             onEnd: (reason) => {
+              caption.set(undefined);
               tourPlaying = false;
               stop = undefined;
               eyeTourPlaying = false;

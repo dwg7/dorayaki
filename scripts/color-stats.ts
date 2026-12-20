@@ -2,6 +2,7 @@
  * E033: the color-match table for the builder (DORAYAKI_COLOR_MATCH). For each survey project of an Open Nagasaki index, up to
  * `--per-project` sheets spread over the project (by sheet code, among sheets of 20 to 300 MB) are read from their zips (`unzip -p`,
  * nothing extracted), about 300,000 points of each sampled evenly; each point's height above its local ground decides its class;
+ * points with no color (65535 in all three channels) are left out of the statistics;
  * the Lab mean and spread per class and project go into the table with the sheet-to-project map of the whole index.
  *
  * E045: `--extend <table.json>` keeps the statistics of every project already in that table, byte for byte, and samples only the projects
@@ -67,7 +68,7 @@ for (const [project, codes] of byProject) {
     forEachLasRecord(recs, h, h.count, (e, n, z) => ground.add(e, n, z));
     ground.finish();
     let i = 0;
-    forEachLasRecord(recs, h, h.count, (e, n, z, _c, r, g, b) => { if (i++ % stride === 0) acc.add(r >> 8, g >> 8, b >> 8, heightClass(ground.above(e, n, z))); });
+    forEachLasRecord(recs, h, h.count, (e, n, z, _c, r, g, b) => { if (i++ % stride === 0 && !(r === 65535 && g === 65535 && b === 65535)) acc.add(r >> 8, g >> 8, b >> 8, heightClass(ground.above(e, n, z))); });
     console.log(`${project} ${code}: ${h.count} points`);
   }
   table.projects[project] = acc.stats();

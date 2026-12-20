@@ -14,11 +14,12 @@
  *   archive  demo/tiles/<name>/ (tiles, tilejson.json, manifest.json) and demo/tiles/dorayaki-<name>.pmtiles, written from the tile files on disk one at a
  *            time (src/pmtiles-file.ts, E022 step 4): memory does not grow with the size of the archive.
  * A finished scatter file or tile job leaves a marker, so a rerun with the same work directory skips it. The recipe comes from the
- * environment: DORAYAKI_COLOR_MATCH (E033: a color-match table, colors brought to its reference project at scatter), DORAYAKI_NOCOLOR (drop | sea[:r,g,b]: points under 3 m whose LAS color is exactly 65535 in all three channels have none), DORAYAKI_ADAPTIVE_LEVELS (required), _THICKNESS, _COLOR, _SPARSE, _SPARSE_SCALE, DORAYAKI_ZOOM_CELL_SCALE, _THICKNESS_SCALE, _COLOR_SCALE (E023), DORAYAKI_CLASS_PLANE,
+ * environment: DORAYAKI_COLOR_MATCH (E033: a color-match table, colors brought to its reference project at scatter), DORAYAKI_NOCOLOR (drop | sea[:r,g,b]: points under 3 m whose LAS color is exactly 65535 in all three channels have none), DORAYAKI_MIN_Z (metres: points below it are not used at all; off by default), DORAYAKI_BUILD_COMMIT (recorded in the archive's metadata), DORAYAKI_ADAPTIVE_LEVELS (required), _THICKNESS, _COLOR, _SPARSE, _SPARSE_SCALE, DORAYAKI_ZOOM_CELL_SCALE, _THICKNESS_SCALE, _COLOR_SCALE (E023), DORAYAKI_CLASS_PLANE,
  * DORAYAKI_TILE_COMPRESSION. The result does not depend on the number of workers (same bytes).
  * The work directory is removed at the end unless --keep is given.
  */
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,13 +30,14 @@ import { encodeClassPlane } from "../src/class-plane.js";
 import { parseZone, zoneToLatLng } from "../src/geodesy/transverse-mercator.js";
 import { TileFramer } from "../src/geodesy/tile-frame.js";
 import { PmtilesCompression, PmtilesTileType } from "../src/pmtiles.js";
-import { tilesetSummary } from "../src/tileset-metadata.js";
+import { tilesetProvenance, tilesetSummary, type ScatterRecord } from "../src/tileset-metadata.js";
 import { writePmtilesFile } from "../src/pmtiles-file.js";
 import { PLANE_CLASS_SLOTS, planeClassSlot, planeOpacityOf, planeSlotToCode } from "../src/pointcloud/class-slots.js";
 import { forEachLasRecord, parseLasHeader } from "../src/pointcloud/las.js";
 import { colorMatcher, GroundGrid, sheetProject, type ColorMatchTable } from "../src/pointcloud/color-match.js";
 import { colorOffsetter, type ColorOffsetTable } from "../src/pointcloud/color-offsets.js";
-import { isStale, piecePaths } from "../src/pointcloud/tile-ledger.js";
+import { writeFileAtomic } from "../src/atomic-write.js";
+import { isStale, markerProblem, piecePaths } from "../src/pointcloud/tile-ledger.js";
 import { parseLasSpec } from "../src/pointcloud/las-spec.js";
 import { buildTilePieces, type TileBuildConfig } from "../src/pointcloud/tile-build.js";
 import { SHARD_RECORD_BYTES, forEachShardRecord, writeShardRecord } from "../src/pointcloud/tile-shard.js";
@@ -62,6 +64,11 @@ const PYRAMID_TARGET = Number(process.env.DORAYAKI_PYRAMID_TARGET_SPLATS ?? 1600
 }
 const MIN_ZOOM = PYRAMID_ZOOMS.length > 0 ? PYRAMID_ZOOMS[PYRAMID_ZOOMS.length - 1]! : LOWER_ZOOMS.length > 0 ? LOWER_ZOOMS[LOWER_ZOOMS.length - 1]! : ZOOM;
 const classPlane = process.env.DORAYAKI_CLASS_PLANE === "1";
+/** Points below this height in metres are left out at scatter, the local ground of the color match included (returns from under the ground or the sea, as far as -10,000 m; one in a tile also widens the step of its quantized heights). */
+const minZ: number | undefined = process.env.DORAYAKI_MIN_Z ? Number(process.env.DORAYAKI_MIN_Z) : undefined;
+if (minZ !== undefined && !Number.isFinite(minZ)) throw new Error(`DORAYAKI_MIN_Z must be a number of metres, got ${process.env.DORAYAKI_MIN_Z}`);
+/** The first 16 hexadecimal digits of the SHA-256 of a file (or of several, one after another), for the archive's record of what it was made with. */
+const fileHash = (...paths: string[]): string => paths.reduce((h, path) => h.update(readFileSync(path)), createHash("sha256")).digest("hex").slice(0, 16);
 /** E033: a color-match table (`npm run color:stats`); each sheet's colors are brought to the reference project's as they are scattered. */
 const colorMatchTable: ColorMatchTable | undefined = process.env.DORAYAKI_COLOR_MATCH ? JSON.parse(readFileSync(process.env.DORAYAKI_COLOR_MATCH, "utf8")) as ColorMatchTable : undefined;
 /** No-color points (documents/operations.md): points whose LAS color is exactly white in all three channels (65535) have no color (the publisher fills missing orthophoto with it; some sheets are named `_nocolor`).
@@ -171,7 +178,7 @@ function scatterJob([work, fiArg, zoneArg, specArg]: string[]): void {
   const flush = (t: { buf: Uint8Array; n: number; path: string }) => { if (t.n > 0) appendFileSync(t.path, t.buf.subarray(0, t.n * SHARD_RECORD_BYTES)); t.n = 0; };
   const CHUNK = Math.floor(64_000_000 / header.recordLength);
   const buf = new Uint8Array(CHUNK * header.recordLength);
-  let done = 0, kept = 0, clamped = 0, dropped = 0, recolored = 0;
+  let done = 0, kept = 0, clamped = 0, dropped = 0, recolored = 0, belowMinZ = 0;
   const t0 = performance.now();
   const readChunk = (from: number, n: number): void => {
     const want = n * header.recordLength;
@@ -187,7 +194,7 @@ function scatterJob([work, fiArg, zoneArg, specArg]: string[]): void {
     for (let at = 0; at < header.count; at += CHUNK) {
       const n = Math.min(CHUNK, header.count - at);
       readChunk(at, n);
-      forEachLasRecord(buf, header, n, (e, nn, z, c, _r, _g, _b, returns) => { if (spec.keep(c, returns)) ground!.add(e, nn, z); });
+      forEachLasRecord(buf, header, n, (e, nn, z, c, _r, _g, _b, returns) => { if (spec.keep(c, returns) && !(minZ !== undefined && z < minZ)) ground!.add(e, nn, z); });
     }
     ground.finish();
   }
@@ -196,6 +203,7 @@ function scatterJob([work, fiArg, zoneArg, specArg]: string[]): void {
     readChunk(done, n);
     forEachLasRecord(buf, header, n, (e, nn, z, c, r16, g16, b16, returns) => {
       if (!spec.keep(c, returns)) return;
+      if (minZ !== undefined && z < minZ) { belowMinZ++; return; }
       let r = r16 >> 8, g = g16 >> 8, b = b16 >> 8;
       const uncolored = r16 === 65535 && g16 === 65535 && b16 === 65535;
       if (uncolored) {
@@ -226,7 +234,7 @@ function scatterJob([work, fiArg, zoneArg, specArg]: string[]): void {
   for (const t of perTile.values()) flush(t);
   const tiles: Record<string, number> = {};
   for (const [k, t] of perTile) tiles[k] = t.total;
-  writeFileSync(`${work}/scatter-${fi}.json`, JSON.stringify({ file: spec.path, points: header.count, kept, clamped, ...(noColor ? { noColor: noColor.mode, dropped, recolored } : {}), seconds: (performance.now() - t0) / 1000, tiles, ...(colorMatchTable ? { colorProject: project ?? null, colorMatched: !!match } : {}) }));
+  writeFileSync(`${work}/scatter-${fi}.json`, JSON.stringify({ file: spec.path, points: header.count, kept, clamped, ...(noColor ? { noColor: noColor.mode, dropped, recolored } : {}), ...(minZ !== undefined ? { minZ, belowMinZ } : {}), seconds: (performance.now() - t0) / 1000, tiles, ...(colorMatchTable ? { colorProject: project ?? null, colorMatched: !!match, colorTable: fileHash(process.env.DORAYAKI_COLOR_MATCH!) } : {}) }));
 }
 
 // ---------------------------------------------------------------------------------------------------------------- tile
@@ -286,7 +294,7 @@ function tileJob([work, x, y]: string[]): void {
     if (p.tile.z === ZOOM) {
       const path = `${out}/${ZOOM}/${x}/${y}.mlt`;
       mkdirSync(dirname(path), { recursive: true });
-      writeFileSync(path, encodeTile(p.splats));
+      writeFileAtomic(path, encodeTile(p.splats));
     } else {
       const d = `${work}/pieces/${p.tile.z}/${p.tile.x}/${p.tile.y}`;
       mkdirSync(d, { recursive: true });
@@ -294,12 +302,13 @@ function tileJob([work, x, y]: string[]): void {
       // filled the disk at 32 (E023 note in documents/datasets.md).
       const f = new Float64Array(p.splats.length * PIECE_FIELDS);
       p.splats.forEach((s, i) => f.set([s.x, s.y, s.z, s.sx, s.sy, s.sz, s.qw, s.qx, s.qy, s.qz, s.r, s.g, s.b, s.a], i * PIECE_FIELDS));
-      writeFileSync(`${d}/${x}_${y}.f64.gz`, gzipSync(new Uint8Array(f.buffer), { level: 1 }));
+      writeFileAtomic(`${d}/${x}_${y}.f64.gz`, gzipSync(new Uint8Array(f.buffer), { level: 1 }));
     }
   }
   stats.seconds = (performance.now() - t0) / 1000;
   stats.maxRssMB = process.resourceUsage().maxRSS / 1024;
-  writeFileSync(`${work}/done/${x}_${y}.json`, JSON.stringify(stats));
+  // Last, and whole or not at all: a rerun takes this file's existence to mean the tile and its pieces are on the disk.
+  writeFileAtomic(`${work}/done/${x}_${y}.json`, JSON.stringify(stats));
 }
 
 // ---------------------------------------------------------------------------------------------------------------- orchestrator
@@ -354,7 +363,7 @@ async function orchestrate(argv: string[]): Promise<void> {
   // scatter
   await clock("scatter", () => runJobs(
     specs.flatMap((s, fi) => (existsSync(`${work}/scatter-${fi}.json`) ? [] : [["scatter", work, String(fi), zoneArg, s]])), workers));
-  const scatterStats = specs.map((_, fi) => JSON.parse(readFileSync(`${work}/scatter-${fi}.json`, "utf8")) as { points: number; kept: number; clamped: number; seconds: number });
+  const scatterStats = specs.map((_, fi) => JSON.parse(readFileSync(`${work}/scatter-${fi}.json`, "utf8")) as ScatterRecord & { points: number; kept: number; clamped: number; seconds: number });
   const shardBytes = scatterStats.reduce((n, s) => n + s.kept * SHARD_RECORD_BYTES, 0);
 
   // tile jobs, biggest first
@@ -376,21 +385,29 @@ async function orchestrate(argv: string[]): Promise<void> {
     return { x, y, bytes };
   }).sort((a, b) => b.bytes - a.bytes || a.x - b.x || a.y - b.y);
   // D26: a tile built before a later sheet added shards to it is built again; its z17 tile and its pieces of the lower zooms go first.
-  let rebuilt = 0;
+  // A marker is also checked against the disk: it must parse, and the z17 tile and every piece it stands for must be there.
+  let rebuilt = 0, damaged = 0;
   for (const t of tiles) {
     const markerPath = `${work}/done/${t.x}_${t.y}.json`;
     if (!existsSync(markerPath)) continue;
     const dir = `${work}/shards/${t.x}_${t.y}`;
     const files = readdirSync(dir).filter((f) => f.endsWith(".bin"));
     const newest = Math.max(...files.map((f) => statSync(`${dir}/${f}`).mtimeMs));
-    const marker = JSON.parse(readFileSync(markerPath, "utf8")) as { sources?: string[] };
-    if (!isStale(files, marker, newest, statSync(markerPath).mtimeMs)) continue;
+    let marker: { sources?: string[] } | undefined;
+    try { marker = JSON.parse(readFileSync(markerPath, "utf8")) as { sources?: string[] }; } catch { marker = undefined; }
+    const tilePath = `${out}/${ZOOM}/${t.x}/${t.y}.mlt`;
+    const pieces = piecePaths(t.x, t.y, LOWER_ZOOMS, ZOOM);
+    const problem = markerProblem(marker, existsSync(tilePath) ? statSync(tilePath).size : undefined, pieces.filter((p) => !existsSync(`${work}/${p}`)), ZOOM);
+    if (problem) {
+      if (++damaged <= 10) console.log(`tile ${t.x}/${t.y}: ${problem}; building it again`);
+    } else if (!isStale(files, marker, newest, statSync(markerPath).mtimeMs)) continue;
+    else rebuilt++;
     rmSync(markerPath);
-    rmSync(`${out}/${ZOOM}/${t.x}/${t.y}.mlt`, { force: true });
-    for (const p of piecePaths(t.x, t.y, LOWER_ZOOMS, ZOOM)) rmSync(`${work}/${p}`, { force: true });
-    rebuilt++;
+    rmSync(tilePath, { force: true });
+    for (const p of pieces) rmSync(`${work}/${p}`, { force: true });
   }
-  if (rebuilt > 0) console.log(`D26: ${rebuilt} tile(s) gained shards since they were built; building them again`);
+  if (rebuilt > 0) console.log(`D26: ${rebuilt} tile(s) changed their shards since they were built; building them again`);
+  if (damaged > 0) console.log(`${damaged} tile(s) had a marker without all of its output; building them again`);
   await clock("tiles", () => runJobs(
     tiles.flatMap((t) => (existsSync(`${work}/done/${t.x}_${t.y}.json`) ? [] : [["tile", work, String(t.x), String(t.y)]])), workers, { DORAYAKI_TILED_OUT: out }));
   const jobStats = tiles.map((t) => JSON.parse(readFileSync(`${work}/done/${t.x}_${t.y}.json`, "utf8")) as { points: number; seconds: number; maxRssMB: number; perZoom: Record<number, number> });
@@ -406,15 +423,15 @@ async function orchestrate(argv: string[]): Promise<void> {
     pz.tiles++; pz.splats += splats; pz.bytes += bytes;
   };
   await clock("gather", () => {
-    for (const t of tiles) {
-      add({ z: ZOOM, x: t.x, y: t.y }, statSync(`${out}/${ZOOM}/${t.x}/${t.y}.mlt`).size, jobStats[tiles.indexOf(t)]!.perZoom[ZOOM]!);
-    }
+    tiles.forEach((t, i) => {
+      add({ z: ZOOM, x: t.x, y: t.y }, statSync(`${out}/${ZOOM}/${t.x}/${t.y}.mlt`).size, jobStats[i]!.perZoom[ZOOM]!);
+    });
     for (const z of LOWER_ZOOMS) {
       for (const xd of readdirSync(`${work}/pieces/${z}`)) for (const yd of readdirSync(`${work}/pieces/${z}/${xd}`)) {
         const d = `${work}/pieces/${z}/${xd}/${yd}`;
         const splats: Splat[] = [];
         // In the order of the source tiles (y, then x), so the tile does not depend on which job finished first.
-        const parts = readdirSync(d).map((f) => f.replace(".f64.gz", "").split("_").map(Number) as [number, number]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+        const parts = readdirSync(d).filter((f) => f.endsWith(".f64.gz")).map((f) => f.replace(".f64.gz", "").split("_").map(Number) as [number, number]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
         if (parts.length === 0) continue; // every source tile of it was dropped
         for (const [sx, sy] of parts) {
           const raw = gunzipSync(readFileSync(`${d}/${sx}_${sy}.f64.gz`));
@@ -452,8 +469,9 @@ async function orchestrate(argv: string[]): Promise<void> {
   // archive
   await clock("archive", () => {
     const top = manifestTiles.filter((t) => t.z === ZOOM);
-    const minX = Math.min(...top.map((t) => t.x)), maxX = Math.max(...top.map((t) => t.x));
-    const minY = Math.min(...top.map((t) => t.y)), maxY = Math.max(...top.map((t) => t.y));
+    // Loops, not Math.min(...list): a spread of more than about 100,000 numbers throws a RangeError (Nagasaki's z17 has 80,351 tiles).
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const t of top) { minX = Math.min(minX, t.x); maxX = Math.max(maxX, t.x); minY = Math.min(minY, t.y); maxY = Math.max(maxY, t.y); }
     const o = { z: ZOOM, x: minX, y: minY };
     const bounds: [number, number, number, number] = [tileLongitude(o, 0), tileLatitude(o, maxY - minY + 1), tileLongitude(o, maxX - minX + 1), tileLatitude(o, 0)];
     const stats = { inputs: specs, workers, points: scatterStats.reduce((n, s) => n + s.kept, 0), tiles: manifestTiles.length, maxzoomTiles: top.length, perZoom, tileBytes: manifestTiles.reduce((n, t) => n + t.bytes, 0) };
@@ -472,11 +490,17 @@ async function orchestrate(argv: string[]): Promise<void> {
     })), {
       tileType: PmtilesTileType.Mlt, bounds, ...(gzipTiles ? { tileCompression: PmtilesCompression.Gzip } : {}), center: [origin.lng, origin.lat, ZOOM],
       internal: { compression: PmtilesCompression.Gzip, compress: (b) => new Uint8Array(gzipSync(b)) },
-      metadata: { name: manifest.name, attribution: manifest.attribution, dorayaki: tilesetSummary(manifest) },
+      metadata: {
+        name: manifest.name, attribution: manifest.attribution,
+        dorayaki: tilesetSummary(manifest, tilesetProvenance(scatterStats, {
+          builder: process.env.DORAYAKI_BUILD_COMMIT,
+          colorOffsets: colorOffsets ? fileHash(process.env.DORAYAKI_COLOR_OFFSETS!, `${dirname(process.env.DORAYAKI_COLOR_OFFSETS!)}/${colorOffsets.table.field.file}`) : undefined,
+        })),
+      },
     });
     console.log(JSON.stringify({
       ...stats, pmtilesBytes: archiveBytes, shardBytes, seconds: stage,
-      tileJobs: { count: jobStats.length, secondsSum: jobStats.reduce((n, s) => n + s.seconds, 0), maxRssMB: Math.max(...jobStats.map((s) => s.maxRssMB)) },
+      tileJobs: { count: jobStats.length, secondsSum: jobStats.reduce((n, s) => n + s.seconds, 0), maxRssMB: jobStats.reduce((m, s) => Math.max(m, s.maxRssMB), 0) },
       scatterClamped: scatterStats.reduce((n, s) => n + s.clamped, 0), tileWidthMetres: tileWidthMetres({ z: ZOOM, x: tiles[0]!.x, y: tiles[0]!.y }),
     }, null, 2));
   });
