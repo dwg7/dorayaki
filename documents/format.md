@@ -197,6 +197,37 @@ merge in the opacity byte and moves it into the plane when the tile is written. 
 (palette in `demo/src/class-palette.ts`); a tile without a plane gets the guess of `demo/src/vegetation.ts` (E019) while a
 class feature is on.
 
+## Provenance plane and inferred block, tags 0xD2 and 0xD3 (version 1)
+
+Status: **EXPERIMENTAL, unassigned**, proposed in E082 and not approved. Implemented in `src/provenance-plane.ts`,
+`src/inferred.ts` and `src/mlt-frame.ts`; written by `build:tiled` with `DORAYAKI_INFER_WALLS=1`, read by the demo.
+
+Inferred splats (not observed by any sensor) are kept in **their own Surfel Block**, in a frame of tag 0xD3, and a provenance
+plane (tag 0xD2) gives each of its splats the method that made it. The observed block (0xD0) holds observed splats only, so a
+reader that does not know these frames skips them and cannot draw an inferred splat as an observed one. A tile without them is
+entirely observed. A tile has both frames or neither; the block has the layout of any Surfel Block (version 6); the plane's
+count equals the block's.
+
+```
+offset  size  content
+0       4     magic "DPRV"
+4       1     version = 1
+5       1     compression: 0 none, 1 gzip
+6       2     reserved: written as zero, ignored
+8       4     count: uint32, must equal the inferred block's count
+12      ...   count method codes, one byte each, in the block's stored order; with compression 1, their gzip
+```
+
+| code | meaning |
+| ---: | --- |
+| 0 | observed (never written in an inferred block) |
+| 1 | wall built from the roof outline, placeholder color (E083) |
+| 2 | wall built from the roof outline, color from observed points nearby (E084) |
+
+Codes 128 to 255 are reserved and rejected. Errors (`ProvenancePlaneError`): the same set as the class plane's. A reader
+inflates at most `count` bytes. A class plane (0xD1) applies to the observed block only; inferred splats have no class.
+In the demo: `?inferred=0` leaves them out, `?look=provenance` draws them by method (1 magenta, 2 orange).
+
 ## Not decided
 
 - Which geoid model a producer uses, and recording it.

@@ -13,6 +13,7 @@ export interface TileData {
   instances?: unknown;
   packed?: unknown;
   classes?: unknown;
+  inferred?: unknown;
 }
 
 const key = (t: TileAddress): string => `${t.z}/${t.x}/${t.y}`;
@@ -25,7 +26,7 @@ export function inheritPendingData<T extends TileData>(unapplied: readonly T[], 
     if (hasData(t)) return t;
     const old = before.get(key(t.tile));
     if (!old || !hasData(old)) return t;
-    const { splats, instances, packed, classes } = old;
-    return { ...t, ...(splats !== undefined ? { splats } : {}), ...(instances !== undefined ? { instances } : {}), ...(packed !== undefined ? { packed } : {}), ...(classes !== undefined && t.classes === undefined ? { classes } : {}) };
+    const { splats, instances, packed, classes, inferred } = old;
+    return { ...t, ...(splats !== undefined ? { splats } : {}), ...(instances !== undefined ? { instances } : {}), ...(packed !== undefined ? { packed } : {}), ...(classes !== undefined && t.classes === undefined ? { classes } : {}), ...(inferred !== undefined && t.inferred === undefined ? { inferred } : {}) };
   });
 }
