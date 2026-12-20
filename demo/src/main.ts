@@ -35,6 +35,9 @@ import { vegetationFlags } from "./vegetation.js";
 import { classStyle } from "./class-palette.js";
 import { decodeClassPlane, readClassPlane, VEGETATION_CLASSES, CLASS_DERIVED_CANOPY, CLASS_UNCLASSIFIED, type ClassPlane } from "../../src/class-plane.js";
 import { extractClassPlanes } from "../../src/mlt-frame.js";
+import { readInferredPart } from "../../src/inferred.js";
+import { decodeProvenancePlane } from "../../src/provenance-plane.js";
+import { packedSurfelBlock } from "../../src/surfel-block.js";
 import { bufferingState } from "./status-format.js";
 import { applyLayoutC, type LayoutC } from "./layout-c.js";
 import { mountPlacePanel } from "./place-panel.js";
@@ -215,6 +218,8 @@ interface LoadedTile {
   classPlane: ClassPlane | undefined;
   /** Its decoded class codes, once decoded. */
   classCodes?: Uint8Array;
+  /** E082: the tile's inferred splats and their method codes (undefined without any, or with `?inferred=0`). */
+  inferred?: { packed: PackedBlock; codes: Uint8Array };
   classesRequested?: boolean;
   /** The tile got the guess of vegetation.ts instead of a class plane (made only while a class feature was on). */
   guessed?: boolean;
@@ -302,6 +307,20 @@ if (flag("measure", tileset) === "1" && typeof PerformanceObserver !== "undefine
   }).observe({ type: "resource", buffered: true });
   (e050 as { noteStart?: (url: string) => void }).noteStart = (url) => pending.set(url, startedNow);
 }
+// Inflate a gzip payload but never produce more than `max` bytes (the plane's count): a hostile payload cannot expand without bound.
+const gunzip = async (bytes: Uint8Array, max: number): Promise<Uint8Array> => {
+  const reader = new Blob([new Uint8Array(bytes)]).stream().pipeThrough(new DecompressionStream("gzip")).getReader();
+  const out = new Uint8Array(max);
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (n + value.byteLength > max) { await reader.cancel(); throw new Error(`a plane inflates to more than its ${max} bytes`); }
+    out.set(value, n);
+    n += value.byteLength;
+  }
+  return out.subarray(0, n);
+};
 async function loadTile(tile: TileAddress, signal?: AbortSignal): Promise<LoadedTile | null> {
   const t0 = performance.now();
   // Tiles listed from TileJSON bounds may not exist (204/404); those come back as null.
@@ -336,7 +355,15 @@ async function loadTile(tile: TileAddress, signal?: AbortSignal): Promise<Loaded
     // switching one on later reloads the tiles.
     const guessed = !classPlane && classesNeeded();
     const classes = guessed ? Uint8Array.from(vegetationFlags(packed, external?.place?.(tile).widthMetres ?? tileWidthMetres(tile), vegOptions), (f) => (f ? CLASS_DERIVED_CANOPY : CLASS_UNCLASSIFIED)) : undefined;
-    return { tile, byteLength: bytes.byteLength, count: packed.count, levels: packed.levels, packed, classes, classPlane, guessed };
+    // E082: the inferred splats come in frames of their own; `?inferred=0` leaves them out, and a broken part is not drawn.
+    let inferred: LoadedTile["inferred"];
+    if (flag("inferred", tileset) !== "0") {
+      try {
+        const part = readInferredPart(bytes);
+        if (part) inferred = { packed: packedSurfelBlock(part.block), codes: (await decodeProvenancePlane(part.plane, gunzip)).slice() };
+      } catch (e) { console.warn(`inferred part of ${tile.z}/${tile.x}/${tile.y}:`, e); }
+    }
+    return { tile, byteLength: bytes.byteLength, count: packed.count, levels: packed.levels, packed, classes, classPlane, guessed, ...(inferred ? { inferred } : {}) };
   }
 }
 
@@ -367,7 +394,8 @@ map.on("load", () => {
   };
   // The soft look (E018, tuned 2026-11-22: core 0.85 until 2026-11-22 evening, then 1.0 to close the dark dots on flat ground; size 2, edge 5.5; 52 against 56 frames per second on an M1) is the default for
   // the point-cloud tilesets; `?look=flat` draws opaque ellipses, `?look=soft` forces the soft look on the synthetic fixtures.
-  const softOf = (look: string | null): boolean => (look === null ? isExternal(tileset) : look === "soft");
+  // `?look=provenance` (E082) is a color mode, not a drawing look: the soft or flat choice stays the default.
+  const softOf = (look: string | null): boolean => (look === null || look === "provenance" ? isExternal(tileset) : look === "soft");
   /** E067: `?look=surface`, surface splatting (surface-splat.ts), with `?surfeps=` (depth tolerance in splat radii) and `?surfw=` (weight exponent). */
   const surfaceLook = flag("look", tileset) === "surface";
   /** E068: `?look=stochastic`, the soft look as one dithered pass (surfel-layer.ts). */
@@ -498,6 +526,7 @@ map.on("load", () => {
     l.setDepthTest(depthEl.checked);
     l.setHideClasses(hideCodes());
     l.classColor = colorEl.value === "class";
+    l.provenanceColor = flag("look", tileset) === "provenance"; // E082
     l.tiltColor = tiltMode();
     map.addLayer(l, "tile-outline"); // keep the 2D tile outlines visible on top
     return l;
@@ -552,6 +581,7 @@ map.on("load", () => {
     const { soft: _soft, ...numbers } = tune;
     for (const [k, v] of changedParams(numbers, tuneDefaults)) q.set(k, v);
     if (surfaceLook || stochasticLook) q.set("look", surfaceLook ? "surface" : "stochastic");
+    else if (flag("look", tileset) === "provenance") q.set("look", "provenance");
     else if (tune.soft !== softOf(placeById(tileset)?.flags?.look ?? null)) q.set("look", tune.soft ? "soft" : "flat");
     const url = `${location.pathname}${q.size ? `?${q}` : ""}${location.hash}`;
     history.replaceState(null, "", url);
@@ -623,20 +653,6 @@ map.on("load", () => {
   let coverShown = true;
   // Class codes: the hide checkbox hides vegetation (plus `?hide=3,4,...` codes), the select colors by class. The class planes of the
   // tiles are inflated only when one of them is used (a tile without a plane has the guess of vegetation.ts instead).
-  // Inflate a gzip payload but never produce more than `max` bytes (the plane's count): a hostile payload cannot expand without bound.
-  const gunzip = async (bytes: Uint8Array, max: number): Promise<Uint8Array> => {
-    const reader = new Blob([new Uint8Array(bytes)]).stream().pipeThrough(new DecompressionStream("gzip")).getReader();
-    const out = new Uint8Array(max);
-    let n = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (n + value.byteLength > max) { await reader.cancel(); throw new Error(`class plane inflates to more than its ${max} bytes`); }
-      out.set(value, n);
-      n += value.byteLength;
-    }
-    return out.subarray(0, n);
-  };
   const updateLegend = (): void => {
     const tilt = tiltMode();
     if (tilt) {
@@ -725,7 +741,7 @@ map.on("load", () => {
           (t) => tileIntersects(t, view, tiles.point));
       }
       // A finer tile over a cover tile that is drawn replaces it (E065): the layer keeps the pairs for the looks to come.
-      layer.setTiles(loaded.map((t) => ({ tile: t.tile, packed: t.packed, ...(t.classes ? { classes: t.classes } : {}), levels: t.levels,
+      layer.setTiles(loaded.map((t) => ({ tile: t.tile, packed: t.packed, ...(t.classes ? { classes: t.classes } : {}), ...(t.inferred ? { inferred: t.inferred } : {}), levels: t.levels,
         ...(coverOn && coverShown && t.tile.z > coverZoom ? { replaces: [{ z: coverZoom, x: t.tile.x >> (t.tile.z - coverZoom), y: t.tile.y >> (t.tile.z - coverZoom) }] } : {}) })));
       // The tiles keep their data: the cache may hand one over again after the layer has freed its buffers (E055).
       void ensureClasses();

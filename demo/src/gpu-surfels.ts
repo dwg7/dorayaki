@@ -125,6 +125,7 @@ vec3 tiltColor(vec3 n, bool round, float l) {
   return hsv(fract(az / 3.1415927), smoothstep(0.05, 0.5, slope), v); // full color from 45 degrees, white when flat
 }
 uniform vec3 u_palette[128]; // color of class code c (class-palette.ts)
+uniform float u_provenance; // 1: an inferred tile part under ?look=provenance; a_class holds the method codes (E082)
 bool hidden(float cls) {
   uint code = uint(cls + 0.5);
   return u_has_class > 0.5 && code < 128u && ((u_hide_mask[code >> 5u] >> (code & 31u)) & 1u) == 1u;
@@ -229,7 +230,10 @@ void main() {
   v_seed = float(gl_InstanceID % 1024) * 0.6180339887;
   vec3 base = (u_class_color > 0.5 && u_has_class > 0.5) ? u_palette[min(uint(a_class + 0.5), 127u)] : rgb;
   bool byClass = u_class_color > 0.5 && u_has_class > 0.5;
-  if (u_tilt_color > 0.5) {
+  if (u_provenance > 0.5) {
+    // Method 1 (placeholder color) magenta, 2 (colored from nearby points) orange, any later method yellow.
+    v_color = (a_class < 1.5 ? vec3(1.0, 0.1, 0.8) : a_class < 2.5 ? vec3(1.0, 0.55, 0.0) : vec3(1.0, 0.95, 0.1)) * shade;
+  } else if (u_tilt_color > 0.5) {
     v_color = tiltColor(an, cmax - cmin <= 3u, dot(rgb, vec3(0.213, 0.715, 0.072))) * shade;
   } else {
     v_color = (byClass ? base : grade(base)) * shade;
@@ -265,6 +269,7 @@ export interface SurfelProgram {
   uHasClass: WebGLUniformLocation;
   uClassColor: WebGLUniformLocation;
   uTiltColor: WebGLUniformLocation;
+  uProvenance: WebGLUniformLocation;
   uPalette: WebGLUniformLocation;
   uFalloff: WebGLUniformLocation;
   uZOrigin: WebGLUniformLocation;
@@ -286,13 +291,15 @@ export interface SurfelBuffers {
   hasClasses?: boolean;
   /** The buffer of the class attribute (inside `buffers`), when there is one. */
   classBuffer?: WebGLBuffer;
+  /** E082: the tile's inferred splats, uploaded apart; their class attribute holds the method codes. Freed with the tile. */
+  inferred?: SurfelBuffers;
   /** The block's z origin and step (metres) and scale base (log2 metres). */
   z: { origin: number; step: number; scaleBase: number };
 }
 
 /** An upper bound on the data in a tile's buffers: 12 bytes of record a splat, 1 of class code (counted even before it arrives), the corners (E055). */
-export function surfelBufferBytes(b: Pick<SurfelBuffers, "count">): number {
-  return b.count * 13 + 32;
+export function surfelBufferBytes(b: Pick<SurfelBuffers, "count" | "inferred">): number {
+  return b.count * 13 + 32 + (b.inferred ? surfelBufferBytes(b.inferred) : 0);
 }
 
 function normalize3(x: number, y: number, z: number): [number, number, number] {
@@ -355,6 +362,7 @@ export function createSurfelProgram(gl: WebGL2RenderingContext): SurfelProgram {
     uHasClass: uniform("u_has_class"),
     uClassColor: uniform("u_class_color"),
     uTiltColor: uniform("u_tilt_color"),
+    uProvenance: uniform("u_provenance"),
     uPalette: uniform("u_palette"),
     uFalloff: uniform("u_falloff"),
     uZOrigin: uniform("u_z_origin"),
@@ -426,6 +434,8 @@ export interface DrawOptions {
   classColor?: boolean;
   /** Color by the tilt of the splat's normal (`?color=slope` or `aspect`) instead of the stored color; the stored brightness is kept. */
   tiltColor?: "slope" | "aspect";
+  /** E082: these buffers are a tile's inferred splats, drawn in the color of their method (`?look=provenance`). */
+  provenance?: boolean;
   /** Strength of the shading, 0..1 (default 1: the fixed Lambert light; 0: colors as stored). */
   shade?: number;
   /** Strength of the color grade, 0..: 0 leaves the stored colors, 1 brightens and saturates (see GRADE_GLSL). Default 0. */
@@ -467,8 +477,11 @@ export function drawSurfels(
   gl.uniform1f(p.uShade, opts.shade ?? 1);
   gl.uniform1f(p.uVivid, opts.vivid ?? 0);
   gl.uniform1f(p.uJitter, opts.jitter ?? 0);
+  // An inferred part's class attribute holds method codes, not classes: it is never hidden or colored by class.
+  const isInferred = opts.provenance !== undefined;
   gl.uniform4uiv(p.uHideMask, opts.hideMask ?? NO_HIDDEN_CLASSES);
-  gl.uniform1f(p.uHasClass, b.hasClasses ? 1 : 0);
+  gl.uniform1f(p.uHasClass, b.hasClasses && !isInferred ? 1 : 0);
+  gl.uniform1f(p.uProvenance, opts.provenance ? 1 : 0);
   gl.uniform1f(p.uClassColor, opts.classColor ? 1 : 0);
   gl.uniform1f(p.uTiltColor, opts.tiltColor === "slope" ? 1 : opts.tiltColor === "aspect" ? 2 : 0);
   gl.uniform3fv(p.uPalette, PALETTE);
@@ -531,6 +544,7 @@ export function setBufferClasses(gl: WebGL2RenderingContext, b: SurfelBuffers, c
 }
 
 export function deleteSurfelBuffers(gl: WebGL2RenderingContext, b: SurfelBuffers): void {
+  if (b.inferred) deleteSurfelBuffers(gl, b.inferred);
   for (const buffer of b.buffers) gl.deleteBuffer(buffer);
   gl.deleteVertexArray(b.vao);
 }

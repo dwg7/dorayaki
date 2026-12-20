@@ -4489,3 +4489,113 @@ Question: the tile phase of a whole-prefecture build is 50 hours or more, and a 
 ## E081: all of Nagasaki Prefecture on EqualTiles A (2026-12-18 to 2026-12-20)
 
 The 7,997 sheets of Nagasaki, on the authalic latitude (E079) with the shard hash (E078). Scatter 100,513 s (shards 1.32 TiB, 15.0 B a point, the disk's own limit was memory: swap 6 to 7 GB of 8 GB on the M1), tiles 104,600 s (9,372 groups of order 13, three slices, no restart), pyramid 3,642 s. Archive `face1.pmtiles`: 107,852,243,475 B, 178,172 tiles (orders 5 to 15: 174,296 of orders 13 to 15, 3,876 above), the header's data end equal to the file size; seen in the viewer at Dejima and Omura Bay (zoom 7 to 17). The pyramid's final summary line failed (`Math.max(...)` over 174,000 tiles, call stack) after the archive and `index.json` were written; the summary now takes the largest by a loop. Not measured: the same view against the z/x/y tileset side by side, the read speed of the archive over the network.
+
+## E082: a frame that marks inferred splats (2026-12-20)
+
+### Question
+Can a splat that was inferred, not observed, be marked without breaking the existing format?
+
+### Method
+A provenance plane like the class plane (one byte a splat, documents/format.md), and two places for the inferred splats:
+(a) in the observed block, marked by the plane; (b) in a Surfel Block of their own, with the plane, both in frames of their own.
+A third, class codes from 64 meaning "inferred wall", was set aside: whether a splat was inferred is independent of its class
+(an inferred splat can be a wall, a roof or ground).
+
+### Measurements
+- In (a), a reader that does not know the plane skips it and draws the whole block: every inferred splat appears as observed.
+  This follows from the frame rules; every demo build before this change is such a reader. In (b) it draws the observed
+  splats only.
+- (b) costs the frames' and block's headers, under 100 bytes a tile that has walls, and nothing in a tile without.
+- Tests: round trip raw and gzip, no splats, wrong count, truncated input, unknown frames skipped by length, a tile without
+  the frames read as observed only, a block without its plane refused, code 0 refused for an inferred splat
+  (`test/provenance-plane.test.ts`).
+
+### Decision
+Proposed to hfu (D35): (b), tags 0xD2 (plane) and 0xD3 (inferred block). The plane's layout is the same in (a), so changing
+back is small. hfu's sketch had the plane mark the tile's splats; (b) differs from it in where the splats sit.
+
+## E083: walls from the roof outline (2026-12-20)
+
+### Question
+Can wall splats be made from the roof's edge down to the ground by a fixed procedure, without repeating observed wall points?
+
+### Method
+`src/pointcloud/walls.ts`, per z17 tile with a 16 m margin of its neighbors: roof cells of the z17 voxel edge (about 0.49 m)
+from class 6 points at least 2 m above the ground; one-cell gaps closed and holes under 10 m² without a ground point filled;
+parts joined where neighbors differ by under 2 m, parts under 4 m² dropped; outlines traced and simplified (Douglas-Peucker,
+1.5 cells); along each segment, columns a cell apart from the roof height just inside to the lower roof outside or to the
+lowest ground point in the nearest 2 m ring up to 10 m. No ground point there: no wall (no DEM is read at build time; D32's
+ground is for display). A splat within 0.5 m (about the splat spacing: nearer, the two overlap) of a class 6 point that lies
+below the column's top is left out. Disks of standard deviation 0.4 spacings, normal horizontal. Only z17 gets walls; the
+lower zooms are built from observed points as before. Off unless `DORAYAKI_INFER_WALLS=1`.
+
+Fixtures (`src/fixtures/walls.ts`, deterministic): a box without wall points, the box with half a face observed, a courtyard,
+two touching buildings of 6 m and 9 m, and a roof with 1 m eaves. `npm run measure:walls`.
+
+### Measurements
+| fixture | splats | plan error median / p95 (m) | stray (> 0.75 m) | true wall covered | not built |
+| --- | ---: | ---: | ---: | ---: | --- |
+| box | 1,008 | 0.19 / 0.36 | 0 | 100 % | |
+| partial | 840 | 0.20 / 0.37 | 0 | 86 % (the rest was observed) | 168 duplicates |
+| courtyard | 3,696 | 0.27 / 0.31 | 0 | 100 % | |
+| touching | 1,602 | 0.35 / 0.42 | 0 | 99 % | 18 shared columns, 18 duplicates |
+| eaves | 1,116 | 1.23 / 1.50 | 1,116 | 0 % | |
+
+- The walls stand about half a cell outside the true ones: the outline runs along the edges of the occupied cells.
+- Simplification: under 1 cell the box keeps a staircase (1,296 splats against 1,008); at 2 cells a corner is cut (covered
+  96 %). 1 to 1.5 cells gave the same result on the box and courtyard.
+- Duplicate distance on the partial box: 0 / 0.25 / 0.5 / 1 m leaves out 0 / 120 / 168 / 209 splats.
+- The five fixtures built as one LAS file: 907 observed z17 splats and 8,183 inferred, 98,484 bytes (12.0 a splat). The flat
+  fixtures merge into very few splats, so this ratio says nothing about a town.
+- Builder: with walls off, the output (tiles and archive) is byte for byte the builder's before this change. With walls on,
+  each z17 tile begins with exactly the bytes it had; lower zooms are unchanged; runs with 1 and 2 workers gave the same
+  tiles (`test/walls.test.ts` pins the default output and repeats the build).
+- From six oblique views (`npm run measure:quality -- <tiles> 17 17 --inferred`, 800 x 600, zoom 20, pitch 65, bearings 30 and
+  210, on the box, courtyard and touching buildings: a face and its opposite, so that every wall is seen once), the empty
+  share of the frame went from 0.54 to 0.52, 0.58 to 0.56 (box), 0.56 to 0.46, 0.56 to 0.46 (courtyard), 0.54 to 0.50 and
+  0.54 to 0.49 (touching); inferred splats are what is seen on 5 to 16 % of the frame. Much of the empty share is outside the
+  40 m patch of data.
+
+### Cases where it is wrong or weak
+- **Eaves**: the wall is built at the roof's edge. The air does not see the wall under it, and nothing in the data says how
+  far in it is.
+- **Pilotis and overhanging floors**: a wall is drawn to the ground where there is open space (not in a fixture; it follows
+  from the method).
+- **A false courtyard**: a hole of 10 m² or more in a roof's points gets inner walls if ground is within 10 m of it.
+- **Trees over an edge**: class 6 points are missing there, so the outline moves in or breaks (not in a fixture, not measured).
+- **Shared walls**: nothing is built between parts of like height; roofs that differ by under 2 m are one part.
+- A building larger than the 16 m margin past a tile's edge is outlined from what each tile sees; the two halves may differ
+  by the simplification tolerance at the seam.
+- A later sheet that changes a neighbor's points rebuilds the tile (D26 extended to neighbors when walls are on).
+
+### Not measured
+Real data: no LAS file was on this machine. So: how the outline behaves on real roofs, the splats and bytes a town tile takes,
+and **whether walls push a z17 tile over D31's 2.0 MB** (the D31 cap applies to the observed block only; walls come on top).
+
+### Decision
+Proposed to hfu: keep the method behind `DORAYAKI_INFER_WALLS`, off; try it on one small built-up area of real data before
+saying more. If it stays, decide whether walls count toward D31 and whether lower zooms need them.
+
+## E084: the colors of inferred walls (2026-12-20)
+
+### Question
+Do colors spread from what was observed keep an inferred wall from standing out?
+
+### Method
+The simplest first: each splat takes the mean, weighted by 1 / (d² + 0.05), of class 6 and class 2 points within 1.5 m; where
+there is none, the eave's color (class 6 near the top of the column) and the foot's (class 2) are blended by height. Code 2 in
+the provenance plane. `DORAYAKI_INFER_WALL_COLOR=flat` paints a placeholder gray (code 1) instead. Surface-harmonic
+(Laplacian) interpolation was not tried: what it would improve cannot be judged on two-color fixtures.
+
+### Measurements
+- On the box fixture the top 0.6 m is within 40 levels of the roof's red and the bottom 0.6 m of the ground's gray (test).
+- In the browser a wall fades from the roof's color to the ground's: it does not stand out from its surroundings, and it does
+  not look like a facade either. Observed wall points, where there are any, have their own color, and the inferred splats
+  next to them (beyond 0.5 m) take it within 1.5 m.
+- **Return intensity: not measured** (no real LAS on this machine; the fixtures carry none). It stays a measurement only and
+  is not mixed into the color.
+- Not measured: how real walls' points are colored. In data colored from an orthophoto a wall point is likely to carry the
+  color of what is above or below it in the photo (an inference, not checked here).
+
+### Decision
+Proposed to hfu: `near` as the color when walls are on; judge it on real data, then decide about harmonic interpolation.

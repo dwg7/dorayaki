@@ -17,6 +17,7 @@
     "demo:build": "npm run demo:tile && esbuild demo/src/main.ts demo/src/equaltiles.ts --bundle --format=esm --external:maplibre-gl --sourcemap --outdir=demo/build",
     "demo": "npm run demo:tile && esbuild demo/src/main.ts --bundle --format=esm --external:maplibre-gl --sourcemap --outdir=demo/build --servedir=. --serve=127.0.0.1:8000",
     "site": "esbuild scripts/build-site.ts --bundle --platform=node --format=esm --packages=external --outfile=demo/build/build-site.mjs --log-level=warning && node demo/build/build-site.mjs",
+    "measure:walls": "esbuild scripts/measure-walls.ts --bundle --platform=node --format=esm --outfile=demo/build/measure-walls.mjs --log-level=warning && node demo/build/measure-walls.mjs",
     "measure:codec": "esbuild scripts/measure-codec.ts --bundle --platform=node --format=esm --outfile=demo/build/measure-codec.mjs --log-level=warning && node demo/build/measure-codec.mjs",
     "measure:flight": "esbuild scripts/measure-flight.ts --bundle --platform=node --format=esm --outfile=demo/build/measure-flight.mjs --log-level=warning && node demo/build/measure-flight.mjs",
     "measure:framing": "esbuild scripts/measure-framing.ts --bundle --platform=node --format=esm --outfile=demo/build/measure-framing.mjs --log-level=warning && node demo/build/measure-framing.mjs",

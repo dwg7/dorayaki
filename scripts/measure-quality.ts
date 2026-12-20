@@ -25,6 +25,8 @@ import { visibleBounds } from "michiyuki";
 import { selectMixedTiles } from "../demo/src/mixed-selection.js";
 import { viewTiles } from "../demo/src/tile-view.js";
 import { decodeSurfelTileWithLevels } from "../demo/src/decode-tile.js";
+import { readInferredPart } from "../src/inferred.js";
+import { decodeSurfelBlock } from "../src/surfel-block.js";
 import { compareImages } from "../demo/src/image-metrics.js";
 import { splatInstances } from "../demo/src/splat-instances.js";
 
@@ -35,6 +37,11 @@ const flag = (name: string): string | undefined => {
   const [, value] = args.splice(i, 2);
   return value;
 };
+// E082: `--inferred`: the same reference zoom without and with its inferred splats (the candidate zoom argument is ignored): the share of
+// the frame left empty by each, and the share where an inferred splat is what is seen.
+const inferredAt = args.indexOf("--inferred");
+const inferredMode = inferredAt >= 0;
+if (inferredMode) args.splice(inferredAt, 1);
 const viewsArg = flag("--views");
 const outDir = flag("--out");
 const [refDir, refZoomArg, candZoomArg, candDirArg] = args;
@@ -45,7 +52,7 @@ if (!refDir || !refZoomArg || !candZoomArg) {
 const candDir = candDirArg ?? refDir;
 
 /** Splat instances of every tile of one zoom; `bytes` is the tile files' size. */
-function loadZoom(dir: string, z: number): { tiles: TileInstances[]; bytes: Map<string, number> } {
+function loadZoom(dir: string, z: number, withInferred = false): { tiles: TileInstances[]; bytes: Map<string, number> } {
   const tiles: TileInstances[] = [];
   const bytes = new Map<string, number>();
   const zdir = join(dir, String(z));
@@ -56,7 +63,9 @@ function loadZoom(dir: string, z: number): { tiles: TileInstances[]; bytes: Map<
       const x = Number(xs), y = Number(f.slice(0, -4));
       const file = new Uint8Array(readFileSync(join(zdir, xs, f)));
       const decoded = decodeSurfelTileWithLevels(file);
-      tiles.push({ tile: { z, x, y }, instances: splatInstances(decoded.splats) });
+      const part = withInferred ? readInferredPart(file) : undefined;
+      const splats = part ? [...decoded.splats, ...decodeSurfelBlock(part.block)] : decoded.splats;
+      tiles.push({ tile: { z, x, y }, instances: splatInstances(splats) });
       bytes.set(`${z}/${x}/${y}`, file.byteLength);
     }
   }
@@ -151,6 +160,28 @@ if (mixedMode) {
 }
 console.log(`reference ${refDir} z${refZoomArg}: ${ref.tiles.length} tiles, ${count(ref.tiles)} splats; candidate ${candDir} ${mixedMode ? "mixed/single" : "z" + candZoomArg} (loaded in ${((performance.now() - t0) / 1000).toFixed(1)} s)`);
 if (outDir) mkdirSync(outDir, { recursive: true });
+
+if (inferredMode) {
+  const all = loadZoom(refDir, Number(refZoomArg), true);
+  console.log(`with the inferred splats: ${count(all.tiles)} splats`);
+  console.table(viewSpecs.map(([lng, lat, zoom, bearing, pitch], vi) => {
+    const view: View = { lng, lat, zoom, bearing, pitch, width: 800, height: 600, centreZ: groundHeight(ref.tiles, lng, lat) };
+    const a = renderTiles(ref.tiles, view), b = renderTiles(all.tiles, view);
+    let emptyA = 0, emptyB = 0, seen = 0;
+    for (let i = 0; i < a.depth.length; i++) {
+      if (a.depth[i] === Infinity) emptyA++;
+      if (b.depth[i] === Infinity) emptyB++;
+      if (b.depth[i] !== Infinity && b.depth[i]! < a.depth[i]! - 0.05) seen++;
+    }
+    if (outDir) {
+      writeFileSync(join(outDir, `view${vi + 1}-observed.png`), png(a));
+      writeFileSync(join(outDir, `view${vi + 1}-inferred.png`), png(b));
+    }
+    const share = (n: number) => +(n / a.depth.length).toFixed(4);
+    return { view: `${vi + 1}: z${zoom} b${bearing} p${pitch}`, "empty without": share(emptyA), "empty with": share(emptyB), "inferred seen": share(seen) };
+  }));
+  process.exit(0);
+}
 
 const rows: Array<Record<string, number | string>> = [];
 viewSpecs.forEach(([lng, lat, zoom, bearing, pitch], vi) => {

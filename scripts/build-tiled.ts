@@ -15,7 +15,7 @@
  *            time (src/pmtiles-file.ts, E022 step 4): memory does not grow with the size of the archive.
  * A finished scatter file or tile job leaves a marker, so a rerun with the same work directory skips it. The recipe comes from the
  * environment: DORAYAKI_COLOR_MATCH (E033: a color-match table, colors brought to its reference project at scatter), DORAYAKI_NOCOLOR (drop | sea[:r,g,b]: points under 3 m whose LAS color is exactly 65535 in all three channels have none), DORAYAKI_MIN_Z (metres: points below it are not used at all; off by default), DORAYAKI_BUILD_COMMIT (recorded in the archive's metadata), DORAYAKI_ADAPTIVE_LEVELS (required), _THICKNESS, _COLOR, _SPARSE, _SPARSE_SCALE, DORAYAKI_ZOOM_CELL_SCALE, _THICKNESS_SCALE, _COLOR_SCALE (E023), DORAYAKI_CLASS_PLANE,
- * DORAYAKI_TILE_COMPRESSION. The result does not depend on the number of workers (same bytes).
+ * DORAYAKI_TILE_COMPRESSION, DORAYAKI_INFER_WALLS and _WALL_COLOR (E083, E084: inferred walls, off by default). The result does not depend on the number of workers (same bytes).
  * The work directory is removed at the end unless --keep is given.
  */
 import { spawn } from "node:child_process";
@@ -42,7 +42,10 @@ import { parseLasSpec } from "../src/pointcloud/las-spec.js";
 import { buildTilePieces, type TileBuildConfig } from "../src/pointcloud/tile-build.js";
 import { SHARD_RECORD_BYTES, forEachShardRecord, writeShardRecord } from "../src/pointcloud/tile-shard.js";
 import { decodeSurfelBlock, surfelBlockByteLength, type Splat } from "../src/surfel-block.js";
-import { extractSurfelBlocks } from "../src/mlt-frame.js";
+import { concatFrames, extractSurfelBlocks } from "../src/mlt-frame.js";
+import { inferredFrames } from "../src/inferred.js";
+import { inferWalls, wallDefaults, type WallStats } from "../src/pointcloud/walls.js";
+import { wallPointsOfTile } from "../src/pointcloud/wall-tile.js";
 import { mergeChildren } from "../src/pointcloud/pyramid.js";
 import { tileLatitude, tileLongitude, tileWidthMetres, type TileAddress } from "../src/tile-geometry.js";
 
@@ -64,6 +67,14 @@ const PYRAMID_TARGET = Number(process.env.DORAYAKI_PYRAMID_TARGET_SPLATS ?? 1600
 }
 const MIN_ZOOM = PYRAMID_ZOOMS.length > 0 ? PYRAMID_ZOOMS[PYRAMID_ZOOMS.length - 1]! : LOWER_ZOOMS.length > 0 ? LOWER_ZOOMS[LOWER_ZOOMS.length - 1]! : ZOOM;
 const classPlane = process.env.DORAYAKI_CLASS_PLANE === "1";
+/**
+ * E083, E084 (experimental, off by default): walls inferred from the roof outlines of the class 6 points down to the class 2
+ * ground, added to the z17 tiles only, in their own frames with a provenance plane (src/inferred.ts). `DORAYAKI_INFER_WALL_COLOR`:
+ * near (default: from observed points nearby) or flat (a placeholder gray).
+ */
+const inferredWalls = process.env.DORAYAKI_INFER_WALLS === "1";
+const wallColor = process.env.DORAYAKI_INFER_WALL_COLOR ?? "near";
+if (inferredWalls && wallColor !== "near" && wallColor !== "flat") throw new Error(`DORAYAKI_INFER_WALL_COLOR must be near or flat, got ${wallColor}`);
 /** Points below this height in metres are left out at scatter, the local ground of the color match included (returns from under the ground or the sea, as far as -10,000 m; one in a tile also widens the step of its quantized heights). */
 const minZ: number | undefined = process.env.DORAYAKI_MIN_Z ? Number(process.env.DORAYAKI_MIN_Z) : undefined;
 if (minZ !== undefined && !Number.isFinite(minZ)) throw new Error(`DORAYAKI_MIN_Z must be a number of metres, got ${process.env.DORAYAKI_MIN_Z}`);
@@ -224,7 +235,7 @@ function scatterJob([work, fiArg, zoneArg, specArg]: string[]): void {
       // A point clamped into its tile after stepping can lie millimetres outside it, and float32 rounds a value just under the width up to the
       // width (resolution 2e-5 m at 250 m): keep every point 0.1 mm inside [0, width).
       const hi = t.width - 1e-4;
-      writeShardRecord(t.view, t.n * SHARD_RECORD_BYTES, Math.min(hi, Math.max(0, loc.east)), Math.min(hi, Math.max(0, loc.south)), z, r, g, b, classPlane ? planeClassSlot(c, returns) : -1);
+      writeShardRecord(t.view, t.n * SHARD_RECORD_BYTES, Math.min(hi, Math.max(0, loc.east)), Math.min(hi, Math.max(0, loc.south)), z, r, g, b, classPlane || inferredWalls ? planeClassSlot(c, returns) : -1);
       t.n++; t.total++; kept++;
       if (t.n * SHARD_RECORD_BYTES === BUF) flush(t);
     });
@@ -234,7 +245,7 @@ function scatterJob([work, fiArg, zoneArg, specArg]: string[]): void {
   for (const t of perTile.values()) flush(t);
   const tiles: Record<string, number> = {};
   for (const [k, t] of perTile) tiles[k] = t.total;
-  writeFileSync(`${work}/scatter-${fi}.json`, JSON.stringify({ file: spec.path, points: header.count, kept, clamped, ...(noColor ? { noColor: noColor.mode, dropped, recolored } : {}), ...(minZ !== undefined ? { minZ, belowMinZ } : {}), seconds: (performance.now() - t0) / 1000, tiles, ...(colorMatchTable ? { colorProject: project ?? null, colorMatched: !!match, colorTable: fileHash(process.env.DORAYAKI_COLOR_MATCH!) } : {}) }));
+  writeFileSync(`${work}/scatter-${fi}.json`, JSON.stringify({ file: spec.path, points: header.count, kept, clamped, ...(noColor ? { noColor: noColor.mode, dropped, recolored } : {}), ...(minZ !== undefined ? { minZ, belowMinZ } : {}), seconds: (performance.now() - t0) / 1000, tiles, ...(inferredWalls ? { inferWalls: true } : {}), ...(colorMatchTable ? { colorProject: project ?? null, colorMatched: !!match, colorTable: fileHash(process.env.DORAYAKI_COLOR_MATCH!) } : {}) }));
 }
 
 // ---------------------------------------------------------------------------------------------------------------- tile
@@ -243,46 +254,57 @@ function tileJob([work, x, y]: string[]): void {
   const tile: TileAddress = { z: ZOOM, x: Number(x), y: Number(y) };
   const t0 = performance.now();
   const dir = `${work}/shards/${x}_${y}`;
-  const files = readdirSync(dir).filter((f) => f.endsWith(".bin")).sort((a, b) => parseInt(a) - parseInt(b));
+  const files = shardFiles(dir);
   const CHUNK = 1 << 20; // records
   const buf = new Uint8Array(CHUNK * SHARD_RECORD_BYTES);
   // The same bound again on reading: shards written by a run before that fix hold values rounded up to the width.
   const hi = tileWidthMetres(tile) - 1e-4;
-  /** Every record of the tile's shards, in sheet order, with the shard's index. */
-  const readShards = (fn: (sheet: number, e: number, s: number, u: number, r: number, g: number, b: number, slot: number) => void): void => {
-    for (const f of files) {
+  /** Every record of one tile's shards, in sheet order, with the shard's index. */
+  const readShardsOf = (of: TileAddress, fn: (sheet: number, e: number, s: number, u: number, r: number, g: number, b: number, slot: number) => void): void => {
+    const from = `${work}/shards/${of.x}_${of.y}`;
+    if (of !== tile && !existsSync(from)) return;
+    const top = tileWidthMetres(of) - 1e-4;
+    for (const f of of === tile ? files : shardFiles(from)) {
       const sheet = parseInt(f);
-      const each = (e: number, s: number, u: number, r: number, g: number, b: number, slot: number): void => fn(sheet, Math.min(e, hi), Math.min(s, hi), u, r, g, b, slot);
-      const fd = openSync(`${dir}/${f}`, "r");
-      const total = statSync(`${dir}/${f}`).size / SHARD_RECORD_BYTES;
-      if (!Number.isInteger(total)) throw new Error(`${dir}/${f}: size is not a whole number of records`);
+      const each = (e: number, s: number, u: number, r: number, g: number, b: number, slot: number): void => fn(sheet, Math.min(e, of === tile ? hi : top), Math.min(s, of === tile ? hi : top), u, r, g, b, slot);
+      const fd = openSync(`${from}/${f}`, "r");
+      const total = statSync(`${from}/${f}`).size / SHARD_RECORD_BYTES;
+      if (!Number.isInteger(total)) throw new Error(`${from}/${f}: size is not a whole number of records`);
       for (let done = 0; done < total;) {
         const n = Math.min(CHUNK, total - done), want = n * SHARD_RECORD_BYTES;
         let got = 0;
-        while (got < want) { const r = readSync(fd, buf, got, want - got, done * SHARD_RECORD_BYTES + got); if (r === 0) throw new Error(`${dir}/${f}: short read`); got += r; }
+        while (got < want) { const r = readSync(fd, buf, got, want - got, done * SHARD_RECORD_BYTES + got); if (r === 0) throw new Error(`${from}/${f}: short read`); got += r; }
         forEachShardRecord(buf, n, each);
         done += n;
       }
       closeSync(fd);
     }
   };
-  // E051: the height class of a point comes from the local ground of the tile's own points, so the shards are read twice.
-  let correct: ReturnType<typeof colorOffsetter> | undefined;
-  let ground: GroundGrid | undefined;
-  if (colorOffsets) {
-    const width = tileWidthMetres(tile);
-    correct = colorOffsetter(colorOffsets.table, colorOffsets.field, tile.x, tile.y, width);
-    ground = new GroundGrid(0, 0, width, width);
-    readShards((_sheet, e, s, u) => ground!.add(e, s, u));
+  /** A tile's records with the E051 color offsets applied, when there are any. */
+  const readColored: typeof readShardsOf = (of, fn) => {
+    if (!colorOffsets) { readShardsOf(of, fn); return; }
+    // E051: the height class of a point comes from the local ground of the tile's own points, so the shards are read twice.
+    const width = tileWidthMetres(of);
+    const correct = colorOffsetter(colorOffsets.table, colorOffsets.field, of.x, of.y, width);
+    const ground = new GroundGrid(0, 0, width, width);
+    readShardsOf(of, (_sheet, e, s, u) => ground.add(e, s, u));
     ground.finish();
-  }
-  const pieces = buildTilePieces((feedPoint) => {
-    readShards((sheet, e, s, u, r, g, b, slot) => {
-      if (!correct) { feedPoint(e, s, u, r, g, b, slot); return; }
-      const c = correct(sheet, e, s, ground!.above(e, s, u), Math.round(r * 255), Math.round(g * 255), Math.round(b * 255));
-      feedPoint(e, s, u, c[0] / 255, c[1] / 255, c[2] / 255, slot);
+    readShardsOf(of, (sheet, e, s, u, r, g, b, slot) => {
+      const c = correct(sheet, e, s, ground.above(e, s, u), Math.round(r * 255), Math.round(g * 255), Math.round(b * 255));
+      fn(sheet, e, s, u, c[0] / 255, c[1] / 255, c[2] / 255, slot);
     });
+  };
+  const pieces = buildTilePieces((feedPoint) => {
+    readColored(tile, (_sheet, e, s, u, r, g, b, slot) => feedPoint(e, s, u, r, g, b, slot));
   }, tile, recipe());
+  // E083: walls for the z17 tile, from its points and a margin of its neighbors'.
+  let walls: { frames: Uint8Array[]; splats: number; stats: WallStats } | undefined;
+  if (inferredWalls) {
+    const points = wallPointsOfTile(tile, (of, fn) => readColored(of.x === tile.x && of.y === tile.y ? tile : of, (_sheet, e, s, u, r, g, b, slot) => fn(e, s, u, r, g, b, slot)));
+    const width = tileWidthMetres(tile);
+    const found = inferWalls(points.building, points.ground, width, { ...wallDefaults(width / 512), color: wallColor as "near" | "flat" });
+    walls = { frames: inferredFrames(found.splats.map((s) => ({ ...s, a: 242 })), found.codes, gz), splats: found.splats.length, stats: found.stats };
+  }
   const out = process.env.DORAYAKI_TILED_OUT!;
   // `sources`: the shard files this build read (D26: a later sheet that adds one makes the tile stale).
   const stats: Record<string, unknown> = { tile: `${x}/${y}`, points: pieces[0]!.points, voxels: pieces[0]!.voxels, sources: files, perZoom: {} as Record<number, number> };
@@ -294,7 +316,10 @@ function tileJob([work, x, y]: string[]): void {
     if (p.tile.z === ZOOM) {
       const path = `${out}/${ZOOM}/${x}/${y}.mlt`;
       mkdirSync(dirname(path), { recursive: true });
-      writeFileAtomic(path, encodeTile(p.splats));
+      const observed = encodeTile(p.splats);
+      const bytes = walls ? concatFrames([observed, ...walls.frames]) : observed;
+      writeFileAtomic(path, bytes);
+      if (walls) stats.walls = { splats: walls.splats, bytes: bytes.byteLength - observed.byteLength, ...walls.stats };
     } else {
       const d = `${work}/pieces/${p.tile.z}/${p.tile.x}/${p.tile.y}`;
       mkdirSync(d, { recursive: true });
@@ -309,6 +334,11 @@ function tileJob([work, x, y]: string[]): void {
   stats.maxRssMB = process.resourceUsage().maxRSS / 1024;
   // Last, and whole or not at all: a rerun takes this file's existence to mean the tile and its pieces are on the disk.
   writeFileAtomic(`${work}/done/${x}_${y}.json`, JSON.stringify(stats));
+}
+
+/** A tile directory's shard files in sheet order. */
+function shardFiles(dir: string): string[] {
+  return readdirSync(dir).filter((f) => f.endsWith(".bin")).sort((a, b) => parseInt(a) - parseInt(b));
 }
 
 // ---------------------------------------------------------------------------------------------------------------- orchestrator
@@ -364,6 +394,10 @@ async function orchestrate(argv: string[]): Promise<void> {
   await clock("scatter", () => runJobs(
     specs.flatMap((s, fi) => (existsSync(`${work}/scatter-${fi}.json`) ? [] : [["scatter", work, String(fi), zoneArg, s]])), workers));
   const scatterStats = specs.map((_, fi) => JSON.parse(readFileSync(`${work}/scatter-${fi}.json`, "utf8")) as ScatterRecord & { points: number; kept: number; clamped: number; seconds: number });
+  // Shards scattered without the walls carry no classes for them, and a work directory must not mix the two.
+  if (scatterStats.some((s) => !!(s as { inferWalls?: boolean }).inferWalls !== inferredWalls)) {
+    throw new Error(`${work} was scattered with DORAYAKI_INFER_WALLS=${inferredWalls ? "0" : "1"}; use the same setting or a new name`);
+  }
   const shardBytes = scatterStats.reduce((n, s) => n + s.kept * SHARD_RECORD_BYTES, 0);
 
   // tile jobs, biggest first
@@ -392,7 +426,12 @@ async function orchestrate(argv: string[]): Promise<void> {
     if (!existsSync(markerPath)) continue;
     const dir = `${work}/shards/${t.x}_${t.y}`;
     const files = readdirSync(dir).filter((f) => f.endsWith(".bin"));
-    const newest = Math.max(...files.map((f) => statSync(`${dir}/${f}`).mtimeMs));
+    let newest = Math.max(...files.map((f) => statSync(`${dir}/${f}`).mtimeMs));
+    // E083: the walls read the neighbors' shards too.
+    if (inferredWalls) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const near = `${work}/shards/${t.x + dx}_${t.y + dy}`;
+      if ((dx || dy) && existsSync(near)) for (const f of shardFiles(near)) newest = Math.max(newest, statSync(`${near}/${f}`).mtimeMs);
+    }
     let marker: { sources?: string[] } | undefined;
     try { marker = JSON.parse(readFileSync(markerPath, "utf8")) as { sources?: string[] }; } catch { marker = undefined; }
     const tilePath = `${out}/${ZOOM}/${t.x}/${t.y}.mlt`;
@@ -416,6 +455,8 @@ async function orchestrate(argv: string[]): Promise<void> {
   const archiveTiles: TileAddress[] = [];
   const manifestTiles: Array<TileAddress & { levels: number[]; bytes: number }> = [];
   const perZoom: Record<number, { tiles: number; splats: number; bytes: number }> = {};
+  const wallStats = inferredWalls ? (jobStats as unknown as Array<{ walls?: WallStats & { splats: number; bytes: number } }>).reduce(
+    (a, j) => { for (const [k, v] of Object.entries(j.walls ?? {})) a[k] = (a[k] ?? 0) + (v as number); return a; }, {} as Record<string, number>) : undefined;
   const add = (t: TileAddress, bytes: number, splats: number): void => {
     archiveTiles.push(t);
     manifestTiles.push({ ...t, levels: [splats], bytes });
@@ -474,7 +515,7 @@ async function orchestrate(argv: string[]): Promise<void> {
     for (const t of top) { minX = Math.min(minX, t.x); maxX = Math.max(maxX, t.x); minY = Math.min(minY, t.y); maxY = Math.max(maxY, t.y); }
     const o = { z: ZOOM, x: minX, y: minY };
     const bounds: [number, number, number, number] = [tileLongitude(o, 0), tileLatitude(o, maxY - minY + 1), tileLongitude(o, maxX - minX + 1), tileLatitude(o, 0)];
-    const stats = { inputs: specs, workers, points: scatterStats.reduce((n, s) => n + s.kept, 0), tiles: manifestTiles.length, maxzoomTiles: top.length, perZoom, tileBytes: manifestTiles.reduce((n, t) => n + t.bytes, 0) };
+    const stats = { inputs: specs, workers, points: scatterStats.reduce((n, s) => n + s.kept, 0), tiles: manifestTiles.length, maxzoomTiles: top.length, perZoom, tileBytes: manifestTiles.reduce((n, t) => n + t.bytes, 0), ...(wallStats ? { inferredWalls: { color: wallColor, ...wallStats } } : {}) };
     const manifest = {
       name: `${name}: tile-aligned build, aggregated z${LOWER_ZOOMS.join(",")}, maxzoom z${ZOOM}`,
       attribution: process.env.DORAYAKI_ATTRIBUTION ?? "点群: 静岡県 VIRTUAL SHIZUOKA (CC BY) を加工して作成", // `DORAYAKI_ATTRIBUTION` for other sources
@@ -496,6 +537,8 @@ async function orchestrate(argv: string[]): Promise<void> {
           builder: process.env.DORAYAKI_BUILD_COMMIT,
           colorOffsets: colorOffsets ? fileHash(process.env.DORAYAKI_COLOR_OFFSETS!, `${dirname(process.env.DORAYAKI_COLOR_OFFSETS!)}/${colorOffsets.table.field.file}`) : undefined,
         })),
+        // E083: an archive with inferred splats says so.
+        ...(wallStats ? { dorayakiInferred: { walls: true, color: wallColor, splats: wallStats.splats ?? 0, zooms: [ZOOM] } } : {}),
       },
     });
     console.log(JSON.stringify({

@@ -14,6 +14,7 @@ import type { CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap 
 import type { PackedBlock } from "../../src/surfel-block.js";
 import { tileWidthMetres, type TileAddress } from "../../src/tile-geometry.js";
 import {
+  type DrawOptions,
   createSurfelProgram,
   deleteSurfelBuffers,
   deleteSurfelProgram,
@@ -50,6 +51,8 @@ export interface LayerTile {
   packed?: Pick<PackedBlock, "count" | "records" | "zOrigin" | "zStep" | "scaleLog2Min">;
   /** Per-splat class codes for packed tiles (src/class-plane.ts), uploaded as one byte per splat; more can arrive later with setTileClasses (E021). */
   classes?: Uint8Array;
+  /** E082: the tile's inferred splats (src/inferred.ts) and their method codes, kept apart from the observed records. */
+  inferred?: { packed: Pick<PackedBlock, "count" | "records" | "zOrigin" | "zStep" | "scaleLog2Min">; codes: Uint8Array };
   /** Level table; omitted means one level holding every surfel. */
   levels?: readonly number[];
   /**
@@ -164,6 +167,8 @@ export class SurfelLayer implements CustomLayerInterface {
   private hideMask: Uint32Array<ArrayBuffer> = new Uint32Array(4);
   /** Color by class (`?color=class`): the palette of class-palette.ts instead of the stored colors. */
   classColor = false;
+  /** E082, `?look=provenance`: draw the inferred splats in the color of their method. */
+  provenanceColor = false;
   /** Color by the tilt of the normal (`?color=slope` or `?color=aspect`), or undefined for the stored (or class) color. */
   tiltColor: "slope" | "aspect" | undefined = undefined;
   private pendingClasses = new Map<string, { tile: TileAddress; codes: Uint8Array }>();
@@ -257,12 +262,16 @@ export class SurfelLayer implements CustomLayerInterface {
     for (const [k, gone] of have) {
       if (gone.buffers) for (const b of this.retained.put(k, gone.buffers, surfelBufferBytes(gone.buffers))) deleteSurfelBuffers(gl, b);
     }
-    this.tiles = next.map(({ tile, packed, classes, levels, replaces }, i): TileState => {
+    this.tiles = next.map(({ tile, packed, classes, inferred, levels, replaces }, i): TileState => {
       const { kept, buffers: back } = found[i]!;
       if (kept) { kept.replaces = replaces ?? []; return kept; }
       const { widthMetres, model, xy } = this.placement(tile);
       if (this.zOffset) model[14] = this.zOffset * model[10]!;
       const buffers = back ?? (packed ? uploadPacked(gl, packed.records, packed.count, packed.zOrigin, packed.zStep, packed.scaleLog2Min, classes) : undefined);
+      if (buffers && !back && inferred) {
+        const p = inferred.packed;
+        buffers.inferred = uploadPacked(gl, p.records, p.count, p.zOrigin, p.zStep, p.scaleLog2Min, inferred.codes);
+      }
       const count = buffers ? buffers.count : 0;
       return { tile, levels: levels ?? [count], widthMetres, model, xy, buffers, replaces: replaces ?? [], drawn: false };
     });
@@ -310,8 +319,9 @@ export class SurfelLayer implements CustomLayerInterface {
     for (const t of this.tiles) {
       if (!t.buffers || (!this.drawAllTiles && t.tile.z !== zoom)) continue;
       plan = drawPlan(t, displayZoom);
+      const inferredPart = t.buffers.inferred;
       const matrix = Float32Array.from(multiplyMat4(options.defaultProjectionData.mainMatrix, t.model));
-      drawSurfels(gl, program, t.buffers, {
+      const drawOptions: DrawOptions = {
         matrix,
         tileWidthMetres: t.widthMetres,
         ...(t.xy ? { xy: t.xy } : {}),
@@ -330,8 +340,13 @@ export class SurfelLayer implements CustomLayerInterface {
         hideMask: this.hideMask,
         classColor: this.classColor,
         ...(this.tiltColor ? { tiltColor: this.tiltColor } : {}),
-      });
-      if (collect) { tiles++; surfels += plan.count; if (!t.drawn) first.push(t); }
+      };
+      drawSurfels(gl, program, t.buffers, drawOptions);
+      if (inferredPart) {
+        const { count: _count, ...rest } = drawOptions;
+        drawSurfels(gl, program, inferredPart, { ...rest, provenance: this.provenanceColor });
+      }
+      if (collect) { tiles++; surfels += plan.count + (inferredPart?.count ?? 0); if (!t.drawn) first.push(t); }
     }
     return { tiles, surfels, plan, first };
   }
