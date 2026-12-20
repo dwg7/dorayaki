@@ -195,13 +195,13 @@ export const PLACES: readonly Place[] = [
     flags: { ...AREA, fixtures: "0", dem: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-nyc-midtown-dtm.pmtiles" },
   },
   {
-    id: "nagasaki-equaltiles-a", title: "Nagasaki, whole prefecture (EqualTiles A, draft)", group: "japan", published: true,
+    id: "nagasaki-equaltiles-a", title: "Nagasaki, whole prefecture (EqualTiles)", group: "japan", published: true,
     // E081: the same 7,997 sheets as Nagasaki above, on EqualTiles with the tile boundaries on the authalic latitude (A), orders 5 to 15, one PMTiles for the face (100 GiB), read with range requests.
     url: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/nagasaki-equaltiles-a-2026-12-20/index.json", dev: "tiles/nagasaki-eq-hpx/index.json",
-    summary: "The whole prefecture of Nagasaki, the same points and colors as Nagasaki, carried on EqualTiles (equal-area HEALPix tiles, orders 5 to 15) with the boundaries on the authalic latitude: a draft of EqualTiles A.",
+    summary: "The whole prefecture of Nagasaki, the same points and colors as Nagasaki, carried on EqualTiles (equal-area HEALPix tiles, orders 5 to 15) with the boundaries on the authalic latitude, as EqualTiles SPEC.md (v0.1 draft) defines them.",
     attribution: OPEN_NAGASAKI,
     startView: { center: [129.8699, 32.7440], zoom: 16.2, bearing: -30, pitch: 60 },
-    note: "A draft: a viewer without A (authalic) support places the tiles up to about 14 km off. Not for surveying or navigation.",
+    note: "EqualTiles is a draft: a viewer that reads the tiles on the geodetic latitude places them up to about 14 km off. Not for surveying or navigation.",
     flags: AREA,
   },
   {

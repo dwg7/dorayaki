@@ -28,3 +28,20 @@ test("a catalog is read back; anything else is refused with its name", () => {
   assert.throws(() => readCatalog({ faces: { "3": "x" }, minOrder: 9, maxOrder: 15, bounds }, "old.json"), /old\.json: not an EqualTiles catalog/);
   assert.throws(() => readCatalog({ faces: [], minOrder: 0, maxOrder: 1 }), /needs "bounds"/);
 });
+
+test("the latitude is written as SPEC.md's lat and ellipsoid, with the older name beside it", () => {
+  const make = (latitude?: "authalic") => makeCatalog({ made: new Date(0), attribution: "a", minOrder: 9, maxOrder: 15, bounds, faces: [], ...(latitude ? { latitude } : {}) });
+  const a = make("authalic"), g = make();
+  assert.deepEqual([a.lat, a.ellipsoid, a.latitude], ["authalic", "GRS80", "authalic"]);
+  assert.deepEqual([g.lat, g.latitude], ["geodetic", undefined]);
+  assert.equal(healpixMetadata(3, "authalic").lat, "authalic");
+});
+
+test("lat is read first, the older latitude if there is no lat, and an unknown value is refused", () => {
+  const c = { faces: [], minOrder: 0, maxOrder: 1, bounds };
+  assert.equal(readCatalog({ ...c, lat: "authalic", ellipsoid: "GRS80" }).latitude, "authalic");
+  assert.equal(readCatalog({ ...c, latitude: "authalic" }).latitude, "authalic");
+  assert.equal(readCatalog({ ...c, lat: "geodetic", latitude: "authalic" }).latitude, "geodetic");
+  assert.equal(readCatalog(c).latitude, undefined);
+  assert.throws(() => readCatalog({ ...c, lat: "conformal" }, "x.json"), /x\.json: unknown lat "conformal"/);
+});
