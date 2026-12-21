@@ -2,7 +2,7 @@
 
 For whoever (person or agent) keeps the real-data tilesets going, with no memory of earlier work. The role covers tile production
 (downloads, builds, color, serving, upkeep of published tiles) and upkeep of the formats (Surfel Block, the MLT frame, the class
-plane, the builder: format.md, build.md). Tours and the camera package are another role's (2026-12-06).
+plane, the provenance plane, the builder: format.md, build.md). Tours and the camera package are another role's (2026-12-06).
 
 Written 2026-12-06 from what stages 1
 to 4 of the Nagasaki tileset showed. Recipes and sizes are in datasets.md, the builder in build.md.

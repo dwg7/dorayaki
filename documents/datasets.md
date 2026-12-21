@@ -750,7 +750,7 @@ still hold 3.5 points at Sasebo). Merging coplanar cells is what keeps Sasebo be
   (millimetre level at this extent) and 8-bit color.
 - **Fitness for measurement.** Dorayaki is a rendering form. It is not a survey product and its accuracy against ground truth has not been evaluated.
   Do not measure on it.
-- **Standardization.** The MLT frame tags 0xD0 and 0xD1 are experimental, not assigned. 3D Tiles is an OGC community standard with Cesium, deck.gl, iTowns,
+- **Standardization.** The MLT frame tags 0xD0 to 0xD3 are experimental, not assigned. 3D Tiles is an OGC community standard with Cesium, deck.gl, iTowns,
   QGIS and others reading it.
 
 ### What is not size but may matter

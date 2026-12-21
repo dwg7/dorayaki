@@ -186,7 +186,7 @@ Current repository structure:
 src/surfel-block.ts          Surfel Block encoder/decoder, version 6 only (12-byte bit-packed records; documents/format.md)
 src/equaltiles/              E069, E070, E071 (catalog.ts: SPEC.md's index.json and archive metadata): the tile frame and z/x/y addressing shared by builder and viewer (demo/src/equaltiles-source.ts); healpix.ts copied from EqualTiles (MIT, do not edit)
 src/splat.ts                 splat geometry: rotations, disc <-> splat conversions
-src/mlt-frame.ts             experimental MLT frame wrapper (tags 0xD0 surfel block, 0xD1 class plane)
+src/mlt-frame.ts             experimental MLT frame wrapper (tags 0xD0 surfel block, 0xD1 class plane, 0xD2 provenance plane, 0xD3 inferred block)
 src/class-plane.ts           class plane: one class code per splat beside the block
 src/provenance-plane.ts, inferred.ts  E082: inferred splats in a block of their own (0xD3) with a method code a splat (0xD2)
 src/pointcloud/walls.ts, wall-tile.ts  E083, E084: walls inferred from roof outlines (off by default); fixtures: src/fixtures/walls.ts, wall-error.ts
@@ -253,7 +253,7 @@ demo/src/surface-splat.ts    E067: surface splatting (`?look=surface`): the offs
 demo/src/layout-c.ts         the default layout (left controls, bottom display, floating, dark with the dark basemap); ?ui=panel for the old panel
 demo/src/places.ts           E054: the ledger of places (what the viewer and the site list); entry-page.ts the site's index.html; place-panel.ts
 docs/                        built GitHub Pages site only (npm run site; do not edit by hand)
-documents/format.md          Surfel Block version 6, the MLT frame and the class plane
+documents/format.md          Surfel Block version 6, the MLT frames, the class plane and the provenance plane
 documents/operations.md      the production runbook: downloads, stages, uploads, version pins, lessons
 documents/build.md           how tilesets are built (build:tiled, streaming fit, adaptive merging)
 documents/inferred-walls.md  E082 to E084: inferred walls, conditions for generative completion, outline sources, related work
