@@ -4,16 +4,16 @@
  * With `authalic` the tile boundaries are drawn on the authalic latitude, the one in which areas of the ellipsoid are in proportion to sin(latitude):
  * every tile then has the same area on the ellipsoid. Inside a tile nothing changes: positions are still geodetic longitude and latitude (the
  * frame in frame.ts reads them from xyfToLonLat, which converts back), and a Surfel Block keeps its metres. The mode is the tileset's property: it
- * is written to the catalog (`latitude`) and the archive metadata, and a viewer sets it before it computes a tile address. Default `geodetic`: what
- * the earlier trials (Sasebo, NYC Midtown) were built with. healpix.ts stays as it was upstream; every use in this repository goes through here.
+ * is written to the catalog (`lat`, `ellipsoid`) and the archive metadata, and a viewer sets it before it computes a tile address. EqualTiles SPEC.md defines the authalic latitude since 2026-12-20
+ * and the builder uses it unless told otherwise; a catalog without the field is `geodetic`, what the earlier trials (Sasebo, NYC Midtown) were built with. healpix.ts stays as it was upstream; every use in this repository goes through here.
  */
 import { lonLatToXYF as sphereLonLatToXYF, xyfToLonLat as sphereXyfToLonLat, type HpxXYF } from "./healpix.js";
 
 export type LatitudeMode = "geodetic" | "authalic";
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
-/** WGS84, the ellipsoid healpix.ts's own comment names. */
-const F = 1 / 298.257223563, E2 = F * (2 - F), E = Math.sqrt(E2);
+/** GRS80, the ellipsoid of JGD2011, Dorayaki's choice of the two SPEC.md allows (D36). A catalog naming WGS84 reads the same: the two authalic latitudes are 0.07 mm apart. */
+const F = 1 / 298.257222101, E2 = F * (2 - F), E = Math.sqrt(E2);
 /** q(sin latitude): the area of the ellipsoid from the equator to the latitude is a² π q (a: the equatorial radius). */
 const q = (s: number): number => (1 - E2) * (s / (1 - E2 * s * s) - Math.log((1 - E * s) / (1 + E * s)) / (2 * E));
 const QP = q(1);

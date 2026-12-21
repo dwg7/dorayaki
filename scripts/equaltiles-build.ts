@@ -37,9 +37,9 @@ import { PmtilesCompression, PmtilesTileType } from "../src/pmtiles.js";
 const [inputs, zoneName, out, name, minOrderArg] = process.argv.slice(2);
 if (!inputs || !zoneName || !out || !name) throw new Error("usage: equaltiles-build <file.las[,...]> <utm zone> <out dir> <name> [min order]");
 const zone: Zone = Number.isFinite(Number(zoneName)) ? Number(zoneName) : zoneName;
-/** E079: DORAYAKI_EQ_LATITUDE=authalic draws the tile boundaries on the authalic latitude (src/equaltiles/geo.ts); the default is geodetic, as the earlier trials. Every phase must be run with the same value. */
+/** E079: the tile boundaries are drawn on the authalic latitude, as EqualTiles SPEC.md defines them (src/equaltiles/geo.ts); DORAYAKI_EQ_LATITUDE=geodetic builds the old way, as the earlier trials. Every phase must be run with the same value. */
 if (process.env.DORAYAKI_EQ_LATITUDE && !["geodetic", "authalic"].includes(process.env.DORAYAKI_EQ_LATITUDE)) throw new Error("DORAYAKI_EQ_LATITUDE: geodetic or authalic");
-setLatitudeMode(process.env.DORAYAKI_EQ_LATITUDE);
+setLatitudeMode(process.env.DORAYAKI_EQ_LATITUDE || "authalic");
 const dropNoColor = process.env.DORAYAKI_NOCOLOR === "drop";
 if (process.env.DORAYAKI_NOCOLOR && !dropNoColor) throw new Error("DORAYAKI_NOCOLOR: only drop is implemented here");
 /** E077: the color work of build:tiled at scatter: DORAYAKI_COLOR_MATCH (E033), then DORAYAKI_COLOR_OFFSETS (E051) with DORAYAKI_COLOR_CODES (the build's list of sheet codes, one a line: a sheet's index in the table). */
@@ -73,6 +73,15 @@ const [SLICE, SLICES] = (process.env.EQ_SLICE ?? "0/1").split("/").map(Number) a
 const work = process.env.EQ_WORK ?? `${out}/.shards`;
 if (PHASE === "all") rmSync(work, { recursive: true, force: true });
 mkdirSync(`${work}/.done`, { recursive: true });
+// The shards are addressed on one latitude: a work directory keeps which, so that a resumed build cannot mix the two.
+const latitudeFile = `${work}/.latitude`;
+if (existsSync(latitudeFile)) {
+  const was = readFileSync(latitudeFile, "utf8").trim();
+  if (was !== latitudeMode()) throw new Error(`${work} was scattered on the ${was} latitude: set DORAYAKI_EQ_LATITUDE=${was}, or start a new work directory`);
+} else {
+  if (readdirSync(`${work}/.done`).length > 0 && !process.env.DORAYAKI_EQ_LATITUDE) throw new Error(`${work} has shards from before the latitude was recorded: set DORAYAKI_EQ_LATITUDE to the one they were scattered with`);
+  writeFileSync(latitudeFile, `${latitudeMode()}\n`);
+}
 // DORAYAKI_SHARD_HASH=1: each shard file ends in the CRC-32 of its records, and the tile jobs check it: a disk that returns other bytes without an error
 // stops the build instead of going into the tiles. It does not see an error made before the hash (reading the LAS, computing the records).
 const SHARD_HASH = process.env.DORAYAKI_SHARD_HASH === "1";

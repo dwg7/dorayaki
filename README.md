@@ -98,7 +98,7 @@ scales, a rotation and a color. Here it is quantized into **12 bytes**
   Source Cooperative. See [documents/world.md](documents/world.md).
 - **Another tile grid.** The splats of New York Midtown are also carried on
   [EqualTiles](https://equaltiles.org/) (HEALPix faces as PMTiles with an `index.json`
-  catalog; `equaltiles:build`): an experiment (E069 to E072 in [EXPERIMENTS.md](EXPERIMENTS.md)).
+  catalog; `equaltiles:build`): an experiment (E069 to E072 in [EXPERIMENTS.md](EXPERIMENTS.md)). New builds draw the tiles on the authalic latitude, as SPEC.md defines them.
 - **Camera tours.** A tour is a camera as a function of time, written as a
   director plan or a shot script and compiled ahead of time, checked before
   it plays (speed, acceleration, turning, clearance over the ground). The

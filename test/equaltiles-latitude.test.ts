@@ -60,11 +60,11 @@ test("equal area on the ellipsoid: bands of equal face-area are bands of equal q
   assert.ok(spread(zStep("geodetic")) > 1e-4, "geodetic: not equal on the ellipsoid");
 });
 
-test("the catalog and the archive metadata say the latitude; without it the tileset is geodetic", () => {
+test("the catalog and the archive metadata say the latitude; a catalog built without it says geodetic", () => {
   const base = { made: new Date(0), attribution: "x", minOrder: 5, maxOrder: 15, bounds: [0, 0, 1, 1] as [number, number, number, number], faces: [{ face: 1, file: "face1.pmtiles", tiles: 1, bytes: 1 }] };
   assert.equal(readCatalog(makeCatalog({ ...base, latitude: "authalic" })).latitude, "authalic");
-  assert.equal(readCatalog(makeCatalog({ ...base, latitude: "geodetic" })).latitude, undefined);
-  assert.equal(readCatalog(makeCatalog(base)).latitude, undefined);
-  assert.equal((healpixMetadata(1, "authalic") as { latitude?: string }).latitude, "authalic");
-  assert.equal((healpixMetadata(1) as { latitude?: string }).latitude, undefined);
+  assert.equal(readCatalog(makeCatalog({ ...base, latitude: "geodetic" })).latitude, "geodetic");
+  assert.equal(readCatalog(makeCatalog(base)).latitude, "geodetic");
+  assert.equal((healpixMetadata(1, "authalic") as { lat?: string }).lat, "authalic");
+  assert.equal((healpixMetadata(1) as { lat?: string }).lat, undefined);
 });
