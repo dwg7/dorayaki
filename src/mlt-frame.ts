@@ -202,10 +202,12 @@ export function extractClassPlanes(tile: Uint8Array): Uint8Array[] {
     .map((f) => f.body);
 }
 
+/** Wrap a provenance plane body (src/provenance-plane.ts) in an experimental provenance plane frame (0xD2). */
 export function wrapProvenancePlane(plane: Uint8Array): Uint8Array {
   return encodeFrame(EXPERIMENTAL_PROVENANCE_PLANE_FRAME_TAG, plane);
 }
 
+/** Wrap the Surfel Block of a tile's inferred splats in an experimental inferred block frame (0xD3). */
 export function wrapInferredBlock(block: Uint8Array): Uint8Array {
   return encodeFrame(EXPERIMENTAL_INFERRED_BLOCK_FRAME_TAG, block);
 }

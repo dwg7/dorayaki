@@ -1,8 +1,11 @@
-# Format: Surfel Block version 6, the MLT frame and the class plane
+# Format: Surfel Block version 6, the MLT frame, the class plane and the provenance plane
 
-Status: implemented in `src/surfel-block.ts`, `src/mlt-frame.ts` and `src/class-plane.ts`. This is an experimental layout
-for the Dorayaki proof of concept, **not a specification and not a standard**. The frame tags 0xD0 and 0xD1 are **not
-assigned MLT values**. Any change will be stated explicitly and will bump a version number.
+Status: implemented in `src/surfel-block.ts`, `src/mlt-frame.ts`, `src/class-plane.ts`, `src/provenance-plane.ts` and
+`src/inferred.ts`. This is an experimental layout for the Dorayaki proof of concept, **not a specification and not a standard**.
+The frame tags 0xD0 to 0xD3 are **not assigned MLT values**. Any change will be stated explicitly and will bump a version number.
+What is implemented, what is only proposed: 0xD0 (the block) is in every tileset and 0xD1 (the class plane) is written when asked for
+(`DORAYAKI_CLASS_PLANE=1`); 0xD2 and 0xD3 (inferred splats) are proposed in E082 and not approved (decisions.md, D35), also written
+only when asked for (`DORAYAKI_INFER_WALLS=1`).
 
 Since 2026-11-27 (compaction, documents/decisions.md) only **version 6** is written and read. Versions 1 to 5 (32-byte discs,
 then 16-byte quantized splats as whole records or byte planes) are rejected with `UNSUPPORTED_VERSION`; their description is in
@@ -87,6 +90,11 @@ axis carries no meaning; how to shade a splat whose axis sign is arbitrary is no
 - Tile-local `x, y` become metres with the tile width `W = 2π · 6378137 · cos(lat_centre) / 2^zoom` at the tile's centre
   latitude (spherical Web Mercator). At zoom 16 and above the error of ignoring the change of scale within a tile is under
   0.01 % (NOTES.md).
+- On an EqualTiles (HEALPix face) tile (E069, E070; `src/equaltiles/frame.ts`) the block is the same: `x`, `y` are the tile-local face
+  coordinates (u toward north-east, v toward north-west) in `[0, 1)`, and `z`, scales and rotation are metres in (east, south, up)
+  as above. Only the placement differs: a tile is a parallelogram on the ground, and a 2 x 2 matrix fitted at the tile's centre takes
+  (u, v) to metres east and south. The address and that matrix come from outside the block, as the Web Mercator tile's do. Not a
+  specification either.
 - `z` is not ellipsoidal and not above local ground. Japanese survey point clouds in JGD2011 with heights referred to Tokyo
   Bay mean sea level go in unchanged; synthetic fixtures put their ground at `z = 0`. Which geoid model a producer used is
   not recorded.
@@ -117,16 +125,34 @@ a view of the records for that.
 Status: implemented in `src/mlt-frame.ts`. An experiment, not an MLT extension.
 
 The MapLibre Tile specification (`maplibre-tile-spec`, `docs/overview.md` "Frames" and `docs/specification/v1.md` "Tile
-Layout", read on 2026-11-12) makes a tile a concatenation of frames with no tile header:
+Layout", first read on 2026-11-12, read again on 2026-12-22 at upstream commit 6c589cc) makes a tile a concatenation of frames with
+no tile header:
 
 ```
 tile   := frame*
 frame  := [varint size] [u8 tag] [u8 body[size - 1]]
 ```
 
-`size` counts the tag byte plus the body; a decoder must skip a frame whose tag it does not recognise. Upstream assigns
-`0x01` (MLT v1) and `0x02` (MLT v2) and defines no private-use range. Dorayaki does not modify upstream MLT code and does
-not parse v1/v2 layers: to this wrapper they are frames to skip.
+`size` counts the tag byte plus the body; a decoder skips a frame whose tag it does not recognise. Upstream assigns
+`0x01` (MLT v1, stable) and `0x02` (MLT v2, under development) and defines no private-use range (the second reading found none;
+the layout is unchanged). Dorayaki does not modify upstream MLT code and does not parse v1/v2 layers: to this wrapper they are
+frames to skip.
+
+Upstream's v2 now carries Z values and untextured 3D triangle meshes, and its documentation lists a broader 3D extension (textured
+scenes, materials) as being in the requirements stage. Neither carries splats, and nothing here depends on them; if upstream assigns
+a range for other formats or a tag in 0xD0 to 0xD3, these tags change (a version bump here, stated in this file).
+
+### Frames of a tile
+
+| tag | body | a reader that does not know it | status |
+| ---: | --- | --- | --- |
+| `0x01`, `0x02` | MLT v1 and v2 layers (upstream) | skips | assigned upstream; not parsed here |
+| `0xD0` | Surfel Block (the observed splats) | skips: sees no splats | implemented, in use |
+| `0xD1` | class plane, one class code per splat of the 0xD0 block | skips: no classes | implemented, in use |
+| `0xD2` | provenance plane, one method code per splat of the 0xD3 block | skips | proposed (E082), not approved |
+| `0xD3` | Surfel Block of inferred splats | skips: sees only observed splats | proposed (E082), not approved |
+
+The order of frames does not matter. A tile may hold any of them; a tile with neither 0xD2 nor 0xD3 is entirely observed.
 
 ### Surfel frame, tag 0xD0
 
@@ -145,10 +171,11 @@ assignment could collide with it.
 
 - Every frame of the tile is validated, including frames after the surfel frame.
 - `size` is limited to uint32 (at most 5 bytes): a local limit, not an MLT rule.
-- Errors (`MltFrameError.code`): `TRUNCATED_VARINT`, `VARINT_OVERFLOW`, `ZERO_FRAME_SIZE` (no tag byte), `FRAME_OVERFLOW`
-  (`size` beyond the remaining bytes).
+- Errors (`MltFrameError.code`) when reading: `TRUNCATED_VARINT`, `VARINT_OVERFLOW`, `ZERO_FRAME_SIZE` (no tag byte),
+  `FRAME_OVERFLOW` (`size` beyond the remaining bytes); when writing: `INVALID_TAG` (not a uint8) and `BODY_TOO_LARGE`.
 - Bodies are views into the input. `extractSurfelBlocks` returns every 0xD0 body in tile order; what more than one per tile
-  means is not defined.
+  means is not defined. `extractClassPlanes`, `extractProvenancePlanes` and `extractInferredBlocks` do the same for 0xD1, 0xD2
+  and 0xD3; `wrapSurfelBlock`, `wrapClassPlane`, `wrapProvenancePlane` and `wrapInferredBlock` write them.
 - `src/mlt-frame.ts` imports nothing from `src/surfel-block.ts`: `decodeSurfelBlock(extractSurfelBlocks(tile)[0])`.
 
 ## Class plane, tag 0xD1 (version 1)
@@ -205,7 +232,7 @@ Status: **EXPERIMENTAL, unassigned**, proposed in E082 and not approved. Impleme
 Inferred splats (not observed by any sensor) are kept in **their own Surfel Block**, in a frame of tag 0xD3, and a provenance
 plane (tag 0xD2) gives each of its splats the method that made it. The observed block (0xD0) holds observed splats only, so a
 reader that does not know these frames skips them and cannot draw an inferred splat as an observed one. A tile without them is
-entirely observed. A tile has both frames or neither; the block has the layout of any Surfel Block (version 6); the plane's
+entirely observed. A tile has both frames or neither, one of each (`readInferredPart` throws on any other number); the block has the layout of any Surfel Block (version 6); the plane's
 count equals the block's.
 
 ```
@@ -230,6 +257,7 @@ In the demo: `?inferred=0` leaves them out, `?look=provenance` draws them by met
 
 ## Not decided
 
+- Whether the tags 0xD0 to 0xD3 stay (D35 and the format's whole tag range are the owner's to approve).
 - Which geoid model a producer uses, and recording it.
 - How to shade a splat whose axis sign is arbitrary.
 - What more than one surfel frame per tile means.

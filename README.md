@@ -143,8 +143,8 @@ Please read this before depending on anything here.
 - **Not a specification.** The byte layout changes without notice and
   version numbers rise freely (it is at version 6; breaking changes are
   stated in the format document).
-- **Not an MLT assignment.** Frame tag `0xD0` is a local, unassigned value
-  chosen for the experiment. The upstream MapLibre Tile implementation is
+- **Not an MLT assignment.** Frame tags `0xD0` to `0xD3` are local, unassigned values
+  chosen for the experiment (`0xD2` and `0xD3`, for inferred splats, are only proposed). The upstream MapLibre Tile implementation is
   unmodified.
 - **Real datasets, mostly small.** Numazu (one mesh), Kawazu (nine meshes,
   1.08 km2), Sasebo (32 sheets), the growing Nagasaki prefecture tileset,
@@ -179,7 +179,7 @@ in [EXPERIMENTS.md](EXPERIMENTS.md).
 
 | document | contents |
 | --- | --- |
-| [documents/format.md](documents/format.md) | Surfel Block version 6, the experimental MLT frame, the class plane |
+| [documents/format.md](documents/format.md) | Surfel Block version 6, the experimental MLT frames, the class plane, the provenance plane |
 | [documents/build.md](documents/build.md) | building tilesets tile by tile (`build:tiled`): streaming fit, merging, lower zooms |
 | [documents/demo.md](documents/demo.md) | the demo, URL flags, modules, the Pages site, the dark basemap, camera direction and tours |
 | [documents/datasets.md](documents/datasets.md) | Numazu, Kawazu, Sasebo, Open Nagasaki: recipes, hosting, size and scale, against 3D Tiles |
