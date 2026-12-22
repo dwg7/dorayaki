@@ -4599,3 +4599,37 @@ the provenance plane. `DORAYAKI_INFER_WALL_COLOR=flat` paints a placeholder gray
 
 ### Decision
 Proposed to hfu: `near` as the color when walls are on; judge it on real data, then decide about harmonic interpolation.
+
+## E085: the splat budget that follows the frame time, first implementation (2026-12-22)
+
+### Question
+Can the proposal of `documents/frame-time-budget.md` be built as a small piece that changes nothing unless asked for, and does a timer
+query give the layer's GPU time in the browser?
+
+### Method
+`?frame=<ms>` (with `?mixed=1`), off by default. Three parts, none of them in the format, the builders or `selectBudgetedTiles`:
+- `demo/src/gpu-timer.ts`: `EXT_disjoint_timer_query_webgl2` around the layer's `prerender` and `render` (two spans in the surface look),
+  summed per frame, results read a few frames later, a disjoint frame dropped; `SurfelLayer.onGpuFrame` hands over (ms, splats).
+- `demo/src/frame-budget.ts`: a pure controller. A cost per splat averaged over about a second from frames of at least 100,000 splats;
+  the budget is `(target - 5 ms) / cost`; changes at most once a second, not at all within 10 %, a fall at once, a rise at most 10 %.
+  `test/frame-budget.test.ts` has seven cases (initial, fall, slow rise to the ceiling, dead band, one heavy frame, ignored samples and reset, a fall after a rise).
+- `demo/src/main.ts`: the budget is read at every selection (`curSplats()`, `curBytes()`), the byte limit is
+  `min(?budget= MB, splats * 13.2)`; the look changing resets the cost. The fixed numbers (4,000,000 and 40 MB) are used where nothing has been
+  measured, while a tour plays (also the tour's tile plan), with `?splats=` and with `?render=`.
+
+### Observations
+- In headless Brave on the M-series Mac the timer query is there and returns a time and the number of splats a frame (the bridge fixture:
+  about 2.1 to 2.4 ms for 432 splats, a floor of a few ms a frame that explains the 100,000 splat minimum). No console error.
+- With the fixture the budget stays at the fixed 4,000,000 and `dorayaki.frameBudget.active` is false: below the minimum sample nothing is measured, as intended.
+- 404 tests pass (the seven new ones).
+
+### Not done, not measured
+- **Nothing on real data**: whether the cost per splat measured this way stays stable in a pan (the proposal's guess, 20 % between views on the M4),
+  whether the budget oscillates (E056 churn), what it settles at on the M1, in Safari or on an iPhone, and the picture at a larger ceiling.
+  It needs the Nagasaki archive, which is on slate, and a real device.
+- The caches (64 tiles, 32 MB of GPU buffers) are not scaled with the budget: only matters when `?budget=` is raised above 40.
+- No memory ceiling is chosen: `?budget=` (default 40) is the ceiling, so by default the budget can fall but not rise above today's.
+- `lint:tour` was not changed (a tour plays with the fixed budget, as the lint assumes).
+
+### Decision
+Kept as an opt-in flag; the default stays the fixed budget until the measurements above are made.
