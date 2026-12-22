@@ -4623,13 +4623,32 @@ query give the layer's GPU time in the browser?
 - With the fixture the budget stays at the fixed 4,000,000 and `dorayaki.frameBudget.active` is false: below the minimum sample nothing is measured, as intended.
 - 404 tests pass (the seven new ones).
 
-### Not done, not measured
-- **Nothing on real data**: whether the cost per splat measured this way stays stable in a pan (the proposal's guess, 20 % between views on the M4),
-  whether the budget oscillates (E056 churn), what it settles at on the M1, in Safari or on an iPhone, and the picture at a larger ceiling.
-  It needs the Nagasaki archive, which is on slate, and a real device.
+### Real data on slate (2026-12-22)
+`scripts/e085-budget.mjs`: the Nagasaki s6 archive (`serve:throttled`, 400 MB/s, no latency, on slate: Apple M4, headless Brave, 1920 x 1080,
+device pixel ratio 1), the soft look, the camera at 15.5/33.152/129.722 (Sasebo harbour) moving east for 45 s after the view settled, one
+page load a setting. The layer's GPU time is from the same timer query the budget reads (median of the frames in each 250 ms).
+
+| setting | splats drawn (median) | layer GPU ms (median, worst 250 ms) | frames a 250 ms | budget | changes of the budget |
+| --- | ---: | ---: | ---: | --- | ---: |
+| fixed (no `?frame=`) | 3,253,334 | 28.3 (32.6) | 8 | 4,000,000 / 40 MB | 0 |
+| `?frame=33` | 3,125,691 | 26.6 (30.9) | 9 | 2.19 M at the start, 3.20 M at the end (8.55 ns a splat) | 4 |
+| `?frame=16` | 854,578 | 10.3 (14.7) | 15 | 0.55 M at the start, 0.96 M at the end (11.2 ns a splat) | 8 |
+
+- Both runs with `?frame=` ended near what the cost allows: `(33 - 5) / 8.55 ns` = 3.3 M and `(16 - 5) / 11.2 ns` = 0.98 M splats. The budget
+  rose from below after the start (the first frames of a load are dearer per splat: uploads and a view still filling); it rose in steps of
+  about 10 % and did not fall back, so no oscillation was seen in 45 s of one pan. No console error in any run.
+- At `?frame=33` the picture was not compared with the fixed one and the frame was no cheaper than the fixed one by more than 2 ms: the fixed budget
+  (the 40 MB limit) already gave about the same splats on the M4. The use of the flag is a slower device or a target below today's.
+- `?frame=16` drew a quarter of the splats; whether that looks acceptable was not judged (no pictures taken).
+
+### Not measured
+- Pictures of the views at the lowered budgets, the churn (E056) of a moving budget over a longer or a faster pan, a tour, and the M1, Safari
+  and an iPhone (the cost per splat there, and whether there is a timer query); the picture at a larger ceiling (`?budget=`).
+
+### Left out
 - The caches (64 tiles, 32 MB of GPU buffers) are not scaled with the budget: only matters when `?budget=` is raised above 40.
 - No memory ceiling is chosen: `?budget=` (default 40) is the ceiling, so by default the budget can fall but not rise above today's.
 - `lint:tour` was not changed (a tour plays with the fixed budget, as the lint assumes).
 
 ### Decision
-Kept as an opt-in flag; the default stays the fixed budget until the measurements above are made.
+Kept as an opt-in flag; the default stays the fixed budget until the measurements under "Not measured" are made.
