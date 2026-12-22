@@ -1,6 +1,6 @@
 # A splat budget that follows the frame time (2026-12-17, proposed)
 
-A proposal, written for hfu to decide. Nothing here is implemented. It follows E064 (frame times of the looks), E074 (where the GPU
+A proposal, written for hfu to decide. A first implementation, behind `?frame=<ms>` and off by default, is E085 (2026-12-22); the memory ceiling, the cache scaling and the tests on devices below are still open. It follows E064 (frame times of the looks), E074 (where the GPU
 time of a frame goes), E075 and E076 (two things that did not help). The tile selection it touches belongs to the loading side
 (みちゆき); the drawing side (えし) supplies the measurements.
 

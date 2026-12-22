@@ -12,6 +12,7 @@
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap } from "maplibre-gl";
 
 import type { PackedBlock } from "../../src/surfel-block.js";
+import { GpuFrameTimer } from "./gpu-timer.js";
 import { tileWidthMetres, type TileAddress } from "../../src/tile-geometry.js";
 import {
   type DrawOptions,
@@ -140,10 +141,17 @@ export class SurfelLayer implements CustomLayerInterface {
   get look(): Look { return this.lookValue; }
   set look(value: Look) {
     this.lookValue = value;
-    if (value === "surface") this.prerender = (gl, options) => this.surfacePrerender(gl, options);
+    if (value === "surface") this.prerender = (gl, options) => { this.frameTimer?.begin(); this.surfacePrerender(gl, options); this.frameTimer?.end(); };
     else delete this.prerender; // the map runs an offscreen pass only for a layer that has one
   }
   private lookValue: Look = "flat";
+  /**
+   * E085: called with the GPU time of a frame of this layer (milliseconds) and the splats drawn in it, a few frames after it, where the
+   * browser has a timer query. Set it before the layer is added; the budget that follows the frame time (frame-budget.ts) is its reader.
+   */
+  onGpuFrame: ((gpuMs: number, splats: number) => void) | undefined;
+  private frameTimer: GpuFrameTimer | undefined;
+  private frameSplats = 0;
   /** The offscreen pass of the surface look; present only while that look is on. */
   prerender?: (gl: WebGL2RenderingContext, options: CustomRenderMethodInput) => void;
   /** Surface look: the depth tolerance in splat radii and the exponent of the Gaussian weight (`?surfeps=`, `?surfw=`). */
@@ -383,6 +391,15 @@ export class SurfelLayer implements CustomLayerInterface {
   }
 
   render(gl: WebGL2RenderingContext, options: CustomRenderMethodInput): void {
+    if (this.onGpuFrame && !this.frameTimer) this.frameTimer = new GpuFrameTimer(gl, (ms, n) => this.onGpuFrame?.(ms, n));
+    this.frameTimer?.begin();
+    this.frameSplats = 0;
+    this.renderFrame(gl, options);
+    this.frameTimer?.end();
+    this.frameTimer?.commit(this.frameSplats);
+  }
+
+  private renderFrame(gl: WebGL2RenderingContext, options: CustomRenderMethodInput): void {
     if (!this.program || !this.map) return;
     this.applyPending(gl);
     this.applyPendingClasses(gl);
@@ -391,6 +408,7 @@ export class SurfelLayer implements CustomLayerInterface {
     this.surfaceFrame = undefined;
     if (frame && this.targets?.supported) {
       this.targets.composite();
+      this.frameSplats = frame.surfels;
       this.lastDraw = { zoom: frame.zoom, tiles: frame.tiles, surfels: frame.surfels, levelsDrawn: frame.plan.levelsDrawn, minRadius: frame.plan.minRadius };
       const now = performance.now();
       this.lastRenderMs = frame.ms + (now - t0);
@@ -410,6 +428,7 @@ export class SurfelLayer implements CustomLayerInterface {
       if (pi === 0) seen = r;
     }
     const plan = seen?.plan ?? { count: 0, levelsDrawn: 1, minRadius: 0 };
+    this.frameSplats = seen?.surfels ?? 0;
     this.lastDraw = { zoom, tiles: seen?.tiles ?? 0, surfels: seen?.surfels ?? 0, levelsDrawn: plan.levelsDrawn, minRadius: plan.minRadius };
     const now = performance.now();
     this.lastRenderMs = now - t0;
@@ -417,6 +436,8 @@ export class SurfelLayer implements CustomLayerInterface {
   }
 
   onRemove(_map: MapLibreMap, gl: WebGL2RenderingContext): void {
+    this.frameTimer?.dispose();
+    this.frameTimer = undefined;
     for (const t of this.tiles) {
       if (t.buffers) deleteSurfelBuffers(gl, t.buffers);
       t.buffers = undefined;

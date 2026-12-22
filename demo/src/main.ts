@@ -35,6 +35,7 @@ import { vegetationFlags } from "./vegetation.js";
 import { classStyle } from "./class-palette.js";
 import { decodeClassPlane, readClassPlane, VEGETATION_CLASSES, CLASS_DERIVED_CANOPY, CLASS_UNCLASSIFIED, type ClassPlane } from "../../src/class-plane.js";
 import { extractClassPlanes } from "../../src/mlt-frame.js";
+import { FrameBudget } from "./frame-budget.js";
 import { readInferredPart } from "../../src/inferred.js";
 import { decodeProvenancePlane } from "../../src/provenance-plane.js";
 import { packedSurfelBlock } from "../../src/surfel-block.js";
@@ -99,6 +100,8 @@ fixtureEl.replaceChildren(
 // no controls, labels without fading, one canvas pixel per CSS pixel, a canvas that can be read after drawing, and a fixed size
 // (`?size=WxH`, default 1920x1080) whatever the window's.
 const RENDER = new URLSearchParams(location.search).get("render");
+/** What a splat weighs in a tile: 12 bytes, a little more for the header and the class plane (documents/frame-time-budget.md). */
+const BYTES_PER_SPLAT_IN_TILE = 13.2;
 if (RENDER) {
   const [w, h] = (new URLSearchParams(location.search).get("size") ?? "1920x1080").split("x").map(Number);
   const style = document.createElement("style");
@@ -493,6 +496,16 @@ map.on("load", () => {
   const mixed = mixedMode === "1" || mixedMode === "2";
   const budgetMB = Number(flag("budget", tileset)) > 0 ? Number(flag("budget", tileset)) : 40;
   const budgetSplats = Number(flag("splats", tileset)) > 0 ? Number(flag("splats", tileset)) : 4_000_000;
+  // E085 (documents/frame-time-budget.md): `?frame=<ms>` makes the splat budget follow the frame time. The layer's GPU time per splat is
+  // measured (a timer query; without one nothing changes), and the budget is what fits in `<ms>` less the map's 5 ms, lowered fast and
+  // raised slowly. `?budget=` is then the ceiling in megabytes and `?splats=` (or the frame renderer, or a tour playing) fixes the budget.
+  const frameMs = Number(flag("frame", tileset));
+  const frameBudget = mixed && frameMs > 0 && !RENDER && !(Number(flag("splats", tileset)) > 0)
+    ? new FrameBudget({ targetMs: frameMs, initial: budgetSplats, max: Math.max(budgetSplats, (budgetMB * 1e6) / BYTES_PER_SPLAT_IN_TILE) })
+    : undefined;
+  const adaptiveNow = (): boolean => frameBudget !== undefined && frameBudget.nsPerSplat !== undefined && !tourPlaying;
+  const curSplats = (): number => (adaptiveNow() ? frameBudget!.splats : budgetSplats);
+  const curBytes = (): number => (adaptiveNow() ? Math.min(budgetMB * 1e6, frameBudget!.splats * BYTES_PER_SPLAT_IN_TILE) : budgetMB * 1e6);
   // With terrain on, MapLibre's terrain at low zoom is coarser than the ground and lies above it in places, covering
   // the splats; raise them by `?lift=` pixels of the current zoom (default 1.2, E042; terrain-lift.ts). `?dz=` raises
   // everything by dz metres (debug).
@@ -504,7 +517,9 @@ map.on("load", () => {
     l.jitter = tune.jitter;
     l.shade = tune.shade;
     l.extent = tune.extent;
-    l.look = surfaceLook ? "surface" : stochasticLook ? "stochastic" : tune.soft ? "soft" : "flat";
+    const look = surfaceLook ? "surface" : stochasticLook ? "stochastic" : tune.soft ? "soft" : "flat";
+    if (look !== l.look) frameBudget?.reset(); // the cost of a splat differs by a factor of two between the looks
+    l.look = look;
     l.surfaceEps = surfaceNumber("surfeps", 0.04);
     l.surfaceFalloff = surfaceNumber("surfw", 4);
     l.coreScale = tune.softcore;
@@ -518,6 +533,7 @@ map.on("load", () => {
   const retain = { bytes: gpuCacheMB * 1e6, tiles: RETAIN.tiles };
   const makeLayer = (): SurfelLayer => {
     const l = new SurfelLayer("surfels", [], retain);
+    if (frameBudget) l.onGpuFrame = (ms, n) => frameBudget.observe(ms, n, performance.now());
     if (external?.place) l.placement = external.place; // E070: tiles that are not Web Mercator squares
     if (lod > 0) l.zoomOverride = lod; // debug: pick tiles and levels as if the map were at this zoom
     applyTune(l);
@@ -698,7 +714,7 @@ map.on("load", () => {
     candidates: tiles,
     ...(mixed ? { select: (_z: number, b: LngLatBoundsArray, maxZoom?: number) => heldTiles ?? (mixedMode === "2"
       ? selectMixedTiles(tiles, b, currentView(), { limit: 24, ...(maxZoom !== undefined ? { maxZoom } : {}) })
-      : selectBudgetedTiles(tiles, b, currentView(), { maxBytes: budgetMB * 1e6, maxSplats: budgetSplats, knownBytes, priorBytes: guessTileBytes, ...(maxZoom !== undefined ? { maxZoom } : {}) })) } : {}),
+      : selectBudgetedTiles(tiles, b, currentView(), { maxBytes: curBytes(), maxSplats: curSplats(), knownBytes, priorBytes: guessTileBytes, ...(maxZoom !== undefined ? { maxZoom } : {}) })) } : {}),
     staged: flag("staged", tileset) !== "0", // show the next coarser zoom while the first set loads (`?staged=0` switches it off)
     // With `?mixed=1`: show tiles as they arrive (a moving camera otherwise waits for complete sets that keep being replaced)
     // and keep the last 64 tiles, for a camera coming back and for the tour's prefetch. Without it (nine tiles of one zoom a view)
@@ -806,7 +822,7 @@ map.on("load", () => {
     const parse = (k: string): TileAddress => { const [z, x, y] = k.split("/").map(Number); return { z: z!, x: x!, y: y! }; };
     setInterval(() => {
       const view = currentView();
-      const want = selectBudgetedTiles(tiles, visibleBounds(view), view, { maxBytes: budgetMB * 1e6, maxSplats: budgetSplats, knownBytes, priorBytes: guessTileBytes });
+      const want = selectBudgetedTiles(tiles, visibleBounds(view), view, { maxBytes: curBytes(), maxSplats: curSplats(), knownBytes, priorBytes: guessTileBytes });
       const held = new Set(loaded.map((t) => sizeKey(t.tile)));
       const heldTiles = [...held].map(parse);
       let all = 0, target = 0, any = 0, missingBytes = 0;
@@ -838,7 +854,7 @@ map.on("load", () => {
     const canvas = map.getCanvas();
     for (const v of views) {
       const view: View = { lng: v.center[0], lat: v.center[1], zoom: v.zoom, bearing: v.bearing, pitch: v.pitch, width: canvas.clientWidth, height: canvas.clientHeight, centreZ: v.elevation ?? map.getCenterElevation(), ...groundOfView };
-      streamer.prefetch(selectBudgetedTiles(tiles, visibleBounds(view), view, { maxBytes: budgetMB * 1e6, maxSplats: budgetSplats, knownBytes, priorBytes: guessTileBytes }), max);
+      streamer.prefetch(selectBudgetedTiles(tiles, visibleBounds(view), view, { maxBytes: curBytes(), maxSplats: curSplats(), knownBytes, priorBytes: guessTileBytes }), max);
     }
   };
   if (RENDER && shotsParam) {
@@ -1062,6 +1078,7 @@ map.on("load", () => {
   }
   (window as unknown as { dorayaki: unknown }).dorayaki = {
     deliveries, e028, e050, churn,
+    get frameBudget() { return frameBudget ? { splats: frameBudget.splats, nsPerSplat: frameBudget.nsPerSplat ?? null, active: adaptiveNow() } : null; },
     map, get layer() { return layer; }, get loaded() { return loaded; }, timings, report, measureFrames, holeFraction, refresh,
   };
 });
