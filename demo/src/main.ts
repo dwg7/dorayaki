@@ -13,7 +13,7 @@ import { Protocol } from "pmtiles";
 import { FieldRecord, resourceKind } from "./field-record.js";
 import { attachRecorder } from "./record-page.js";
 import { isPmtilesUrl, loadPmtiles, pmtilesHref } from "./pmtiles-source.js";
-import { isEqualTilesUrl, loadEqualTiles } from "./equaltiles-source.js";
+import { isEqualTilesUrl, isEquatUrl, loadEqualTiles, loadEquat } from "./equaltiles-source.js";
 import { loadTileJson, tileUrl, type TileSource } from "./tilejson.js";
 import { decodeSizeTable, type SizeTable } from "./size-table.js";
 import { tileIntersects, listIndex, type TileIndex } from "./tile-index.js";
@@ -140,8 +140,8 @@ const colorEl = document.getElementById("colormode") as HTMLSelectElement;
 const tiltMode = (): "slope" | "aspect" | undefined => (colorEl.value === "slope" || colorEl.value === "aspect" ? colorEl.value : undefined);
 const legendEl = document.getElementById("legend") as HTMLDivElement;
 
-/** A tileset's address names a TileJSON, or (E052) a PMTiles archive read with range requests. */
-const external: TileSource | undefined = isExternal(tileset) ? await (isEqualTilesUrl(EXTERNAL_TILESETS[tileset]!) ? loadEqualTiles : isPmtilesUrl(EXTERNAL_TILESETS[tileset]!) ? loadPmtiles : loadTileJson)(EXTERNAL_TILESETS[tileset]!, document.baseURI) : undefined;
+/** A tileset's address names a TileJSON, (E052) a PMTiles archive read with range requests, or an EqualTiles bundle (index.json, .equat). */
+const external: TileSource | undefined = isExternal(tileset) ? await (isEquatUrl(EXTERNAL_TILESETS[tileset]!) ? loadEquat : isEqualTilesUrl(EXTERNAL_TILESETS[tileset]!) ? loadEqualTiles : isPmtilesUrl(EXTERNAL_TILESETS[tileset]!) ? loadPmtiles : loadTileJson)(EXTERNAL_TILESETS[tileset]!, document.baseURI) : undefined;
 
 /** The synthetic fixtures' tiles (an exact list); an external tileset has no list (D25). */
 const fixtureTiles = external ? [] : tilesetTiles(tileset as DemoTileset);

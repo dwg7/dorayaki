@@ -3,9 +3,11 @@
  * with range requests. `equaltiles.json` (scripts/equaltiles-build.ts) names the archives. It gives the same tile source as a TileJSON,
  * with tiles addressed as z/x/y (src/equaltiles/address.ts), so the streamer and the selection are the map tiles' own; only where a tile
  * lies on the ground (`index.point`) and how its splats are placed (`place`) differ. A tile's bytes go to the same Surfel Block decoder.
+ * E088: the same from one `.equat` file (equat-reader.ts), whose header and metadata stand for the catalog.
  */
 import { readCatalog } from "../../src/equaltiles/catalog.js";
-import { FetchSource, PMTiles, type Source } from "pmtiles";
+import { EtagMismatch, FetchSource, PMTiles, type Source } from "pmtiles";
+import { openEquat } from "./equat-reader.js";
 import { fromTileAddress, hpxTilePoint, NOMINAL_ZOOM_OFFSET } from "../../src/equaltiles/address.js";
 import { frameWarp, hpxFrame, WARP_BELOW } from "../../src/equaltiles/frame.js";
 import { lonLatToXYF, setLatitudeMode } from "../../src/equaltiles/geo.js";
@@ -16,6 +18,10 @@ import type { LngLatBoundsArray } from "./tile-view.js";
 
 export function isEqualTilesUrl(url: string): boolean {
   return /(^|\/)index\.json(\?[^#]*)?$/.test(url); // the catalog of EqualTiles SPEC.md: `index.json`
+}
+
+export function isEquatUrl(url: string): boolean {
+  return /\.equat(\?[^#]*)?$/.test(url);
 }
 
 /** Points along each side of a rectangle sampled to find its face coordinates' range (a rectangle is curved in them). */
@@ -94,19 +100,12 @@ export function placeEqualTile(t: TileAddress, faceCoordinates: boolean): { widt
   };
 }
 
-export async function loadEqualTiles(url: string, baseUrl: string, open: (href: string) => Source = (href) => new FetchSource(href)): Promise<TileSource> {
-  const base = new URL(url, baseUrl);
-  const response = await fetch(base);
-  if (!response.ok) throw new Error(`GET ${url} failed: ${response.status}`);
-  const m = readCatalog(await response.json(), url);
+/** The tile source of a catalog, whatever holds the tiles: `read` gets a tile's bytes by its EqualTiles address. */
+function equalTilesSource(name: string, m: ReturnType<typeof readCatalog>, read: (face: number, order: number, ix: number, iy: number, signal?: AbortSignal) => Promise<Uint8Array | null>): TileSource {
   setLatitudeMode(m.latitude); // E079: the tile boundaries' latitude is the tileset's property; before any address is computed
-  const archives = new Map([...m.faces].map(([face, file]) => {
-    const href = new URL(file, base).href;
-    return [face, { href, archive: new PMTiles(open(href)) }] as [number, { href: string; archive: PMTiles }];
-  }));
   return {
-    template: `${base.href}#{z}/{x}/{y}`, // a name for the tile in logs; nothing fetches it
-    index: equalTilesIndex(m.bounds, m.minOrder, m.maxOrder, new Set(archives.keys())),
+    template: `${name}#{z}/{x}/{y}`, // a name for the tile in logs; nothing fetches it
+    index: equalTilesIndex(m.bounds, m.minOrder, m.maxOrder, new Set(m.faces.keys())),
     bounds: m.bounds,
     minzoom: m.minOrder + NOMINAL_ZOOM_OFFSET,
     maxzoom: m.maxOrder + NOMINAL_ZOOM_OFFSET,
@@ -115,17 +114,60 @@ export async function loadEqualTiles(url: string, baseUrl: string, open: (href: 
     place: (t) => placeEqualTile(t, m.faceCoordinates),
     read: async (t, signal) => {
       const h = fromTileAddress(t);
-      const a = archives.get(h.face);
-      if (!a) return null;
-      const used = a.archive;
-      try {
-        const r = await used.getZxy(h.order, h.ix, h.iy, signal);
-        return r && r.data.byteLength > 0 ? new Uint8Array(r.data) : null;
-      } catch (e) {
-        // As in pmtiles-source.ts: a failed directory read stays in the library's cache; start over (not on an abort).
-        if (!signal?.aborted && a.archive === used) a.archive = new PMTiles(open(a.href));
-        throw e;
-      }
+      if (!m.faces.has(h.face)) return null;
+      const bytes = await read(h.face, h.order, h.ix, h.iy, signal);
+      return bytes && bytes.byteLength > 0 ? bytes : null;
     },
   };
+}
+
+export async function loadEqualTiles(url: string, baseUrl: string, open: (href: string) => Source = (href) => new FetchSource(href)): Promise<TileSource> {
+  const base = new URL(url, baseUrl);
+  const response = await fetch(base);
+  if (!response.ok) throw new Error(`GET ${url} failed: ${response.status}`);
+  const m = readCatalog(await response.json(), url);
+  const archives = new Map([...m.faces].map(([face, file]) => {
+    const href = new URL(file, base).href;
+    return [face, { href, archive: new PMTiles(open(href)) }] as [number, { href: string; archive: PMTiles }];
+  }));
+  return equalTilesSource(base.href, m, async (face, order, ix, iy, signal) => {
+    const a = archives.get(face)!;
+    const used = a.archive;
+    try {
+      const r = await used.getZxy(order, ix, iy, signal);
+      return r ? new Uint8Array(r.data) : null;
+    } catch (e) {
+      // As in pmtiles-source.ts: a failed directory read stays in the library's cache; start over (not on an abort).
+      if (!signal?.aborted && a.archive === used) a.archive = new PMTiles(open(a.href));
+      throw e;
+    }
+  });
+}
+
+/** Chromium queues concurrent range requests of one URL behind its HTTP cache (seconds on a first view; hfu/equat D16): not used there. */
+function httpSource(href: string): Source {
+  const source = new FetchSource(href);
+  if (/Chrome|Chromium|Edg|OPR/.test(globalThis.navigator?.userAgent ?? "")) source.chromeWindowsNoCache = true; // pmtiles' name for `cache: "no-store"`
+  return source;
+}
+
+/** A bundle in one `.equat` file. The header gives orders, bounds, center and faces; the metadata the rest of the catalog. */
+export async function loadEquat(url: string, baseUrl: string, open: (href: string) => Source = httpSource): Promise<TileSource> {
+  const href = new URL(url, baseUrl).href;
+  let archive = openEquat(open(href), url);
+  const { header: h, metadata } = await archive;
+  if (metadata.kind !== "surfels") throw new Error(`${url}: kind ${JSON.stringify(metadata.kind)} is not surfels`);
+  if (h.bounds[0] <= -180 && h.bounds[2] >= 180) throw new Error(`${url}: this viewer needs the data's bounds in the header, not the whole world`);
+  const faces = Array.from({ length: 12 }, (_, face) => ({ face, file: url })).filter(({ face }) => h.faceMask & (1 << face));
+  const m = readCatalog({ ...metadata, minOrder: h.minOrder, maxOrder: h.maxOrder, bounds: h.bounds, center: h.center, faces }, url);
+  return equalTilesSource(href, m, async (face, order, ix, iy, signal) => {
+    const used = archive;
+    try {
+      return await (await used).tile(face, order, ix, iy, signal);
+    } catch (e) {
+      // The file was replaced, or the reopening failed: open it again for the next read.
+      if (!signal?.aborted && archive === used && (e instanceof EtagMismatch || !(await used.then(() => true, () => false)))) archive = openEquat(open(href), url);
+      throw e;
+    }
+  });
 }
