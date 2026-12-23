@@ -17,7 +17,7 @@ test("a catalog has the fields of SPEC.md section 7 and totals its faces", () =>
 });
 
 test("the archive metadata names the face-coordinate scheme", () => {
-  assert.deepEqual(healpixMetadata(3), { scheme: "healpix-face", face: 3, z: "Norder", x: "ix", y: "iy", tileY: "up" });
+  assert.deepEqual(healpixMetadata(3), { scheme: "healpix-face", face: 3, z: "Norder", x: "ix", y: "iy", tileY: "up", xy: "face" });
 });
 
 test("a catalog is read back; anything else is refused with its name", () => {
@@ -44,4 +44,15 @@ test("lat is read first, the older latitude if there is no lat, and an unknown v
   assert.equal(readCatalog({ ...c, lat: "geodetic", latitude: "authalic" }).latitude, "geodetic");
   assert.equal(readCatalog(c).latitude, undefined);
   assert.throws(() => readCatalog({ ...c, lat: "conformal" }, "x.json"), /x\.json: unknown lat "conformal"/);
+});
+
+test("a catalog names the payload and the face coordinates; an archive from before D37 has neither", () => {
+  const c = makeCatalog({ made: new Date(0), attribution: "a", minOrder: 9, maxOrder: 15, bounds, faces: [] });
+  assert.deepEqual([c.encoding, c.xy], ["surfel-block-v6", "face"]);
+  assert.equal(readCatalog(JSON.parse(JSON.stringify(c))).faceCoordinates, true);
+  const old = { faces: [], minOrder: 0, maxOrder: 1, bounds };
+  assert.equal(readCatalog(old).faceCoordinates, false);
+  assert.equal(readCatalog({ ...old, encoding: "surfel-block-v6" }).faceCoordinates, false);
+  assert.throws(() => readCatalog({ ...old, encoding: "surfel-block-v7" }, "x.json"), /x\.json: unknown encoding/);
+  assert.throws(() => readCatalog({ ...old, xy: "frame" }, "x.json"), /x\.json: unknown xy/);
 });
