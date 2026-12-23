@@ -25,12 +25,17 @@ export interface FrameBudgetOptions {
   readonly riseFactor?: number;
   /** Frames with fewer splats than this say little about the cost per splat and are ignored (default 100,000). */
   readonly minSample?: number;
+
 }
 
 export class FrameBudget {
   private readonly o: Required<FrameBudgetOptions>;
   private current: number;
-  private costNs: number | undefined;
+  /** Decayed sums of GPU milliseconds and of splats: the cost is their ratio, so a frame counts by its splats and small frames weigh little. */
+  private sumMs = 0;
+  private sumSplats = 0;
+  /** Decayed milliseconds of continuous frames seen (gaps over 250 ms count as 250): the cost is trusted at 60 % of the smoothing window. */
+  private warm = 0;
   private lastSampleAt: number | undefined;
   private lastChangeAt: number | undefined;
   private frozen = false;
@@ -44,8 +49,13 @@ export class FrameBudget {
   /** The budget in splats to hand to the selection now. */
   get splats(): number { return Math.round(this.current); }
 
-  /** The smoothed cost of a splat in nanoseconds, or undefined before the first usable sample. */
-  get nsPerSplat(): number | undefined { return this.costNs; }
+  /**
+   * The smoothed cost of a splat in nanoseconds, or undefined until about a second of continuous frames has been seen: the first frames
+   * of a load are dear per splat (uploads, a view still filling), and a view that then stands still must not keep their cost (E085).
+   */
+  get nsPerSplat(): number | undefined {
+    return this.warm >= 0.6 * this.o.smoothSeconds * 1000 && this.sumSplats > 0 ? (this.sumMs * 1e6) / this.sumSplats : undefined;
+  }
 
   /** While frozen (a tour is playing) the budget does not change and samples are not taken; `reset` or `thaw` ends it. */
   freeze(): void { this.frozen = true; }
@@ -53,7 +63,9 @@ export class FrameBudget {
 
   /** Forget the cost (the look changed: the cost per splat differs by a factor of two) and go back to `initial`. */
   reset(): void {
-    this.costNs = undefined;
+    this.sumMs = 0;
+    this.sumSplats = 0;
+    this.warm = 0;
     this.lastSampleAt = undefined;
     this.lastChangeAt = undefined;
     this.current = clamp(this.o.initial, this.o.min, this.o.max);
@@ -62,18 +74,21 @@ export class FrameBudget {
   /** One frame: `gpuMs` the layer's GPU time, `splats` the number drawn, `nowMs` a clock in milliseconds. */
   observe(gpuMs: number, splats: number, nowMs: number): void {
     if (this.frozen || !(gpuMs > 0) || !(splats >= this.o.minSample)) return;
-    const sample = (gpuMs * 1e6) / splats;
-    if (this.costNs === undefined || this.lastSampleAt === undefined) {
-      this.costNs = sample;
-    } else {
-      const dt = Math.max(0, nowMs - this.lastSampleAt) / 1000;
-      const a = 1 - Math.exp(-dt / this.o.smoothSeconds);
-      this.costNs += a * (sample - this.costNs);
+    if (this.lastSampleAt !== undefined) {
+      const dt = Math.max(0, nowMs - this.lastSampleAt);
+      const k = Math.exp(-dt / 1000 / this.o.smoothSeconds);
+      this.sumMs *= k;
+      this.sumSplats *= k;
+      this.warm = this.warm * k + Math.min(dt, 250);
     }
+    this.sumMs += gpuMs;
+    this.sumSplats += splats;
     this.lastSampleAt = nowMs;
+    const costNs = this.nsPerSplat;
+    if (costNs === undefined) return; // still warming up
     if (this.lastChangeAt !== undefined && nowMs - this.lastChangeAt < this.o.holdSeconds * 1000) return;
     const room = Math.max(this.o.targetMs - this.o.mapMs, 1);
-    const candidate = clamp((room * 1e6) / this.costNs, this.o.min, this.o.max);
+    const candidate = clamp((room * 1e6) / costNs, this.o.min, this.o.max);
     const atLimit = candidate === this.o.min || candidate === this.o.max; // the dead band must not stop it short of a limit
     if (candidate === this.current || (!atLimit && Math.abs(candidate / this.current - 1) < this.o.deadBand)) return;
     this.current = candidate < this.current ? candidate : Math.min(candidate, this.current * this.o.riseFactor);

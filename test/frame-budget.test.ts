@@ -71,3 +71,20 @@ test("frame budget: it falls at once after a rise (lowered fast)", () => {
   t = run(b, 12, high, t, 4); // the cost triples
   assert.ok(b.splats < high * 0.7, `${high} -> ${b.splats}`);
 });
+
+test("frame budget: the dear first frames of a load, then a still view, leave no cost behind", () => {
+  const b = new FrameBudget({ targetMs: 33, mapMs: 5, initial: 4e6, max: 8e6 });
+  run(b, 15, 1.2e6, 0, 0.4); // a load: 15 ns a splat for 0.4 s, then the camera stands still
+  assert.equal(b.nsPerSplat, undefined); // not trusted
+  assert.equal(b.splats, 4e6); // the budget did not move
+  run(b, 8, 3e6, 60_000, 5); // a minute later the camera moves: 8 ns
+  assert.ok(Math.abs(b.nsPerSplat! - 8) < 0.5, `${b.nsPerSplat}`);
+  assert.ok(b.splats > 3e6, `${b.splats}`);
+});
+
+test("frame budget: a frame counts by its splats, so small frames do not set the cost", () => {
+  const b = new FrameBudget({ targetMs: 33, mapMs: 5, initial: 4e6, max: 8e6 });
+  let t = 0;
+  for (let i = 0; i < 100; i++, t += 16) { b.observe(i % 2 ? 0.8 : 8, i % 2 ? 100_000 : 1e6, t); } // 8 ns a splat in both, alternating sizes
+  assert.ok(Math.abs(b.nsPerSplat! - 8) < 0.01, `${b.nsPerSplat}`);
+});

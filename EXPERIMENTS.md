@@ -3020,6 +3020,39 @@ The Sasebo tour (`?shots=sasebo`, 146 s, E029 route on) over the same link, one 
 the cap did not starve it. The frame renderer (`?render=`, a 7-frame plan of the same tour, its own receiver) keeps no limit and rendered
 7 frames, none incomplete; it had 49 loads started at once.
 
+### E085 follow-up: pictures, a faster pan, and a bug in the first version (2026-12-24)
+Same setup as above (slate, M4, Nagasaki s6, soft, Sasebo harbour, `scripts/e085-budget.mjs`; slate was shared and loaded, load average 3 to 4,
+so the GPU times carry that noise); `--shots` takes the canvas when the view first settles and again after the pan.
+
+- **A bug of the first version, found by the start of each load.** The budget was already low (0.7 M at `?frame=16`, 1.7 M at `?frame=33`) when
+  the first view stood still, and stayed there: the first frames of a load cost 15 ns a splat (uploads, a view filling; the steady cost is 8
+  to 11), the first sample was the average, and a still view draws no frames to correct it. Fix (`demo/src/frame-budget.ts`): the cost is a ratio
+  of decayed sums (a frame counts by its splats), and it is not trusted, so the budget does not move, until about a second of continuous frames
+  has been seen. After it the first view of a load is drawn at the fixed budget (2.94 M splats at all three settings, as fixed) and the budget
+  falls only when the camera moves; two more tests (422 pass).
+- **Pictures** (the same camera after a 60 s pan, `demo/build/e085b/end-compare.png`, not committed): at `?frame=33` the picture is that of the
+  fixed budget (6 % of the pixels differ by more than 24 of 255, from a different choice of tiles); at 24 (1.9 M splats) and 16 (1.0 M splats) the
+  trees and roofs lose detail and the houses at the bottom blur, but the surface stays continuous: no holes appeared. 16 % of the pixels differ at both.
+  Whether 24 ms or 16 ms is acceptable to the eye is hfu's to judge from the picture.
+- **Frame time of the pan (layer GPU ms, median of 250 ms windows; worst window):**
+
+| setting | pan | splats drawn (median) | GPU ms | budget changes | tiles fetched again |
+| --- | --- | ---: | ---: | ---: | --- |
+| fixed | normal | 3.25 M | 30.3 | 0 | 9 (10.7 MB) |
+| `?frame=33` | normal | 3.18 M | 26.5 | 3 | 8 (10.1 MB) |
+| `?frame=24` | normal | 1.90 M | 19.3 | 1 | 10 (12.4 MB) |
+| `?frame=16` | normal | 1.22 M | 11.0 | 3 | 20 (20.8 MB) |
+| fixed | twice as fast | 3.20 M | 31.3 (39.0) | 0 | 8 (9.2 MB) of 317 |
+| `?frame=33` | twice as fast | 2.76 M | 26.8 (41.2) | 1 | 15 (17.0 MB) of 328 |
+| `?frame=16` | twice as fast | 0.99 M | 10.4 (35.5) | 8 | 7 (7.6 MB) of 227 |
+
+- **No oscillation** in either pan: the budget fell once or a few times and rose by steps of 10 %. The tiles fetched again after being dropped
+  (E056) are 7 to 20 against 8 to 9 fixed, of 230 to 330 fetches: more at 33 and (normal pan) at 16, where the budget falls during the pan; it is
+  not zero and was measured once a setting.
+- The worst windows of the fast pan (35 to 41 ms) are above the target at every setting: the budget follows the average cost, not a single heavy window.
+- A first run of the fast pan went off the data (the camera east of the tileset, 4,815 splats): a speed of 0.0001 degrees a frame is too fast for 90 s.
+- Still open: M1, Safari, iPhone; a tour; the caches at a larger `?budget=`; one run a setting, so the differences of a few ms between settings are not established.
+
 ### Not measured
 - HTTP/2 (above), and so the origin's side: how many requests stars sees at once from one page. From the counts: 129 to 132 started without a
   limit, 6 with it.
