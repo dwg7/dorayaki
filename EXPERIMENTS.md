@@ -4664,3 +4664,5 @@ Measured, Sasebo, authalic, largest residual over a tile in metres: affine alone
 Not measured: the frame time with the correction, the look at the lowest orders from far, a rebuild of Nagasaki.
 
 Merging is done in the metres of the tile's flat frame, so the shapes and sizes of merged splats are stretched against the ground (positions are not): largest stretch over a tile, Sasebo, 1.65 % at order 5, 0.82 % at 6, 0.41 % at 7, 0.20 % at 8, 0.10 % at 9, 0.013 % at 12. Accepted.
+
+Frame time (aalto, M1, headless Brave, 1920 x 1080, soft look, eight Sasebo sheets at 15.5/33.179/129.736, pitch 60, 1,083,376 splats, `scripts/e085-budget.mjs --frame none`, 25 s a run): median layer GPU time without the correction 14.22, 14.01, 14.52 ms; with the correction forced on all 19 tiles (a local edit, not committed) 14.13, 14.19, 14.48 ms. No difference seen. Not measured: the same against the shader before this change, the flat and surface looks, the M4, a phone.
