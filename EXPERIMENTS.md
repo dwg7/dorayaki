@@ -4703,3 +4703,43 @@ build): at zoom 10.5 (1 tile, 543 splats), 13 (4 tiles, 43,589) and 15.5 pitched
 of the canvas pixels were the same. Loading time and request counts over a real network were not measured.
 
 Not done: a header whose bounds are the whole world (an `equat pack` without bounds) is refused rather than derived from the face mask.
+
+## E089: eight Sasebo sheets and NYC Midtown rebuilt with face coordinates, as `.equat` (2026-12-23)
+
+Question: can the two published small bundles (made before D37) be written again with face coordinates from the archives alone, and
+what changes?
+
+Method: `equaltiles:take` (orders 13 to 15 out of the face bundle), then the pyramid phase. Sasebo: authalic, orders 5 to 15, the
+attribution of the published Nagasaki bundle (the old catalog had none). NYC Midtown: the old bundle has geodetic boundaries (no
+`lat`), which cannot change without the points, so it stays `lat: "geodetic"` (`ellipsoid` has no effect on geodetic boundaries);
+orders 9 to 15, `DORAYAKI_Z17_WIDTH=231.66623` and the old attribution. Local only; nothing published or replaced.
+
+Measured:
+
+| | tiles | `.equat` bytes | orders 13 to 15 byte-identical | `equat verify --against` |
+|---|---|---|---|---|
+| Sasebo | 301 | 168,375,448 | 279 of 279 | OK |
+| NYC Midtown | 228 | 116,705,394 | 214 of 214 | OK |
+
+Below order 13 (distance in metres from each old splat, as drawn, to the nearest new one as drawn; a screen pixel at that order):
+
+| order | Sasebo splats old → new, p50 / p95 / max | NYC splats old → new, p50 / p95 / max | pixel |
+|---|---|---|---|
+| 5 | 13 → 12, 75 / 310 / 310 | | 398 |
+| 6 | 38 → 37, 89 / 143 / 196 | | 199 |
+| 7 | 147 → 150, 95 / 129 / 138 | | 100 |
+| 8 | 542 → 543, 2.0 / 4.4 / 23 | | 50 |
+| 9 | 2250 → 2249, 0.1 / 2.4 / 41 | 2144 → 2955, 11 / 22 / 50 | 25 |
+| 10 | 10700 → 10730, 0.1 / 1.6 / 22 | 12317 → 15299, 4.9 / 13 / 35 | 12 |
+| 11 | 47662 → 47702, 0.1 / 0.6 / 12 | 63902 → 70536, 1.9 / 8.6 / 26 | 6.2 |
+| 12 | 214938 → 215029, 0.0 / 0.2 / 5.7 | 242539 → 242780, 1.4 / 6.1 / 26 | 3.1 |
+
+The viewer's placement of the new tiles is within 3.3 m of the exact projection at order 5 and under 0.3 m from order 6 up.
+NYC's old orders 9 to 12 were made from the points (E070), the new ones from the children's splats (D30), so their contents differ,
+not only their `x`, `y`.
+
+In the viewer (1800 x 1200 canvas pixels, old `index.json` against new `.equat`, share of pixels that differ / differ by more than
+32 of 255): Sasebo zoom 10.5: 0.6 % / 0.04 %; 13: 11.5 % / 1.3 %; 15.5 pitched: none. NYC zoom 12: 4.5 % / 2.0 % (over the East
+River the old bundle draws larger pale splats than the new one); 16 pitched: 2.6 % / none.
+
+Not done: the low orders were not judged against the points; publication.
