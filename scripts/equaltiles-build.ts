@@ -5,7 +5,8 @@
  *   npm run equaltiles:build -- <file.las[,file2.las ...]> <utm zone> <out dir> <name> [min order 9]
  *
  * Writes <out>/{order}/{face}/{ix}/{iy}.mlt, <out>/finest.json (the finest order's tiles), <out>/face{f}.pmtiles and
- * <out>/index.json (the catalog of EqualTiles SPEC.md, which the viewer opens). The points are first scattered to one shard per finest tile; a tile of any order is then
+ * <out>/index.json (the catalog of EqualTiles SPEC.md, which the viewer opens), and <out>/bundle.equat: the same tiles as one file
+ * (src/equaltiles/equat.ts). `DORAYAKI_EQ_OUTPUT=faces|equat|both` (default both) chooses which. The points are first scattered to one shard per finest tile; a tile of any order is then
  * built from the shards under it, so memory follows voxels, not points. The merge recipe is the Midtown z17 build's: the voxel edge doubles
  * per order down, and the splat target and the z17 cap are scaled by the tile's area. With the flat per-tile frame alone (src/equaltiles/frame.ts)
  * orders under 9 would be off by more than a pixel at a tile corner; the reader corrects that (frame.ts `frameWarp`).
@@ -30,7 +31,8 @@ import { zoneToLatLng, type Zone } from "../src/geodesy/transverse-mercator.js";
 import { EARTH_CIRCUMFERENCE_METRES } from "../src/tile-geometry.js";
 import { frameError, hpxFrame, lngLatToMercator, metresToUv, uvToMetres } from "../src/equaltiles/frame.js";
 import { lonLatToXYF, latitudeMode, setLatitudeMode } from "../src/equaltiles/geo.js";
-import { faceFileName, healpixMetadata, makeCatalog, type CatalogFace } from "../src/equaltiles/catalog.js";
+import { equatMetadata, EQUAT_FILE, faceFileName, healpixMetadata, makeCatalog, type CatalogFace } from "../src/equaltiles/catalog.js";
+import { writeEquatFile } from "../src/equaltiles/equat-file.js";
 import { writePmtilesFile } from "../src/pmtiles-file.js";
 import { PmtilesCompression, PmtilesTileType } from "../src/pmtiles.js";
 
@@ -57,6 +59,8 @@ const minOrder = Number(minOrderArg ?? 9);
 const PYRAMID_BELOW = Number(process.env.DORAYAKI_PYRAMID_BELOW ?? (process.env.EQ_PHASE && process.env.EQ_PHASE !== "all" ? 13 : 0));
 const N = 2 ** ORDER;
 const attribution = process.env.DORAYAKI_ATTRIBUTION ?? "";
+const OUTPUT = process.env.DORAYAKI_EQ_OUTPUT || "both";
+if (!["faces", "equat", "both"].includes(OUTPUT)) throw new Error(`DORAYAKI_EQ_OUTPUT: faces, equat or both, not ${OUTPUT}`);
 /** The z17 recipe's numbers follow the width of a z17 tile (231.67 m at Midtown, voxel edge 0.905 m); set after the scatter, from the centre latitude. */
 let Z17_WIDTH = 0, CELL = 0, AREA_RATIO = 0, CAP = 0;
 const FACE_NAMES = ["N0", "N1", "N2", "N3", "E0", "E1", "E2", "E3", "S0", "S1", "S2", "S3"];
@@ -338,24 +342,36 @@ for (let order = lowPoints - 1; order >= minOrder; order--) {
 }
 if (PHASE === "all") rmSync(work, { recursive: true, force: true });
 
+const tileFile = (t: Listed): string => `${out}/${t.order}/${t.face}/${t.ix}/${t.iy}.mlt`;
+const internal = { compression: PmtilesCompression.Gzip, compress: (b: Uint8Array) => new Uint8Array(gzipSync(b)) };
+const faces = [...new Set(listed.map((t) => t.face))].sort((a, b) => a - b);
+const made = new Date();
 const faceList: CatalogFace[] = [];
-for (const face of [...new Set(listed.map((t) => t.face))].sort((a, b) => a - b)) {
+if (OUTPUT !== "equat") for (const face of faces) {
   const file = faceFileName(face);
   const inFace = listed.filter((t) => t.face === face);
-  writePmtilesFile(`${out}/${file}`, inFace.map((t) => ({
-    z: t.order, x: t.ix, y: t.iy, read: () => new Uint8Array(readFileSync(`${out}/${t.order}/${t.face}/${t.ix}/${t.iy}.mlt`)),
-  })), {
-    tileType: PmtilesTileType.Mlt, bounds, center: [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2, ORDER],
-    internal: { compression: PmtilesCompression.Gzip, compress: (b) => new Uint8Array(gzipSync(b)) },
+  writePmtilesFile(`${out}/${file}`, inFace.map((t) => ({ z: t.order, x: t.ix, y: t.iy, read: () => new Uint8Array(readFileSync(tileFile(t))) })), {
+    tileType: PmtilesTileType.Mlt, bounds, center: [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2, ORDER], internal,
     metadata: { name: `${name} ${FACE_NAMES[face]}`, attribution, healpix: healpixMetadata(face, latitudeMode()) },
   });
   faceList.push({ face, file, tiles: inFace.length, bytes: statSync(`${out}/${file}`).size });
 }
+const catalog = (list: CatalogFace[]) => makeCatalog({ made, attribution, latitude: latitudeMode(), minOrder, maxOrder: ORDER, bounds, faces: list });
+if (OUTPUT !== "equat") writeFileSync(`${out}/index.json`, JSON.stringify(catalog(faceList), null, 2) + "\n");
+let equatBytes = 0;
+if (OUTPUT !== "faces") {
+  const whole = catalog([]);
+  equatBytes = writeEquatFile(`${out}/${EQUAT_FILE}`, listed.map((t) => ({
+    face: t.face, order: t.order, ix: t.ix, iy: t.iy, length: t.bytes, read: () => new Uint8Array(readFileSync(tileFile(t))),
+  })), {
+    metadata: equatMetadata(name, { ...whole, tiles: listed.length }), bounds, center: whole.center,
+    tileType: PmtilesTileType.Mlt, internal,
+  });
+}
 const archiveBytes = faceList.reduce((s, f) => s + f.bytes, 0);
-writeFileSync(`${out}/index.json`, JSON.stringify(makeCatalog({ made: new Date(), attribution, latitude: latitudeMode(), minOrder, maxOrder: ORDER, bounds, faces: faceList }), null, 2) + "\n");
 writeFileSync(`${out}/finest.json`, JSON.stringify({ scheme: "healpix-face", order: ORDER, cellMetres: CELL, tiles: listed.filter((t) => t.order === ORDER) }));
 const perOrder = Object.fromEntries([...new Set(listed.map((t) => t.order))].map((o) => {
   const l = listed.filter((t) => t.order === o);
   return [o, { tiles: l.length, splats: l.reduce((s, t) => s + t.splats, 0), bytes: l.reduce((s, t) => s + t.bytes, 0), maxBytes: l.reduce((m, t) => Math.max(m, t.bytes), 0) }];
 }));
-console.log(JSON.stringify({ points, faces: faceList.map((f) => f.file), tiles: listed.length, archiveBytes, worstFrameErrorMetres: worstFrame, perOrder }));
+console.log(JSON.stringify({ points, faces: faceList.map((f) => f.file), tiles: listed.length, archiveBytes, equatBytes, worstFrameErrorMetres: worstFrame, perOrder }));

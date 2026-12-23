@@ -8,6 +8,6 @@
     "types": []
   },
   "include": ["src/**/*.ts"],
-  // src/pmtiles-file.ts and src/equaltiles/equat-file.ts are Node only (node:fs) and not part of the package entry point; the scripts bundle them from src/
-  "exclude": ["src/pmtiles-file.ts", "src/equaltiles/equat-file.ts"]
+  // src/pmtiles-file.ts, src/equaltiles/equat-file.ts and take.ts are Node only (node:fs) and not part of the package entry point; the scripts bundle them from src/
+  "exclude": ["src/pmtiles-file.ts", "src/equaltiles/equat-file.ts", "src/equaltiles/take.ts"]
 }
