@@ -4689,3 +4689,17 @@ Measured (MacBook, M1):
 Not done: the viewer does not read `.equat` yet; nothing was regenerated or published. Within an order `.equat` is in Morton
 order and our PMTiles archives in Hilbert order, so the tile data of an old archive cannot be appended as one block; aligned
 blocks of tiles are contiguous in both.
+
+## E088: the viewer reads `.equat` (2026-12-23)
+
+Question: does the viewer draw from one `.equat` file what it draws from `index.json` and the face archives?
+
+Change: `demo/src/equat-reader.ts` (header, metadata and directories over the pmtiles `Source`) and `loadEquat`; header and metadata
+go through `readCatalog`, so selection, placement and decoding are unchanged. In Chromium the range requests use
+`cache: "no-store"` (hfu/equat D16); what that costs on a second visit was not measured.
+
+Measured (MacBook, the desktop app's browser pane, 1800 x 1200 pixels, local server; eight Sasebo sheets, both forms from one
+build): at zoom 10.5 (1 tile, 543 splats), 13 (4 tiles, 43,589) and 15.5 pitched (23 tiles, 645,497) the drawn tiles and the SHA-256
+of the canvas pixels were the same. Loading time and request counts over a real network were not measured.
+
+Not done: a header whose bounds are the whole world (an `equat pack` without bounds) is refused rather than derived from the face mask.

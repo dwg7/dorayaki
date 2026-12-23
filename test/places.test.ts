@@ -8,7 +8,7 @@ import { PLACES, placeById, publishedPlaces, tilesetUrls } from "../demo/src/pla
 test("the ledger: ids unique, a published place has a public address, a credit and an existing tour", () => {
   assert.equal(new Set(PLACES.map((p) => p.id)).size, PLACES.length);
   for (const p of publishedPlaces()) {
-    assert.match(p.url ?? "", /^https:\/\/.+\?v=\w+$|^https:\/\/.+\.pmtiles|^https:\/\/.+\/index\.json$/, p.id); // E071: an EqualTiles catalog
+    assert.match(p.url ?? "", /^https:\/\/.+\?v=\w+$|^https:\/\/.+\.pmtiles|^https:\/\/.+\/index\.json$|^https:\/\/.+\.equat(\?v=\w+)?$/, p.id); // E071: an EqualTiles catalog
     assert.ok(p.attribution, p.id);
   }
   for (const id of ["hk-central", "bern", "nyc-midtown"]) assert.match(placeById(id)!.flags!.dem!, /^https:\/\/.+\.pmtiles$/, "a published place's own DEM is a public archive");
