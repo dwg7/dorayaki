@@ -129,6 +129,17 @@ The demo uploads the records as they are (`uvec3`, 12 bytes per instance) and de
 (`demo/src/gpu-surfels.ts`, uniforms `uZOrigin`, `uZStep`, `uScaleBase`). `packedSurfelBlock` returns the header values and
 a view of the records for that.
 
+## One file a bundle: `.equat` (experimental)
+
+`equaltiles:build` also writes `bundle.equat` (D38), following the draft of [hfu/equat](https://github.com/hfu/equat)
+(`documents/SPEC.md`, CC0; EqualTiles Package 0.1, not a standard). It has the structure of PMTiles v3: a 144 byte header (magic
+`equat`, version 1, a mask of the faces), the root directory within the first 16 KiB, metadata, leaf directories, tile data.
+Directories are PMTiles v3 directories. The TileID is `4 (4^k − 1) + face · 4^k + morton(ix, iy)` at Norder `k` (ix in the even
+bits), so tiles are ordered by Norder, face and Morton number. Tile type 6 (MLT), tiles uncompressed, directories and metadata
+gzip. The metadata has the catalog's keys at the top level (no `faces`, `bytes` or `latitude`) and
+`equaltiles: {"spec": "0.1", "extent": 8192, "tileY": "up"}`; `extent` is required by the draft, and 8192 is the grid of a block's
+`x`, `y`. Identical tiles are stored as they come. Writer and reader of the header and directories: `src/equaltiles/equat.ts`.
+
 ## MLT frame
 
 Status: implemented in `src/mlt-frame.ts`. An experiment, not an MLT extension.
