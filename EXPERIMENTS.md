@@ -4742,8 +4742,24 @@ In the viewer (1800 x 1200 canvas pixels, old `index.json` against new `.equat`,
 32 of 255): Sasebo zoom 10.5: 0.6 % / 0.04 %; 13: 11.5 % / 1.3 %; 15.5 pitched: none. NYC zoom 12: 4.5 % / 2.0 % (over the East
 River the old bundle draws larger pale splats than the new one); 16 pitched: 2.6 % / none.
 
-NYC's geodetic `.equat` is provisional. The owner's rule is that everything is GRS80, and equat's SPEC does not allow files of
-different latitude kinds on one map: a geodetic bundle cannot be shown with the authalic ones (tile boundaries differ by up to
-about 14 km). It is to be built again with authalic boundaries from the source points, which are not on the machine used here.
+**NYC again, on authalic boundaries** (the owner's rule: everything GRS80; equat's SPEC keeps different latitude kinds off one map,
+and the geodetic bundle above lies up to about 14 km off in tile boundaries, so it is superseded). The nine colored LAS files of the
+first build were read from another machine of the owner's (read only; 3,347,044,611 bytes, sha256 equal on both sides) and built
+from the points: `DORAYAKI_EQ_LATITUDE=authalic DORAYAKI_Z17_WIDTH=231.66623 DORAYAKI_PYRAMID_BELOW=13`, zone `utm18n` (a bare `18`
+would be a Japanese plane zone), orders 9 to 15, 268 s, 1.46 GB peak.
+
+| | geodetic (from the old archive) | authalic (from the points) |
+|---|---|---|
+| metadata | `lat: "geodetic"`, `ellipsoid: "GRS80"` | `lat: "authalic"`, `ellipsoid: "GRS80"` |
+| points | 98,442,375 | 98,442,375 |
+| tiles (order 15) | 228 (147) | 235 (157) |
+| order 15 splats | 7,571,768 | 7,497,604 |
+| `.equat` bytes | 116,705,394 | 115,682,918 |
+
+`equat verify` is OK. Positions agree: 204,643 sampled order 15 splats of the geodetic bundle, to the nearest authalic one, median
+0.24 m, p90 0.80 m, p99 1.64 m, median offset 0 east, south and up (z17 voxel edge 0.905 m). In the viewer the pictures differ pixel
+by pixel (share over 32 of 255: zoom 12: 1.8 %; 14, pitched 30: 23 %; 16, pitched 55: 49 %) but are not shifted: over offsets of
+-12 to 12 pixels the difference is least at none. By eye they are the same city. The inference is that the voxel grid belongs to
+the tile, so other tiles mean other splats.
 
 Not done: the low orders were not judged against the points; publication.
