@@ -90,6 +90,8 @@ export interface TilePlacement {
   widthMetres: number;
   model: Mat4;
   xy?: readonly [number, number, number, number];
+  /** D37: the correction added to `xy` (frame.ts `frameWarp`, metres). */
+  warp?: readonly number[];
 }
 
 const mercatorPlacement = (tile: TileAddress): TilePlacement => {
@@ -99,6 +101,7 @@ const mercatorPlacement = (tile: TileAddress): TilePlacement => {
 
 interface TileState {
   xy: TilePlacement["xy"];
+  warp: TilePlacement["warp"];
   tile: TileAddress;
   levels: readonly number[];
   widthMetres: number;
@@ -273,7 +276,7 @@ export class SurfelLayer implements CustomLayerInterface {
     this.tiles = next.map(({ tile, packed, classes, inferred, levels, replaces }, i): TileState => {
       const { kept, buffers: back } = found[i]!;
       if (kept) { kept.replaces = replaces ?? []; return kept; }
-      const { widthMetres, model, xy } = this.placement(tile);
+      const { widthMetres, model, xy, warp } = this.placement(tile);
       if (this.zOffset) model[14] = this.zOffset * model[10]!;
       const buffers = back ?? (packed ? uploadPacked(gl, packed.records, packed.count, packed.zOrigin, packed.zStep, packed.scaleLog2Min, classes) : undefined);
       if (buffers && !back && inferred) {
@@ -281,7 +284,7 @@ export class SurfelLayer implements CustomLayerInterface {
         buffers.inferred = uploadPacked(gl, p.records, p.count, p.zOrigin, p.zStep, p.scaleLog2Min, inferred.codes);
       }
       const count = buffers ? buffers.count : 0;
-      return { tile, levels: levels ?? [count], widthMetres, model, xy, buffers, replaces: replaces ?? [], drawn: false };
+      return { tile, levels: levels ?? [count], widthMetres, model, xy, warp, buffers, replaces: replaces ?? [], drawn: false };
     });
     gl.finish(); // include the driver's copy in the measurement
     this.uploadMs = (this.uploadMs ?? 0) + (performance.now() - t0);
@@ -333,6 +336,7 @@ export class SurfelLayer implements CustomLayerInterface {
         matrix,
         tileWidthMetres: t.widthMetres,
         ...(t.xy ? { xy: t.xy } : {}),
+        ...(t.warp ? { warp: t.warp } : {}),
         count: plan.count,
         minRadius: plan.minRadius,
         extent: this.extent * scale,

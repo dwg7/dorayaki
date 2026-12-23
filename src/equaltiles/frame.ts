@@ -6,6 +6,10 @@
  * north-west), z, scales and rotations are metres in (east, south, up) as before. Only the placement differs: a tile is a
  * parallelogram on the ground instead of a square, so (u, v) go to metres east and south through a 2 x 2 matrix. The matrix is
  * the affine map fitted at the tile's centre; its error at the corners is what `frameError` reports.
+ *
+ * u, v are the face coordinates of EqualTiles SPEC.md section 3 at every order (D37). Below order `WARP_BELOW` the affine map alone
+ * is too far from the ground, and a reader adds a correction (`frameWarp`). Archives written before D37 (a catalog without
+ * `xy: "face"`) hold, below order 13, positions already bent by the inverse of the affine map, and take no correction.
  */
 import { EARTH_CIRCUMFERENCE_METRES } from "../tile-geometry.js";
 import { xyfToLonLat } from "./geo.js";
@@ -58,11 +62,7 @@ export function uvToMetres(f: HpxFrame, u: number, v: number): [number, number] 
   return [f.uv[0] * u + f.uv[2] * v, f.uv[1] * u + f.uv[3] * v];
 }
 
-/**
- * Metres (east, south) from the frame's origin of a point of the tile by the exact projection. A builder that puts these through
- * `metresToUv` stores the position the viewer's affine map turns back into the exact one: the flat frame's error then stays only
- * where the position falls outside the tile's own parallelogram (a band along the edges, worst at the corners).
- */
+/** Metres (east, south) from the frame's origin of a point of the tile by the exact projection. */
 export function exactMetres(t: HpxTileAddress, f: HpxFrame, u: number, v: number): [number, number] {
   const m = exactMercator(t, u, v);
   return [(m[0] - f.originX) * f.metresPerUnit, (m[1] - f.originY) * f.metresPerUnit];
@@ -72,6 +72,40 @@ export function metresToUv(f: HpxFrame, east: number, south: number): [number, n
   const [a, b, c, d] = f.uv;
   const det = a * d - c * b;
   return [(d * east - c * south) / det, (a * south - b * east) / det];
+}
+
+/** Orders below this one need `frameWarp`: from this one up the affine map is within 0.04 m of the exact projection. */
+export const WARP_BELOW = 13;
+
+/** The nodes of the correction along u and along v. */
+const NODES = [0, 0.5, 1] as const;
+
+/**
+ * The correction from the affine map to the exact projection, metres (east, south) at the 3 x 3 nodes u, v in {0, 0.5, 1}:
+ * 18 numbers, node (u = NODES[i], v = NODES[j]) at 2 * (3 i + j). Between the nodes it is the biquadratic through them (`warpMetres`,
+ * and the same sum in the vertex shader). At Sasebo and order 5 (a tile of 206 km) what is left is under 9 m, less than a
+ * 13 bit step of x (25 m); it falls by about 8 per order.
+ */
+export function frameWarp(t: HpxTileAddress, f: HpxFrame = hpxFrame(t)): number[] {
+  const out: number[] = [];
+  for (const u of NODES) for (const v of NODES) {
+    const exact = exactMetres(t, f, u, v), flat = uvToMetres(f, u, v);
+    out.push(exact[0] - flat[0], exact[1] - flat[1]);
+  }
+  return out;
+}
+
+/** The correction of `frameWarp` at (u, v), metres (east, south). */
+export function warpMetres(warp: ArrayLike<number>, u: number, v: number): [number, number] {
+  const basis = (a: number): [number, number, number] => [(2 * a - 1) * (a - 1), 4 * a * (1 - a), a * (2 * a - 1)];
+  const bu = basis(u), bv = basis(v);
+  let east = 0, south = 0;
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+    const w = bu[i]! * bv[j]!;
+    east += w * warp[2 * (3 * i + j)]!;
+    south += w * warp[2 * (3 * i + j) + 1]!;
+  }
+  return [east, south];
 }
 
 /** Metres between the affine map and the exact projection, the largest over the four corners. */
