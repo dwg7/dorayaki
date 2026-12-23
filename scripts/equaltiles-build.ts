@@ -8,9 +8,9 @@
  * <out>/index.json (the catalog of EqualTiles SPEC.md, which the viewer opens). The points are first scattered to one shard per finest tile; a tile of any order is then
  * built from the shards under it, so memory follows voxels, not points. The merge recipe is the Midtown z17 build's: the voxel edge doubles
  * per order down, and the splat target and the z17 cap are scaled by the tile's area. With the flat per-tile frame alone (src/equaltiles/frame.ts)
- * orders under 9 would be off by more than a pixel at a tile corner: from order 12 down (E073) positions go through the exact projection first.
+ * orders under 9 would be off by more than a pixel at a tile corner; the reader corrects that (frame.ts `frameWarp`).
  *
- * Below order 13 (`EXACT_BELOW`) a point is placed by the exact projection, not by the tile's flat frame (E073), so orders under 9 can be built (try min order 6).
+ * x, y are the face coordinates at every order (D37): merging is done in the metres of the tile's flat frame and turned back by its inverse.
  * `DORAYAKI_ATTRIBUTION` is written into the archives and the manifest. `DORAYAKI_NOCOLOR=drop` leaves out the points under 3 m whose LAS color
  * is exactly 65535 in all three channels (no color, as in build:tiled). The width of a z17 tile, which the voxel edge, the splat target and the cap
  * follow, is taken at the centre latitude of the points (`DORAYAKI_Z17_WIDTH` sets it in metres: 231.66623 is the Midtown value of E069 and E070).
@@ -28,7 +28,7 @@ import { colorMatcher, GroundGrid, sheetCode, sheetProject, type ColorMatchTable
 import { colorOffsetter, type ColorOffsetTable } from "../src/pointcloud/color-offsets.js";
 import { zoneToLatLng, type Zone } from "../src/geodesy/transverse-mercator.js";
 import { EARTH_CIRCUMFERENCE_METRES } from "../src/tile-geometry.js";
-import { exactMetres, frameError, hpxFrame, lngLatToMercator, metresToUv, uvToMetres } from "../src/equaltiles/frame.js";
+import { frameError, hpxFrame, lngLatToMercator, metresToUv, uvToMetres } from "../src/equaltiles/frame.js";
 import { lonLatToXYF, latitudeMode, setLatitudeMode } from "../src/equaltiles/geo.js";
 import { faceFileName, healpixMetadata, makeCatalog, type CatalogFace } from "../src/equaltiles/catalog.js";
 import { writePmtilesFile } from "../src/pmtiles-file.js";
@@ -52,7 +52,6 @@ const colorOffsets = process.env.DORAYAKI_COLOR_OFFSETS ? ((path) => {
 const sheetCodes = process.env.DORAYAKI_COLOR_CODES ? readFileSync(process.env.DORAYAKI_COLOR_CODES, "utf8").split("\n").map((l) => l.trim()).filter((l) => l !== "") : [];
 if (colorOffsets && sheetCodes.length === 0) throw new Error("DORAYAKI_COLOR_OFFSETS needs DORAYAKI_COLOR_CODES");
 const ORDER = 15;
-const EXACT_BELOW = 13;
 const minOrder = Number(minOrderArg ?? 9);
 /** E077: orders below this one are made from their four children's splats as written (D30), not from the points again. Default: all from points. */
 const PYRAMID_BELOW = Number(process.env.DORAYAKI_PYRAMID_BELOW ?? (process.env.EQ_PHASE && process.env.EQ_PHASE !== "all" ? 13 : 0));
@@ -200,14 +199,12 @@ function buildTile(order: number, face: number, ix: number, iy: number, under: r
   const k = 2 ** d;
   const addr = { order, face, ix, iy };
   const frame = hpxFrame(addr);
-  // E073: below order 13 the flat frame is off by 0.05 px or more at a tile corner (it doubles per order down): positions go in by the exact projection.
-  const exact = order < EXACT_BELOW;
   const acc = new VoxelAccumulator(CELL * k, 16, 0);
   for (const s of under) {
     const dx = s.ix - ix * k, dy = s.iy - iy * k;
     for (const file of s.files) for (let buf = readShard(`${work}/${s.key}/${file}`), o = 0; o < buf.length; o += RECORD) {
       const pu = (dx + buf.readFloatLE(o)) / k, pv = (dy + buf.readFloatLE(o + 4)) / k;
-      const [east, south] = exact ? exactMetres(addr, frame, pu, pv) : uvToMetres(frame, pu, pv);
+      const [east, south] = uvToMetres(frame, pu, pv);
       acc.add(east, -south, buf.readFloatLE(o + 8), buf[o + 12]! / 255, buf[o + 13]! / 255, buf[o + 14]! / 255, -1);
     }
   }
@@ -235,11 +232,11 @@ function pyramidTile(order: number, face: number, ix: number, iy: number, kids: 
   const addr = { order, face, ix, iy };
   const frame = hpxFrame(addr);
   const members = kids.flatMap((c) => {
-    const cf = hpxFrame({ order: c.order, face: c.face, ix: c.ix, iy: c.iy });
     const splats = extractSurfelBlocks(new Uint8Array(readFileSync(`${out}/${c.order}/${c.face}/${c.ix}/${c.iy}.mlt`))).flatMap((b) => decodeSurfelBlock(b));
     return splats.map((sp) => {
-      const [e, s] = uvToMetres(cf, sp.x, sp.y); // where the viewer puts it
-      return memberOf(sp, (cf.originX + e / cf.metresPerUnit - frame.originX) * frame.metresPerUnit, (cf.originY + s / cf.metresPerUnit - frame.originY) * frame.metresPerUnit);
+      // The child's face coordinates are half the parent's, offset by which child it is.
+      const [e, s] = uvToMetres(frame, (c.ix - 2 * ix + sp.x) / 2, (c.iy - 2 * iy + sp.y) / 2);
+      return memberOf(sp, e, s);
     });
   });
   const target = Math.floor((order === ORDER - 1 ? 100000 : 160000) * AREA_RATIO);

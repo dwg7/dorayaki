@@ -10,6 +10,8 @@ export function faceFileName(face: number): string {
   return `face${face}.pmtiles`;
 }
 
+export const SURFEL_ENCODING = "surfel-block-v6";
+
 export interface CatalogFace { face: number; file: string; tiles: number; bytes: number }
 
 export interface Catalog {
@@ -18,6 +20,10 @@ export interface Catalog {
   source: string;
   format: "mlt";
   kind: "surfels";
+  /** The payload version, so that a reader knows it before it fetches a tile. */
+  encoding: typeof SURFEL_ENCODING;
+  /** x, y of every tile are the face coordinates of SPEC.md section 3 (D37). Absent: below order 13 they are bent for the flat frame. */
+  xy: "face";
   /** The latitude the tile boundaries are drawn on (SPEC.md section 7); absent means `geodetic` (see geo.ts). */
   lat: "authalic" | "geodetic";
   /** The ellipsoid of the authalic latitude (SPEC.md section 2); absent means WGS84. */
@@ -43,6 +49,8 @@ export function makeCatalog(o: {
     attribution: o.attribution,
     format: "mlt",
     kind: "surfels",
+    encoding: SURFEL_ENCODING,
+    xy: "face",
     lat: o.latitude === "authalic" ? "authalic" : "geodetic",
     ellipsoid: "GRS80",
     ...(o.latitude === "authalic" ? { latitude: "authalic" as const } : {}),
@@ -58,13 +66,13 @@ export function makeCatalog(o: {
 
 /** The `healpix` section of an archive's metadata (SPEC.md section 6). In-tile y is face y, up, as for vector tiles. */
 export function healpixMetadata(face: number, latitude: "geodetic" | "authalic" = "geodetic") {
-  return { scheme: "healpix-face", face, z: "Norder", x: "ix", y: "iy", tileY: "up", ...(latitude === "authalic" ? { lat: latitude } : {}) };
+  return { scheme: "healpix-face", face, z: "Norder", x: "ix", y: "iy", tileY: "up", xy: "face", ...(latitude === "authalic" ? { lat: latitude } : {}) };
 }
 
 /** What a viewer needs from a catalog: the archives by face, and the order range and bounds. Throws on anything else. */
 export function readCatalog(json: unknown, where = "catalog"): {
   faces: Map<number, string>; minOrder: number; maxOrder: number;
-  bounds: [number, number, number, number]; center?: [number, number] | undefined; attribution?: string | undefined; latitude?: string | undefined;
+  bounds: [number, number, number, number]; center?: [number, number] | undefined; attribution?: string | undefined; latitude?: string | undefined; faceCoordinates: boolean;
 } {
   const m = json as Partial<Catalog> & { faces?: unknown };
   if (!m || typeof m !== "object" || !Array.isArray(m.faces) || typeof m.minOrder !== "number" || typeof m.maxOrder !== "number") {
@@ -76,10 +84,12 @@ export function readCatalog(json: unknown, where = "catalog"): {
   // `lat` is the spec's field; `latitude` is what Dorayaki's earlier catalogs have. Either ellipsoid reads the same (0.07 mm apart).
   const latitude: unknown = m.lat ?? m.latitude;
   if (latitude !== undefined && latitude !== "authalic" && latitude !== "geodetic") throw new Error(`${where}: unknown lat ${JSON.stringify(latitude)}`);
+  if (m.encoding !== undefined && m.encoding !== SURFEL_ENCODING) throw new Error(`${where}: unknown encoding ${JSON.stringify(m.encoding)}`);
+  if (m.xy !== undefined && m.xy !== "face") throw new Error(`${where}: unknown xy ${JSON.stringify(m.xy)}`);
   const faces = new Map<number, string>();
   for (const f of m.faces as CatalogFace[]) {
     if (typeof f?.face !== "number" || typeof f.file !== "string") throw new Error(`${where}: a face entry needs face and file`);
     faces.set(f.face, f.file);
   }
-  return { faces, minOrder: m.minOrder, maxOrder: m.maxOrder, bounds: m.bounds, center: m.center, attribution: m.attribution, latitude };
+  return { faces, minOrder: m.minOrder, maxOrder: m.maxOrder, bounds: m.bounds, center: m.center, attribution: m.attribution, latitude, faceCoordinates: m.xy === "face" };
 }

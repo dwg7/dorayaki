@@ -37,7 +37,7 @@ test("the index lists the data's tiles under a view, and the budgeted selection 
 
 test("the placement takes the block's (u, v) to the tile's corners on Web Mercator", () => {
   const t = at(-73.975, 40.749, 15);
-  const { model, xy } = placeEqualTile(t);
+  const { model, xy } = placeEqualTile(t, true);
   for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]] as const) {
     const X = model[0]! * (xy[0] * u + xy[2] * v) + model[12]!;
     const Y = model[5]! * (xy[1] * u + xy[3] * v) + model[13]!;

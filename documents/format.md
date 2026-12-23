@@ -91,10 +91,19 @@ axis carries no meaning; how to shade a splat whose axis sign is arbitrary is no
   latitude (spherical Web Mercator). At zoom 16 and above the error of ignoring the change of scale within a tile is under
   0.01 % (NOTES.md).
 - On an EqualTiles (HEALPix face) tile (E069, E070; `src/equaltiles/frame.ts`) the block is the same: `x`, `y` are the tile-local face
-  coordinates (u toward north-east, v toward north-west) in `[0, 1)`, and `z`, scales and rotation are metres in (east, south, up)
-  as above. Only the placement differs: a tile is a parallelogram on the ground, and a 2 x 2 matrix fitted at the tile's centre takes
-  (u, v) to metres east and south. The address and that matrix come from outside the block, as the Web Mercator tile's do. Not a
-  specification either.
+  coordinates of EqualTiles SPEC.md section 3 (u toward north-east, v toward north-west) in `[0, 1)`, at every order (D37), and `z`,
+  scales and rotation are metres in (east, south, up) as above. Only the placement differs, and it is the reader's: the address comes from
+  outside the block, as the Web Mercator tile's does. Not a specification either.
+- What this viewer does to place (u, v) of tile (order, face, ix, iy): let `P(u, v)` be the Web Mercator [0, 1] position of the
+  longitude and latitude of face coordinates `((ix + u) / 2^order, (iy + v) / 2^order)` (the catalog's `lat` applied), and
+  `m = 2π · 6378137 · cos(lat_centre)` the metres per Mercator unit at the tile's centre. The frame has
+  `du = P(1, .5) − P(0, .5)`, `dv = P(.5, 1) − P(.5, 0)`, origin `O = P(.5, .5) − (du + dv) / 2`, and places (u, v) at
+  `O + u·du + v·dv`. Below order 13 it adds the biquadratic through the nine differences `P(u, v) − (O + u·du + v·dv)` at
+  `u, v ∈ {0, .5, 1}` (`frameWarp`); what is left is under a 13 bit step of `x` from order 5 up (9 m at order 5, Sasebo). A reader
+  may use the exact `P` for every splat instead. Scales and rotations are ground metres of the frame and are not corrected.
+- An EqualTiles catalog without `"xy": "face"` (made before D37) holds, below order 13, `x, y` bent by the inverse of the frame, so
+  that `O + u·du + v·dv` alone is the exact position: such a tile takes no correction, and a reader of section 3 is off there (up to
+  2.6 km at order 5). The new catalogs also name the payload: `"encoding": "surfel-block-v6"`.
 - `z` is not ellipsoidal and not above local ground. Japanese survey point clouds in JGD2011 with heights referred to Tokyo
   Bay mean sea level go in unchanged; synthetic fixtures put their ground at `z = 0`. Which geoid model a producer used is
   not recorded.

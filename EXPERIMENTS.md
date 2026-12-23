@@ -4652,3 +4652,17 @@ page load a setting. The layer's GPU time is from the same timer query the budge
 
 ### Decision
 Kept as an opt-in flag; the default stays the fixed budget until the measurements under "Not measured" are made.
+
+## E086: EqualTiles x, y as face coordinates at every order (2026-12-23)
+
+Question: below order 13 the builder stored positions bent through the inverse of the tile's flat frame (E073), which a reader of EqualTiles SPEC.md section 3 places wrongly (equaltiles issue #5). Can the blocks hold face coordinates and the viewer make the projection?
+
+Change (D37): the builder stores face coordinates at every order (the pyramid takes a child's coordinates straight into the parent's); below order 13 the viewer adds a biquadratic correction through nine exact projections a tile (`frameWarp`, `u_warp` in the vertex shader). The catalog says `xy: "face"` and `encoding: "surfel-block-v6"`; without `xy` a tileset is drawn as before.
+
+Measured, Sasebo, authalic, largest residual over a tile in metres: affine alone 2590 (order 5), 40 (8), 0.16 (12); biquadratic 8.7, 0.017, 4e-6 (a 13 bit step is 25 m at order 5, 3.1 m at order 8); bicubic 0.076 at order 5; bilinear on 8 x 8 cells 22 at order 5. Tests: every order 5 to 15 places within half a step, both latitudes. The pyramid run again over the eight Sasebo sheets (orders 5 to 12 rebuilt): 301 tiles as before, 168,375,137 B against 168,373,188 B; seen at zoom 10.5 in the viewer where the old archive is, without console errors.
+
+Not measured: the frame time with the correction, the look at the lowest orders from far, a rebuild of Nagasaki.
+
+Merging is done in the metres of the tile's flat frame, so the shapes and sizes of merged splats are stretched against the ground (positions are not): largest stretch over a tile, Sasebo, 1.65 % at order 5, 0.82 % at 6, 0.41 % at 7, 0.20 % at 8, 0.10 % at 9, 0.013 % at 12. Accepted.
+
+Frame time (aalto, M1, headless Brave, 1920 x 1080, soft look, eight Sasebo sheets at 15.5/33.179/129.736, pitch 60, 1,083,376 splats, `scripts/e085-budget.mjs --frame none`, 25 s a run): median layer GPU time without the correction 14.22, 14.01, 14.52 ms; with the correction forced on all 19 tiles (a local edit, not committed) 14.13, 14.19, 14.48 ms. No difference seen. Not measured: the same against the shader before this change, the flat and surface looks, the M4, a phone.

@@ -7,7 +7,7 @@
 import { readCatalog } from "../../src/equaltiles/catalog.js";
 import { FetchSource, PMTiles, type Source } from "pmtiles";
 import { fromTileAddress, hpxTilePoint, NOMINAL_ZOOM_OFFSET } from "../../src/equaltiles/address.js";
-import { hpxFrame } from "../../src/equaltiles/frame.js";
+import { frameWarp, hpxFrame, WARP_BELOW } from "../../src/equaltiles/frame.js";
 import { lonLatToXYF, setLatitudeMode } from "../../src/equaltiles/geo.js";
 import type { TileAddress } from "../../src/tile-geometry.js";
 import { MAX_WITHIN, type BoundsIndex } from "./tile-index.js";
@@ -81,14 +81,16 @@ export function equalTilesIndex(bounds: LngLatBoundsArray, minOrder: number, max
   };
 }
 
-/** The placement of one tile: its metric frame onto Web Mercator. */
-export function placeEqualTile(t: TileAddress): { widthMetres: number; model: Float64Array; xy: [number, number, number, number] } {
-  const f = hpxFrame(fromTileAddress(t));
+/** The placement of one tile: its metric frame onto Web Mercator, and, for face coordinates below order 13 (D37), the correction. */
+export function placeEqualTile(t: TileAddress, faceCoordinates: boolean): { widthMetres: number; model: Float64Array; xy: [number, number, number, number]; warp?: number[] } {
+  const h = fromTileAddress(t);
+  const f = hpxFrame(h);
   const s = 1 / f.metresPerUnit;
   return {
     widthMetres: Math.hypot(f.uv[0], f.uv[1]),
     model: Float64Array.of(s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, f.originX, f.originY, 0, 1),
     xy: [...f.uv] as [number, number, number, number],
+    ...(faceCoordinates && h.order < WARP_BELOW ? { warp: frameWarp(h, f) } : {}),
   };
 }
 
@@ -110,7 +112,7 @@ export async function loadEqualTiles(url: string, baseUrl: string, open: (href: 
     maxzoom: m.maxOrder + NOMINAL_ZOOM_OFFSET,
     center: m.center ?? [(m.bounds[0] + m.bounds[2]) / 2, (m.bounds[1] + m.bounds[3]) / 2],
     attribution: m.attribution ?? "",
-    place: placeEqualTile,
+    place: (t) => placeEqualTile(t, m.faceCoordinates),
     read: async (t, signal) => {
       const h = fromTileAddress(t);
       const a = archives.get(h.face);

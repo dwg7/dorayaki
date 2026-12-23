@@ -95,6 +95,8 @@ precision highp float;
 precision highp int;
 uniform mat4 u_matrix;
 uniform mat2 u_xy;          // tile-local (x, y) -> metres (east, south): diag(width) for a map tile, a parallelogram for an EqualTiles tile
+uniform float u_has_warp;   // 1: add u_warp, the correction from the flat frame to the exact projection (EqualTiles, frame.ts frameWarp)
+uniform vec2 u_warp[9];     // metres (east, south) at x, y in {0, 0.5, 1}, x index times 3 plus y index
 uniform float u_min_radius;
 uniform float u_extent;
 uniform vec3 u_light;
@@ -197,6 +199,11 @@ void main() {
   uint cmin = min(codes[0], min(codes[1], codes[2]));
   uint cmax = max(codes[0], max(codes[1], codes[2]));
   vec3 centre = vec3(u_xy * pos.xy, pos.z);
+  if (u_has_warp > 0.5) {
+    vec3 bx = vec3((2.0 * pos.x - 1.0) * (pos.x - 1.0), 4.0 * pos.x * (1.0 - pos.x), pos.x * (2.0 * pos.x - 1.0));
+    vec3 by = vec3((2.0 * pos.y - 1.0) * (pos.y - 1.0), 4.0 * pos.y * (1.0 - pos.y), pos.y * (2.0 * pos.y - 1.0));
+    for (int i = 0; i < 3; i++) centre.xy += bx[i] * (by.x * u_warp[3 * i] + by.y * u_warp[3 * i + 1] + by.z * u_warp[3 * i + 2]);
+  }
   vec3 u, v;
   float rad = 0.0;
   float shade;
@@ -256,6 +263,8 @@ export interface SurfelProgram {
   program: WebGLProgram;
   uMatrix: WebGLUniformLocation;
   uXy: WebGLUniformLocation;
+  uHasWarp: WebGLUniformLocation;
+  uWarp: WebGLUniformLocation;
   uMinRadius: WebGLUniformLocation;
   uExtent: WebGLUniformLocation;
   uLight: WebGLUniformLocation;
@@ -349,6 +358,8 @@ export function createSurfelProgram(gl: WebGL2RenderingContext): SurfelProgram {
     program,
     uMatrix: uniform("u_matrix"),
     uXy: uniform("u_xy"),
+    uHasWarp: uniform("u_has_warp"),
+    uWarp: uniform("u_warp"),
     uMinRadius: uniform("u_min_radius"),
     uExtent: uniform("u_extent"),
     uLight: uniform("u_light"),
@@ -413,6 +424,8 @@ export interface DrawOptions {
   tileWidthMetres: number;
   /** Instead of the square of that width: tile-local (x, y) -> metres (east, south), column-major 2 x 2 (EqualTiles experiment). */
   xy?: readonly [number, number, number, number];
+  /** With `xy`: the 18 numbers of `frameWarp` (metres), added to the position (EqualTiles, orders below 13). */
+  warp?: readonly number[];
   /** Draw only the first `count` instances (default: all). */
   count?: number;
   /** Semi-axis floor in metres (default 0). */
@@ -456,6 +469,8 @@ export function drawSurfels(
   gl.useProgram(p.program);
   gl.uniformMatrix4fv(p.uMatrix, false, opts.matrix);
   gl.uniformMatrix2fv(p.uXy, false, opts.xy ?? [opts.tileWidthMetres, 0, 0, opts.tileWidthMetres]);
+  gl.uniform1f(p.uHasWarp, opts.warp ? 1 : 0);
+  if (opts.warp) gl.uniform2fv(p.uWarp, opts.warp);
   gl.uniform1f(p.uMinRadius, opts.minRadius ?? 0);
   gl.uniform1f(p.uExtent, opts.extent ?? 1);
   gl.uniform3fv(p.uLight, LIGHT);
