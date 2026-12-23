@@ -69,6 +69,19 @@ export function healpixMetadata(face: number, latitude: "geodetic" | "authalic" 
   return { scheme: "healpix-face", face, z: "Norder", x: "ix", y: "iy", tileY: "up", xy: "face", ...(latitude === "authalic" ? { lat: latitude } : {}) };
 }
 
+/** The file a one-file bundle is written as (equat.ts). */
+export const EQUAT_FILE = "bundle.equat";
+
+/**
+ * The metadata of an `.equat` bundle: the catalog's keys at the top level (EqualTiles Package SPEC.md section 5), without `faces` and
+ * `bytes` (the faces are in the header's face mask and in the TileIDs) and without the old `latitude`, plus the `equaltiles` section.
+ * `extent` is required there; 8192 is the grid of a Surfel Block's x and y.
+ */
+export function equatMetadata(name: string, catalog: Catalog) {
+  const { faces: _faces, bytes: _bytes, latitude: _latitude, ...rest } = catalog;
+  return { name, ...rest, equaltiles: { spec: "0.1", extent: 8192, tileY: "up" } };
+}
+
 /** What a viewer needs from a catalog: the archives by face, and the order range and bounds. Throws on anything else. */
 export function readCatalog(json: unknown, where = "catalog"): {
   faces: Map<number, string>; minOrder: number; maxOrder: number;

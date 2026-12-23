@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { faceFileName, healpixMetadata, makeCatalog, readCatalog } from "../src/equaltiles/catalog.js";
+import { equatMetadata, faceFileName, healpixMetadata, makeCatalog, readCatalog } from "../src/equaltiles/catalog.js";
 
 const bounds: [number, number, number, number] = [-74, 40.7, -73.9, 40.8];
 
@@ -55,4 +55,12 @@ test("a catalog names the payload and the face coordinates; an archive from befo
   assert.equal(readCatalog({ ...old, encoding: "surfel-block-v6" }).faceCoordinates, false);
   assert.throws(() => readCatalog({ ...old, encoding: "surfel-block-v7" }, "x.json"), /x\.json: unknown encoding/);
   assert.throws(() => readCatalog({ ...old, xy: "frame" }, "x.json"), /x\.json: unknown xy/);
+});
+
+test("the .equat metadata is the catalog at the top level, without faces, bytes and the old latitude", () => {
+  const c = makeCatalog({ made: new Date(0), attribution: "a", latitude: "authalic", minOrder: 5, maxOrder: 15, bounds: [1, 2, 3, 4], faces: [] });
+  const m = equatMetadata("n", c) as Record<string, unknown>;
+  assert.deepEqual([m.name, m.kind, m.encoding, m.xy, m.lat, m.ellipsoid, m.minOrder, m.maxOrder], ["n", "surfels", "surfel-block-v6", "face", "authalic", "GRS80", 5, 15]);
+  assert.deepEqual(["faces", "bytes", "latitude"].filter((k) => k in m), []);
+  assert.deepEqual(m.equaltiles, { spec: "0.1", extent: 8192, tileY: "up" });
 });

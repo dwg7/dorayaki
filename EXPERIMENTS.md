@@ -4666,3 +4666,26 @@ Not measured: the frame time with the correction, the look at the lowest orders 
 Merging is done in the metres of the tile's flat frame, so the shapes and sizes of merged splats are stretched against the ground (positions are not): largest stretch over a tile, Sasebo, 1.65 % at order 5, 0.82 % at 6, 0.41 % at 7, 0.20 % at 8, 0.10 % at 9, 0.013 % at 12. Accepted.
 
 Frame time (aalto, M1, headless Brave, 1920 x 1080, soft look, eight Sasebo sheets at 15.5/33.179/129.736, pitch 60, 1,083,376 splats, `scripts/e085-budget.mjs --frame none`, 25 s a run): median layer GPU time without the correction 14.22, 14.01, 14.52 ms; with the correction forced on all 19 tiles (a local edit, not committed) 14.13, 14.19, 14.48 ms. No difference seen. Not measured: the same against the shader before this change, the flat and surface looks, the M4, a phone.
+
+## E087: the bundle as one `.equat` file (2026-12-23)
+
+Question: can the EqualTiles builder write its bundle as one `.equat` file (hfu/equat, SPEC 0.1 draft) itself, and can a bundle
+whose shards are gone be written again?
+
+Change (D38): `src/equaltiles/equat.ts` (TileID, header, directories) and `equat-file.ts` (streaming writer); the builder writes
+`bundle.equat` beside the face archives; `equaltiles:take` lays out the tiles of the orders from 13 up of a face bundle for the
+pyramid phase.
+
+Measured (MacBook, M1):
+
+- Eight Sasebo sheets: taking orders 13 to 15 (279 tiles, 165 MB) out of the face bundle and running the pyramid phase gave all
+  301 tiles byte-identical to the bundle built from the points. `bundle.equat` is 168,375,338 bytes, 203 more than
+  `face1.pmtiles`. `equat verify --against` (hfu/equat at 08b47a1) passed.
+- TileIDs equal those of `@equat/core` for 100,000 addresses over orders 0 to 24.
+- The writer alone on synthetic tiles given from memory: 100,000 tiles, 3.29 GB: 2.6 s, maximum RSS 179 MB; 200,000 tiles,
+  6.57 GB: 7.1 s, 229 MB; `equat verify` passed on both (structure only). Reading 200,000 tile files from disk was not measured,
+  nor a 108 GB bundle.
+
+Not done: the viewer does not read `.equat` yet; nothing was regenerated or published. Within an order `.equat` is in Morton
+order and our PMTiles archives in Hilbert order, so the tile data of an old archive cannot be appended as one block; aligned
+blocks of tiles are contiguous in both.

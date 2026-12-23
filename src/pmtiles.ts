@@ -90,7 +90,7 @@ function writeVarint(out: number[], value: number): void {
   out.push(v);
 }
 
-function utf8(text: string): Uint8Array {
+export function utf8(text: string): Uint8Array {
   const out: number[] = [];
   for (const ch of text) {
     const c = ch.codePointAt(0)!;
@@ -107,7 +107,7 @@ function setU64(v: DataView, offset: number, value: number): void {
   v.setUint32(offset + 4, Math.floor(value / 2 ** 32), true);
 }
 
-interface DirEntry {
+export interface DirEntry {
   tileId: number;
   /** Tile entries: offset into the tile data section. Leaf entries (runLength 0): offset into the leaf directory section. */
   offset: number;
@@ -136,9 +136,9 @@ function serializeDirectory(entries: readonly DirEntry[]): Uint8Array {
  * do not fit in the first 16 KiB. Leaves hold equal runs of entries; the run
  * grows until the root (one entry per leaf) fits.
  */
-function buildDirectories(entries: readonly DirEntry[], pack: (bytes: Uint8Array) => Uint8Array): { root: Uint8Array; leaves: Uint8Array } {
+export function buildDirectories(entries: readonly DirEntry[], pack: (bytes: Uint8Array) => Uint8Array, headerBytes = HEADER_BYTES): { root: Uint8Array; leaves: Uint8Array } {
   const whole = pack(serializeDirectory(entries));
-  if (HEADER_BYTES + whole.byteLength <= ROOT_LIMIT) return { root: whole, leaves: new Uint8Array(0) };
+  if (headerBytes + whole.byteLength <= ROOT_LIMIT) return { root: whole, leaves: new Uint8Array(0) };
   for (let leafSize = 4096; ; leafSize = Math.ceil(leafSize * 1.2)) {
     const chunks: Uint8Array[] = [];
     const rootEntries: DirEntry[] = [];
@@ -150,7 +150,7 @@ function buildDirectories(entries: readonly DirEntry[], pack: (bytes: Uint8Array
       leafBytes += chunk.byteLength;
     }
     const root = pack(serializeDirectory(rootEntries));
-    if (HEADER_BYTES + root.byteLength <= ROOT_LIMIT) {
+    if (headerBytes + root.byteLength <= ROOT_LIMIT) {
       const leaves = new Uint8Array(leafBytes);
       let o = 0;
       for (const c of chunks) { leaves.set(c, o); o += c.byteLength; }

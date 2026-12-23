@@ -148,7 +148,8 @@ npm run demo:tile   # write demo tiles (demo/tiles/{bridge,overhang,boundary,toy
 npm run demo:build  # demo:tile + esbuild bundle of demo/src/main.ts
 npm run demo        # demo:tile + bundle + serve http://127.0.0.1:8000/demo/
 npm run site        # rebuild the GitHub Pages site in docs/ (commit the output)
-npm run equaltiles:build -- <file.las[,...]> <utm zone> <out dir> <name> [min order 9]   # E069 to E072 (experiment; DORAYAKI_NOCOLOR=drop, DORAYAKI_Z17_WIDTH): splats on EqualTiles (HEALPix face) tiles, orders 15 down, one PMTiles per face (`face{f}.pmtiles`) and `index.json`, the catalog of EqualTiles SPEC.md (authalic latitude unless DORAYAKI_EQ_LATITUDE=geodetic) that the viewer opens (`?fixture=`, demo/src/places.ts)
+npm run equaltiles:build -- <file.las[,...]> <utm zone> <out dir> <name> [min order 9]   # E069 to E072 (experiment; DORAYAKI_NOCOLOR=drop, DORAYAKI_Z17_WIDTH): splats on EqualTiles (HEALPix face) tiles, orders 15 down, one PMTiles per face (`face{f}.pmtiles`) and `index.json`, the catalog of EqualTiles SPEC.md (authalic latitude unless DORAYAKI_EQ_LATITUDE=geodetic) that the viewer opens (`?fixture=`, demo/src/places.ts), and `bundle.equat`, the same in one file (D38; DORAYAKI_EQ_OUTPUT=faces|equat|both)
+npm run equaltiles:take -- <bundle dir> <out dir> [from order 13]   # E087: the tiles of those orders out of a face bundle, for `EQ_PHASE=pyramid` when the shards are gone
 npm run measure:walls     # E083: the inferred walls of the synthetic fixtures against their true walls; in build:tiled, DORAYAKI_INFER_WALLS=1 adds them (DORAYAKI_INFER_WALL_COLOR=near|flat; off by default; documents/inferred-walls.md); measure:quality ... <dir> 17 17 --inferred compares views without and with them
 npm run measure:codec     # encode/decode timing in Node (bridge, Numazu tiles)
 npm run measure:quality -- <tileset dir> <ref zoom> <cand zoom|mixed> [<cand dir>] [--views lng,lat,zoom,bearing,pitch;...] [--out dir]  # E012: software-render both from fixed cameras, print holes/color/depth differences, optional PNGs
@@ -185,7 +186,7 @@ Current repository structure:
 
 ```text
 src/surfel-block.ts          Surfel Block encoder/decoder, version 6 only (12-byte bit-packed records; documents/format.md)
-src/equaltiles/              E069, E070, E071 (catalog.ts: SPEC.md's index.json and archive metadata): the tile frame and z/x/y addressing shared by builder and viewer (demo/src/equaltiles-source.ts); healpix.ts copied from EqualTiles (MIT, do not edit)
+src/equaltiles/              E069, E070, E071, E087 (catalog.ts: SPEC.md's index.json and archive metadata; equat.ts, equat-file.ts: the .equat file; take.ts): the tile frame and z/x/y addressing shared by builder and viewer (demo/src/equaltiles-source.ts); healpix.ts copied from EqualTiles (MIT, do not edit)
 src/splat.ts                 splat geometry: rotations, disc <-> splat conversions
 src/mlt-frame.ts             experimental MLT frame wrapper (tags 0xD0 surfel block, 0xD1 class plane, 0xD2 provenance plane, 0xD3 inferred block)
 src/class-plane.ts           class plane: one class code per splat beside the block
