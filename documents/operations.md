@@ -108,6 +108,46 @@ Prefer the local network to a tunnel (stage 4: 66.6 GB in 42 min). The swap rena
 the name never goes away. (Until 2026-12-06 it was removed and the new one renamed 8 s later.) With a tile server, tell its keeper
 before the swap, so that the new file can be checked beside the old one. Then pin the version (below). Rolling back is the same two steps with the old copy.
 
+## Writing a published EqualTiles bundle again as one `.equat` (draft, not yet run at full size)
+
+For a face bundle made before D37 (Nagasaki: 108 GB, 178,172 tiles, of which 174,296 are orders 13 to 15, 105.8 GB). Orders 13 to 15
+are taken as they are; orders 5 to 12 are made again from them. Sasebo and NYC Midtown were done this way (E089).
+
+Preconditions: the owner's go to run, and on which machine. Disk for the source (108 GB, if it is not there already), the taken tiles
+(106 GB and about 2 GB of pyramid) and the `.equat` (108 GB): about 325 GB, free. No other heavy job on the machine or the disk.
+A directory of its own; nothing else on the volume is touched.
+
+1. **Source.** If the build's own `face1.pmtiles` is still on disk, use it with its `index.json`. Otherwise download the published
+   file (`curl -C -` resumes) and check its size and multipart ETag (64 MiB parts) against the server's.
+2. **Take** (into an empty directory; about a quarter to half an hour of disk work, not measured at this size):
+
+```sh
+npm run equaltiles:take -- <bundle dir> <work dir> 13
+```
+
+   Check: 174,296 tiles, 105,780,596,864 bytes (orders 13 to 15). Interrupted: delete `<work dir>` (your own output) and run again.
+3. **Pyramid and `.equat`** (about an hour: the pyramid of the same prefecture took that on an external SSD; not measured with `.equat`):
+
+```sh
+DORAYAKI_EQ_OUTPUT=equat DORAYAKI_EQ_LATITUDE=authalic DORAYAKI_PYRAMID_BELOW=13 \
+  DORAYAKI_ATTRIBUTION="<the source's, as in the old index.json>" EQ_PHASE=pyramid \
+  npm run -s equaltiles:build -- - 1 <work dir> nagasaki 5
+```
+
+   Writes `<work dir>/bundle.equat` through `.tmp`, so a failed run leaves no file under the name. Interrupted: run the same command
+   again (it writes orders 5 to 12 anew).
+4. **Verify**, before anything is uploaded: `equat verify` (dwg7 / hfu `equat`) on the file; every tile of `equat show --hashes` against
+   the loose tiles (sha256 and size; `verify --against` wants a face bundle, not loose tiles); the tiles of orders 13 to 15 against
+   the source archive; low orders looked at in the viewer beside the old bundle.
+5. **Upload** (the owner's go, naming the path and size): a new dated directory, never over an existing one. Multipart in 64 MiB parts
+   (108 GB is about 1,610); credentials last about an hour, so the script must wait for a new login and resume from the parts the
+   server has. 2026-12-20 the same size took at most 5 1/2 hours with two expiries.
+6. **Match**: size; multipart ETag from the local file; first, middle and last 4 MiB by range; a range request answers 206 with CORS;
+   the public address opened in the viewer. Then record the path and size; the old bundle stays until the owner says otherwise.
+
+Checklist: go (run) / disk free / source size and ETag / take counts / build ends with `equatBytes` / verify OK / hashes all equal /
+viewer / go (upload) / size, ETag, ranges / record.
+
 ## The archive's metadata
 
 Keep it to a few kB: a tile server may copy it for every request (NOTES.md 2026-12-06), and it is public. The builder writes only a
