@@ -4742,4 +4742,8 @@ In the viewer (1800 x 1200 canvas pixels, old `index.json` against new `.equat`,
 32 of 255): Sasebo zoom 10.5: 0.6 % / 0.04 %; 13: 11.5 % / 1.3 %; 15.5 pitched: none. NYC zoom 12: 4.5 % / 2.0 % (over the East
 River the old bundle draws larger pale splats than the new one); 16 pitched: 2.6 % / none.
 
+NYC's geodetic `.equat` is provisional. The owner's rule is that everything is GRS80, and equat's SPEC does not allow files of
+different latitude kinds on one map: a geodetic bundle cannot be shown with the authalic ones (tile boundaries differ by up to
+about 14 km). It is to be built again with authalic boundaries from the source points, which are not on the machine used here.
+
 Not done: the low orders were not judged against the points; publication.
