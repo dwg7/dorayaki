@@ -288,7 +288,7 @@ if (PHASE === "all" || PHASE === "tiles") {
       let j: { id: string; listed: Listed[]; worstFrame: number };
       try { j = JSON.parse(line); } catch { break; } // a line cut off by the stop: the group after the last whole line is done again
       if (!groups.has(j.id) || finished.has(j.id)) continue;
-      finished.add(j.id); listed.push(...j.listed); worstFrame = Math.max(worstFrame, j.worstFrame);
+      finished.add(j.id); for (const t of j.listed) listed.push(t); worstFrame = Math.max(worstFrame, j.worstFrame);
     }
     done = finished.size;
   }
@@ -323,7 +323,8 @@ if (PHASE === "pyramid") {
   listed = []; worstFrame = 0;
   for (const f of readdirSync(listedDir).filter((n) => n.endsWith(".json"))) {
     const d = JSON.parse(readFileSync(`${listedDir}/${f}`, "utf8")) as { listed: Listed[]; worstFrame: number };
-    listed.push(...d.listed); worstFrame = Math.max(worstFrame, d.worstFrame);
+    for (const t of d.listed) listed.push(t); // not push(...list): a spread of more than about 120,000 throws a RangeError (Nagasaki has 174,000 tiles of orders 13 to 15)
+    worstFrame = Math.max(worstFrame, d.worstFrame);
   }
   console.error(`${listed.length} tiles from the slices`);
 }
