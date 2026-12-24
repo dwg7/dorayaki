@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { compilePlan, shotScriptOf, zoomOfRange, type DirectorPlan } from "michiyuki";
 import { groundOf } from "michiyuki";
 import { buildTimeline, cameraOfMapView, mapViewOf, parseShotScript, sampleTimeline, type Shot } from "michiyuki";
-import { DEM_URL, DemTerrain } from "./dem-terrain.js";
+import { countingGround, DEM_URL, DemTerrain } from "./dem-terrain.js";
 import { heightsNear } from "./tile-tops.js";
 
 const args = process.argv.slice(2);
@@ -42,7 +42,8 @@ const plan = JSON.parse(readFileSync(planPath, "utf8")) as DirectorPlan;
 // `--map-zoom` solves it on a coarser terrain: a tour of a whole prefecture, its camera kilometres up, needs no finer.
 const dem = new DemTerrain(demCache, DEM_URL, demShift);
 dem.zoom = Number(opt("--map-zoom", "17"));
-const ground = groundOf(dem);
+const counted = countingGround(groundOf(dem));
+const ground = counted.ground;
 const isSea = (lng: number, lat: number): boolean => { const g = ground(lng, lat); return g !== null && g + dem.shiftM <= 0.5; };
 const result = compilePlan(plan, { width: W, height: H, ground, isSea, ...(tilesDir ? { top: (lng: number, lat: number, r: number) => heightsNear(tilesDir, lng, lat, r)?.top_m ?? null } : {}) });
 
@@ -69,6 +70,11 @@ if (first && parsed.length) {
   start = [+v.center[0].toFixed(6), +v.center[1].toFixed(6), +v.zoom.toFixed(3), +v.bearing.toFixed(1), +v.pitch.toFixed(1)].join(",");
 }
 if (jsonOut) writeFileSync(jsonOut, JSON.stringify({ reports: result.reports, diagnostics: result.diagnostics, start }, null, 1) + "\n");
+// Without the ground the compiler takes 0 m, and writes a camera inside the mountains: nothing is written then.
+if (counted.unknown()) {
+  console.log(`not written: the ground was unknown in ${counted.unknown()} reads (the DEM source has no tile there)`);
+  process.exit(1);
+}
 if (errors) {
   console.log(`not written: ${errors} compile error(s)`);
   process.exit(1);
