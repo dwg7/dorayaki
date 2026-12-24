@@ -6,7 +6,7 @@
  *   npm run plan:compile -- <plan.json> <out shots.json> [--size 1280x800] [--dem-cache data/dem] [--dem-shift 2] [--map-zoom 17] [--lint <tileset dir>] [--tiles <tileset dir>] [--json report.json]
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -29,7 +29,11 @@ const demCache = opt("--dem-cache", "data/dem");
 const demShift = Number(opt("--dem-shift", "2"));
 const lintDir = opt("--lint", "");
 // E053: the tiles standing subjects are measured in (default: the tileset linted against).
-const tilesDir = opt("--tiles", lintDir);
+// Only a tile directory has tops to read (scripts/tile-tops.ts); a linted archive is not one.
+const tilesGiven = opt("--tiles", "");
+const isDirectory = (p: string): boolean => existsSync(p) && statSync(p).isDirectory();
+if (tilesGiven && !isDirectory(tilesGiven)) { console.error(`--tiles ${tilesGiven}: not a tile directory`); process.exit(1); }
+const tilesDir = tilesGiven || (isDirectory(lintDir) ? lintDir : "");
 const jsonOut = opt("--json", "");
 const [planPath, outPath] = args;
 if (!planPath || !outPath) {
