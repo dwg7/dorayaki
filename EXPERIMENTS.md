@@ -4763,3 +4763,48 @@ by pixel (share over 32 of 255: zoom 12: 1.8 %; 14, pitched 30: 23 %; 16, pitche
 the tile, so other tiles mean other splats.
 
 Not done: the low orders were not judged against the points; publication.
+
+## E091: a screen-space low-pass and eye-dome lighting on the surface look (2026-12-24)
+
+Phases 2 and 3 of `documents/rendering.md`. Both are behind URL flags, off by default, and need no rebuild of a tileset.
+
+**Question.** Does a minimum footprint on the screen (phase 2) or a shading of depth steps (phase 3) make the surface look read more as
+one continuous surface, and what do they cost?
+
+**Phase 2: `?lowpass=<px>`.** In the vertex shader, a splat whose projected half-extent along either axis is under `px` pixels is
+widened along that axis to it, and the attribute pass's weight is multiplied by the area before over the area after (Botsch et al.
+2005, section 5; the same arithmetic as Spark's pixel variance). The visibility pass takes the widened quad too, so the depth the
+attribute pass compares with covers the same pixels. Project the splat's two axes with the matrix (three clip-space positions per
+splat, no extra buffers).
+
+Measured on slate (Apple M4, headless Brave, 1920 x 1080, dpr 1, Nagasaki s6 served from slate, `?mixed=1`), median frame / layer GPU ms:
+
+| view (splats) | surface | lowpass 1 | lowpass 2 | soft | soft + lowpass 1.5 |
+|---|---|---|---|---|---|
+| sasebo-harbour (3.3 M) | 34.0 / 34.0 | 34.4 / 34.7 | 35.1 / 36.3 | 33.4 / 28.3 | 33.9 / 28.9 |
+| sasebo-close (1.65 M) | 21.0 / 19.2 | 20.7 / 19.1 | 21.1 / 19.7 | 21.0 / 16.2 | 20.0 / 15.3 |
+| inasa-slope (3.2 M) | 30.8 / 28.5 | 30.8 / 28.7 | 31.0 / 29.0 | 30.5 / 25.0 | 30.7 / 25.2 |
+
+Cost: 0 to 2 % at 1 px, up to 6 % at 2 px (the extra shader arithmetic; no overdraw penalty was visible). Pixels that differ from the
+surface look by more than 32/255: 1.1 % (sasebo-harbour), 0.06 % (inasa-slope), 0.9 % (sasebo-close) at 1 px; 5.3 %, 0.4 %, 5.9 % at 2 px.
+By eye (`demo/build/e091/*-zoom.png`, not committed): 1 px is hardly different from the plain surface look and smooths a little of the
+speckle on distant ground; 2 px blurs fine detail and in sasebo-close leaves short dark dashes where a thin splat was widened. No
+new holes appeared at either value. Judgement is left to hfu's side-by-side look; nothing here argues for a default.
+
+**Phase 3: `?edl=<strength>` (surface look only).** The normalization pass reads the visibility depth of its four neighbors,
+converts depth to eye distance (`depthLine`: `z_clip = k w_clip + m0` for the main matrix), and darkens the pixel by
+`exp(-25 strength response)`, where `response` is the excess of the pixel's log2 distance over the mean of the two neighbors on each
+axis, past a threshold of 0.004. CesiumJS's point cloud EDL is the model; its code is not copied, nor Potree's or CloudCompare's.
+The first version summed the nearer neighbors, which darkened every slope (the bridge's whole deck and the green ground went darker as
+strength rose); the mean of opposite neighbors cancels a plane's slope and responds to steps and creases.
+
+Frame cost: none that shows. Layer GPU ms, surface against edl 1, 3, 8: sasebo-harbour 29.8 / 29.8 / 29.8 / 29.8; sasebo-close 18.9 /
+18.9 / 19.1 / 18.8 (one full-screen pass of a few texture reads). By eye (`edl2-*.png`): at 1 to 3 the effect is faint: thin dark lines
+along the bridge piers' creases and a slight edge at roof steps; at 8 black outlines appear at forest edges and around dense roofs,
+and isolated splats on vegetation get dark rims (the noise the plan expected). Nothing reads as a clear improvement of continuity: EDL
+adds contrast at depth steps but does not fill or smooth anything, and the surface look's depth is already flat across a splat. It is
+kept as a flag for the cases where edges matter (the bridge and overhang fixtures); no default is proposed.
+
+**Not done.** Real-device look (M1, iPhone, Safari); dpr 2; tours; silhouette growth was not measured; the soft and flat looks with EDL (they have no depth texture of
+their own: the flag is ignored there); a low-pass on the depth of the visibility pass alone; the strength of `lowpass` against the
+splat sizes of a coarse tileset (zoom 14 and below).
