@@ -2,7 +2,7 @@
  * E064: the fixed views of the rendering work, each captured in every look from the same camera, and the time of a frame there.
  *
  *   node scripts/render-views.mjs <demo base url> <out dir> [--looks flat,soft] [--views name,name] [--shots] [--frames]
- *     [--size 1920x1080] [--dpr 1] [--rounds 3] [--per-round 30]
+ *     [--size 1920x1080] [--dpr 1] [--rounds 3] [--per-round 30] [--alias a=b,...] [--query flags]
  *
  * A headless Chromium-family browser (BROWSER, default Brave) with an empty profile, driven over the DevTools protocol, one page
  * load a view; the looks are switched on the layer without a reload, so they draw the same set of tiles from the same camera.
@@ -56,6 +56,9 @@ const published = flag("published");
 const order = flag("order"); // E068: draw-order dependence of each look
 const sway = Number(opt("sway", "0")); // E068: time the frames of a camera turning by this many degrees
 const PUBLISHED = { "nagasaki-local": "nagasaki" };
+// `--alias nagasaki-local=pmtiles-local`: the page address of a fixture where the local build is not at hand; `--query mixed=1`: more address flags.
+const alias = Object.fromEntries(opt("alias", "").split(",").filter(Boolean).map((kv) => kv.split("=")));
+const extraQuery = opt("query", "");
 if (!shots && !frames && !process.argv.includes("--order")) shots = frames = true;
 const [base, out] = args;
 if (!base || !out) { console.error("usage: node scripts/render-views.mjs <demo base url> <out dir> [--looks a,b] [--views a,b] [--shots] [--frames]"); process.exit(1); }
@@ -97,7 +100,9 @@ function pageShot(spec) {
   // A look is `flat`, `soft` or `surface`, optionally with layer settings: `surface@eps=0.2@w=3` (surfaceEps, surfaceFalloff).
   const [look, ...settings] = spec.split("@");
   layer.look = look;
-  const names = { eps: "surfaceEps", w: "surfaceFalloff" };
+  const names = { eps: "surfaceEps", w: "surfaceFalloff", lowpass: "lowPass", edl: "edl" };
+  layer.lowPass = 0; // E091: a look says its own
+  layer.edl = 0;
   for (const kv of settings) { const [k, v] = kv.split("="); layer[names[k] ?? k] = Number(v); }
   m.redraw();
   m.redraw();
@@ -139,13 +144,15 @@ async function pageFrames(looks, rounds, perRound, sway) {
   const m = window.dorayaki.map, layer = window.dorayaki.layer;
   // E074 settings besides the layer's own: `extent=` multiplies the viewer's extent (0.001: splats under a pixel, so almost no fragments),
   // `count=` draws that fraction of every tile's splats (the first ones in stored order). Each look starts from the viewer's values.
-  const base = { extent: layer.extent };
+  const base = { extent: layer.extent, lowPass: layer.lowPass, edl: layer.edl };
   const applyLook = (layer, spec) => {
     const [look, ...settings] = spec.split("@");
     layer.look = look;
     layer.extent = base.extent;
+    layer.lowPass = base.lowPass;
+    layer.edl = base.edl;
     for (const t of layer.tiles) { t.fullLevels ??= t.levels; t.levels = t.fullLevels; }
-    const names = { eps: "surfaceEps", w: "surfaceFalloff" };
+    const names = { eps: "surfaceEps", w: "surfaceFalloff", lowpass: "lowPass", edl: "edl" };
     for (const kv of settings) {
       const [k, v] = kv.split("=");
       if (k === "extent") layer.extent = base.extent * Number(v);
@@ -246,7 +253,7 @@ try {
   await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: dpr, mobile: false });
   for (const v of views) {
     errors = [];
-    const url = `${base}?fixture=${(published && PUBLISHED[v.fixture]) || v.fixture}&measure=1${v.camera ? `#map=${v.camera}` : ""}`;
+    const url = `${base}?fixture=${alias[v.fixture] ?? ((published && PUBLISHED[v.fixture]) || v.fixture)}&measure=1${extraQuery ? `&${extraQuery}` : ""}${v.camera ? `#map=${v.camera}` : ""}`;
     await send("Page.navigate", { url: "about:blank" });
     await send("Page.navigate", { url });
     await sleep(1500);

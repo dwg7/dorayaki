@@ -56,12 +56,13 @@ uniform float u_surface;    // E067, surface splatting: 0 off; 1 visibility pass
 uniform float u_surface_falloff; // exponent of the Gaussian weight over the quad in the attribute pass (4 by default; 2 is a Gaussian out to 2 sigma)
 uniform float u_core;       // E068, the stochastic pass: the radius (in the quad's units) inside which every fragment is kept; 0: off
 in float v_seed;            // per splat, for the stochastic pass's threshold
+in float v_gain;            // E091: area before over area after the screen-space low-pass (1: none), the attribute pass's weight keeps the splat's energy
 out vec4 fragColor;
 void main() {
   float r2 = dot(v_corner, v_corner);
   if (r2 > 1.0) discard;
   if (u_surface > 1.5) {
-    float w = exp(-u_surface_falloff * r2);
+    float w = exp(-u_surface_falloff * r2) * v_gain;
     fragColor = vec4(v_color * w, w);
     return;
   }
@@ -153,6 +154,9 @@ uint bits(uint off, uint len) {
 out vec2 v_corner;
 out vec3 v_color;
 out float v_seed;
+out float v_gain;
+uniform float u_lowpass;      // E091: the smallest half-extent of a splat on the screen, in pixels (0: off)
+uniform vec2 u_viewport;      // the drawing buffer, in pixels
 const float QUAT_RANGE = 0.70710678118654752;
 void main() {
   if (hidden(a_class)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -228,6 +232,23 @@ void main() {
   u *= jgrow;
   v *= jgrow;
   rad = (cmax - cmin <= 3u) ? rad * jgrow : max(length(u), length(v));
+  v_gain = 1.0;
+  if (u_lowpass > 0.0) {
+    // E091, the screen-space low-pass (Botsch et al. 2005, section 5; Spark's pixel variance): a splat whose half-extent along an axis
+    // is under u_lowpass pixels is widened along that axis to it, and its weight falls by the area gained.
+    vec4 c0 = u_matrix * vec4(centre, 1.0);
+    vec4 cu = u_matrix * vec4(centre + u, 1.0);
+    vec4 cv = u_matrix * vec4(centre + v, 1.0);
+    if (c0.w > 1e-6 && cu.w > 1e-6 && cv.w > 1e-6) {
+      float lu = length((cu.xy / cu.w - c0.xy / c0.w) * u_viewport * 0.5);
+      float lv = length((cv.xy / cv.w - c0.xy / c0.w) * u_viewport * 0.5);
+      float ku = max(1.0, u_lowpass / max(lu, 1e-4));
+      float kv = max(1.0, u_lowpass / max(lv, 1e-4));
+      u *= ku;
+      v *= kv;
+      v_gain = 1.0 / (ku * kv);
+    }
+  }
   vec3 p = centre + a_corner.x * u + a_corner.y * v;
   gl_Position = u_matrix * vec4(p, 1.0);
   // E067: the attribute pass draws each splat toward the viewer by a tolerance in its own radius, along its ray: the screen position
@@ -266,6 +287,8 @@ export interface SurfelProgram {
   uHasWarp: WebGLUniformLocation;
   uWarp: WebGLUniformLocation;
   uMinRadius: WebGLUniformLocation;
+  uLowPass: WebGLUniformLocation;
+  uViewport: WebGLUniformLocation;
   uExtent: WebGLUniformLocation;
   uLight: WebGLUniformLocation;
   uRight: WebGLUniformLocation;
@@ -380,6 +403,8 @@ export function createSurfelProgram(gl: WebGL2RenderingContext): SurfelProgram {
     uZStep: uniform("u_z_step"),
     uScaleBase: uniform("u_scale_base"),
     uSurface: uniform("u_surface"),
+    uLowPass: uniform("u_lowpass"),
+    uViewport: uniform("u_viewport"),
     uSurfaceFalloff: uniform("u_surface_falloff"),
     uSurfaceEps: uniform("u_surface_eps"),
     uDepthK: uniform("u_depth_k"),
@@ -460,6 +485,9 @@ export interface DrawOptions {
   /** E067, the attribute pass: the tolerance of the depth test in splat radii (default 0.04) and the exponent of the Gaussian weight (default 4). */
   surfaceEps?: number;
   surfaceFalloff?: number;
+  /** E091: the smallest half-extent of a splat on the screen, in pixels (`?lowpass=`; default 0: off), with the drawing buffer's size. */
+  lowPass?: number;
+  viewport?: readonly [number, number];
 }
 
 export function drawSurfels(
@@ -472,6 +500,8 @@ export function drawSurfels(
   gl.uniform1f(p.uHasWarp, opts.warp ? 1 : 0);
   if (opts.warp) gl.uniform2fv(p.uWarp, opts.warp);
   gl.uniform1f(p.uMinRadius, opts.minRadius ?? 0);
+  gl.uniform1f(p.uLowPass, opts.lowPass ?? 0);
+  gl.uniform2f(p.uViewport, opts.viewport?.[0] ?? 1, opts.viewport?.[1] ?? 1);
   gl.uniform1f(p.uExtent, opts.extent ?? 1);
   gl.uniform3fv(p.uLight, LIGHT);
   gl.uniform3fv(p.uRight, right);

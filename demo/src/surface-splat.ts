@@ -21,6 +21,16 @@ export function depthSlope(m: ArrayLike<number>): { k: number; wPerMetre: number
   return { k: ww > 0 ? (zx * wx + zy * wy + zz * wz) / ww : 0, wPerMetre: Math.sqrt(ww) };
 }
 
+/**
+ * `z_clip = k * w_clip + m0` for every point under the map's main matrix (the depth row is a multiple of the w row plus a translation,
+ * and the model matrices of the tiles only move points in space): so a pixel of hardware depth d (z_ndc = 2 d - 1) is at eye distance
+ * `w = m0 / (z_ndc - k)`, which eye-dome lighting takes the log of.
+ */
+export function depthLine(main: ArrayLike<number>): { k: number; m0: number } {
+  const { k } = depthSlope(main);
+  return { k, m0: main[14]! - k * main[15]! };
+}
+
 /** The fragment weight below which a pixel is left to what lies behind the layer. */
 const COVERAGE = 0.02;
 
@@ -35,13 +45,38 @@ precision highp float;
 uniform sampler2D u_accum;  // rgb: weighted color, a: weight
 uniform sampler2D u_depth;  // the visibility pass's depth, in the target's own [0, 1] range
 uniform vec2 u_range;       // the depth range the map draws this layer's depth in
+uniform float u_edl;        // E091, eye-dome lighting: the strength (0: off)
+uniform vec2 u_zlin;        // (k, m0) of depthLine: the eye distance w of a pixel of depth d is m0 / (2 d - 1 - k)
 out vec4 fragColor;
+const float EDL_THRESHOLD = 0.004; // log2 of the eye distance: 0.3 %
+float logDistance(float d) {
+  return log2(max(abs(u_zlin.y / (2.0 * d - 1.0 - u_zlin.x)), 1e-6));
+}
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   vec4 a = texelFetch(u_accum, p, 0);
   if (a.a < ${COVERAGE.toFixed(3)}) discard;
-  fragColor = vec4(a.rgb / a.a, 1.0);
-  gl_FragDepth = u_range.x + (u_range.y - u_range.x) * texelFetch(u_depth, p, 0).r;
+  float depth = texelFetch(u_depth, p, 0).r;
+  vec3 rgb = a.rgb / a.a;
+  if (u_edl > 0.0) {
+    // Eye-dome lighting (Boucheny 2009; CesiumJS's PointCloudEyeDomeLighting is the model, not copied): a pixel is darkened by how much
+    // farther it is than its neighbors, in the log of the eye distance, so the edges of roofs and canopy stand out without normals.
+    // The neighbors of each axis count by their mean: a slanted plane has a nearer neighbor on one side and a farther one on the other,
+    // which cancel (the sum of the nearer ones darkened every slope, E091), and a step in depth or a crease does not. A small
+    // threshold leaves the seams between splats of one surface alone.
+    ivec2 size = textureSize(u_depth, 0) - 1;
+    float here = logDistance(depth), response = 0.0;
+    for (int axis = 0; axis < 2; axis++) {
+      ivec2 o = axis == 0 ? ivec2(1, 0) : ivec2(0, 1);
+      float da = texelFetch(u_depth, clamp(p + o, ivec2(0), size), 0).r;
+      float db = texelFetch(u_depth, clamp(p - o, ivec2(0), size), 0).r;
+      float la = da < 1.0 ? logDistance(da) : here, lb = db < 1.0 ? logDistance(db) : here;
+      response += max(0.0, here - 0.5 * (la + lb) - EDL_THRESHOLD);
+    }
+    rgb *= exp(-u_edl * 25.0 * response);
+  }
+  fragColor = vec4(rgb, 1.0);
+  gl_FragDepth = u_range.x + (u_range.y - u_range.x) * depth;
 }`;
 
 function compile(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader {
@@ -71,6 +106,8 @@ export class SurfaceTargets {
   private uAccum: WebGLUniformLocation | null = null;
   private uDepth: WebGLUniformLocation | null = null;
   private uRange: WebGLUniformLocation | null = null;
+  private uEdl: WebGLUniformLocation | null = null;
+  private uZlin: WebGLUniformLocation | null = null;
   private width = 0;
   private height = 0;
   private failed = false;
@@ -143,7 +180,7 @@ export class SurfaceTargets {
   }
 
   /** The third pass: normalize into the framebuffer that is bound, depth-tested and depth-written in the map's range. */
-  composite(): void {
+  composite(edl?: { strength: number; main: ArrayLike<number> }): void {
     const gl = this.gl;
     if (!this.supported) return;
     if (!this.program) {
@@ -161,6 +198,8 @@ export class SurfaceTargets {
       this.uAccum = gl.getUniformLocation(program, "u_accum");
       this.uDepth = gl.getUniformLocation(program, "u_depth");
       this.uRange = gl.getUniformLocation(program, "u_range");
+      this.uEdl = gl.getUniformLocation(program, "u_edl");
+      this.uZlin = gl.getUniformLocation(program, "u_zlin");
     }
     const range = gl.getParameter(gl.DEPTH_RANGE) as Float32Array;
     gl.useProgram(this.program);
@@ -171,6 +210,9 @@ export class SurfaceTargets {
     gl.uniform1i(this.uAccum, 0);
     gl.uniform1i(this.uDepth, 1);
     gl.uniform2f(this.uRange, range[0]!, range[1]!);
+    const line = edl && edl.strength > 0 ? depthLine(edl.main) : undefined;
+    gl.uniform1f(this.uEdl, line ? edl!.strength : 0);
+    gl.uniform2f(this.uZlin, line?.k ?? 0, line?.m0 ?? 1);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     gl.depthMask(true);
