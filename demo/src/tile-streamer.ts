@@ -436,6 +436,9 @@ export class TileStreamer<T> {
       }
     }
     this.chosen = wanted;
+    // Tiles of earlier sets that this one does not want leave the held set now, into the cache. They used to stay until a set completed,
+    // and with a camera that keeps moving no set does: 800 views held 803 tiles against a cache of 64 (review B, F5).
+    for (const [k, r] of this.held) if (!this.presentKeys.has(k)) { this.remember(k, r); this.held.delete(k); }
     let done = 0;
     this.opts.onProgress?.({ zoom, wanted: wanted.length, done });
 

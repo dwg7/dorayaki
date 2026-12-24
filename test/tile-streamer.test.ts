@@ -501,3 +501,18 @@ test("F1: a tile asked for again while its aborted load is still settling is loa
   await tick(); await tick();
   assert.deepEqual(ready.at(-1), [key(A)], "A is delivered");
 });
+
+test("F5: while the camera keeps moving and no set completes, the tiles held stay within the cache and the present set", async () => {
+  const L = manualLoader();
+  const cache = 4;
+  const tiles: TileAddress[] = [];
+  for (let i = 0; i < 60; i++) tiles.push({ z: 17, x: 10 + 2 * i, y: 5 }, { z: 17, x: 11 + 2 * i, y: 5 });
+  const s = new TileStreamer<string>({ candidates: tiles, load: L.load, cache, onReady: () => {} });
+  for (let i = 0; i < 60; i++) {
+    const a = tiles[2 * i]!, b = tiles[2 * i + 1]!;
+    s.update(17, bothOf(a, b)); // wants a and b
+    L.finish(a); // a arrives; b never does, so the set never completes
+    await tick();
+  }
+  assert.ok(s.residents().length <= cache + 2, `${s.residents().length} tiles held after 60 views, cache ${cache}`);
+});
