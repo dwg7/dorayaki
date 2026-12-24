@@ -48,6 +48,7 @@ uniform vec2 u_range;       // the depth range the map draws this layer's depth 
 uniform float u_edl;        // E091, eye-dome lighting: the strength (0: off)
 uniform vec2 u_zlin;        // (k, m0) of depthLine: the eye distance w of a pixel of depth d is m0 / (2 d - 1 - k)
 out vec4 fragColor;
+const float EDL_THRESHOLD = 0.004; // log2 of the eye distance: 0.3 %
 float logDistance(float d) {
   return log2(max(abs(u_zlin.y / (2.0 * d - 1.0 - u_zlin.x)), 1e-6));
 }
@@ -59,13 +60,18 @@ void main() {
   vec3 rgb = a.rgb / a.a;
   if (u_edl > 0.0) {
     // Eye-dome lighting (Boucheny 2009; CesiumJS's PointCloudEyeDomeLighting is the model, not copied): a pixel is darkened by how much
-    // nearer its four neighbors are, in the log of the eye distance, so the edges of roofs and canopy stand out without normals.
+    // farther it is than its neighbors, in the log of the eye distance, so the edges of roofs and canopy stand out without normals.
+    // The neighbors of each axis count by their mean: a slanted plane has a nearer neighbor on one side and a farther one on the other,
+    // which cancel (the sum of the nearer ones darkened every slope, E091), and a step in depth or a crease does not. A small
+    // threshold leaves the seams between splats of one surface alone.
     ivec2 size = textureSize(u_depth, 0) - 1;
     float here = logDistance(depth), response = 0.0;
-    const ivec2 OFFSETS[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
-    for (int i = 0; i < 4; i++) {
-      float other = texelFetch(u_depth, clamp(p + OFFSETS[i], ivec2(0), size), 0).r;
-      if (other < 1.0) response += max(0.0, here - logDistance(other));
+    for (int axis = 0; axis < 2; axis++) {
+      ivec2 o = axis == 0 ? ivec2(1, 0) : ivec2(0, 1);
+      float da = texelFetch(u_depth, clamp(p + o, ivec2(0), size), 0).r;
+      float db = texelFetch(u_depth, clamp(p - o, ivec2(0), size), 0).r;
+      float la = da < 1.0 ? logDistance(da) : here, lb = db < 1.0 ? logDistance(db) : here;
+      response += max(0.0, here - 0.5 * (la + lb) - EDL_THRESHOLD);
     }
     rgb *= exp(-u_edl * 25.0 * response);
   }
