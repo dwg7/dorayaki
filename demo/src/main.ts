@@ -36,6 +36,7 @@ import { classStyle } from "./class-palette.js";
 import { decodeClassPlane, readClassPlane, VEGETATION_CLASSES, CLASS_DERIVED_CANOPY, CLASS_UNCLASSIFIED, type ClassPlane } from "../../src/class-plane.js";
 import { extractClassPlanes } from "../../src/mlt-frame.js";
 import { FrameBudget } from "./frame-budget.js";
+import { showStartupError, withRetries } from "./retry.js";
 import { readInferredPart } from "../../src/inferred.js";
 import { decodeProvenancePlane } from "../../src/provenance-plane.js";
 import { packedSurfelBlock } from "../../src/surfel-block.js";
@@ -141,7 +142,10 @@ const tiltMode = (): "slope" | "aspect" | undefined => (colorEl.value === "slope
 const legendEl = document.getElementById("legend") as HTMLDivElement;
 
 /** A tileset's address names a TileJSON, (E052) a PMTiles archive read with range requests, or an EqualTiles bundle (index.json, .equat). */
-const external: TileSource | undefined = isExternal(tileset) ? await (isEquatUrl(EXTERNAL_TILESETS[tileset]!) ? loadEquat : isEqualTilesUrl(EXTERNAL_TILESETS[tileset]!) ? loadEqualTiles : isPmtilesUrl(EXTERNAL_TILESETS[tileset]!) ? loadPmtiles : loadTileJson)(EXTERNAL_TILESETS[tileset]!, document.baseURI) : undefined;
+const external: TileSource | undefined = isExternal(tileset)
+  ? await withRetries(() => (isEquatUrl(EXTERNAL_TILESETS[tileset]!) ? loadEquat : isEqualTilesUrl(EXTERNAL_TILESETS[tileset]!) ? loadEqualTiles : isPmtilesUrl(EXTERNAL_TILESETS[tileset]!) ? loadPmtiles : loadTileJson)(EXTERNAL_TILESETS[tileset]!, document.baseURI))
+    .catch((e: unknown) => { showStartupError(`The tileset ${tileset} could not be opened`, e); throw e; })
+  : undefined;
 
 /** The synthetic fixtures' tiles (an exact list); an external tileset has no list (D25). */
 const fixtureTiles = external ? [] : tilesetTiles(tileset as DemoTileset);
@@ -266,7 +270,10 @@ const sizesLoading = sizesFlag ? (async () => {
   sizeTable = decodeSizeTable(new Uint8Array(await r.arrayBuffer()));
 })().catch((e) => console.warn(`size table ${sizesFlag}:`, e)) : undefined;
 /** A tile's size when it is known: as loaded, else from the size table. */
-const knownBytes = (t: TileAddress): number | undefined => tileSizes.get(sizeKey(t)) ?? sizeTable?.get(t);
+// The table is keyed by the PMTiles ids of a Web Mercator archive: EqualTiles addresses (face, order) are not those, and every tile would read
+// as absent (0 bytes), which switches the budget off (review B, F6). An EqualTiles tileset ignores it.
+if (sizesFlag && external?.place) console.warn("?sizes= is for Web Mercator archives: ignored for an EqualTiles tileset");
+const knownBytes = (t: TileAddress): number | undefined => tileSizes.get(sizeKey(t)) ?? (external?.place ? undefined : sizeTable?.get(t));
 /** A guess for a tile not loaded yet: the mean of the loaded tiles of its zoom, else a default (finest zoom larger, from E024's builds). */
 function guessTileBytes(zoom: number): number {
   let n = 0, sum = 0;
