@@ -100,7 +100,7 @@ With the owner's go for this file:
 ```sh
 REMOTE=<host> REMOTE_DIR=<dir> scripts/ops/upload-archive.sh check <name>
 REMOTE=<host> REMOTE_DIR=<dir> scripts/ops/upload-archive.sh upload <archive> <name> <tag>
-REMOTE=<host> REMOTE_DIR=<dir> scripts/ops/upload-archive.sh swap <name> <tag> <local copy of what is served>
+REMOTE=<host> REMOTE_DIR=<dir> scripts/ops/upload-archive.sh swap <name> <tag> <local copy of what is served> <archive>
 python3 -I scripts/ops/verify-served.py <tileset url> <local tile dir> --version <new v>
 ```
 
@@ -139,14 +139,18 @@ DORAYAKI_EQ_OUTPUT=equat DORAYAKI_EQ_LATITUDE=authalic DORAYAKI_PYRAMID_BELOW=13
 4. **Verify**, before anything is uploaded: `equat verify` (dwg7 / hfu `equat`) on the file; every tile of `equat show --hashes` against
    the loose tiles (sha256 and size; `verify --against` wants a face bundle, not loose tiles); the tiles of orders 13 to 15 against
    the source archive; low orders looked at in the viewer beside the old bundle.
-5. **Upload** (the owner's go, naming the path and size): a new dated directory, never over an existing one. Multipart in 64 MiB parts
-   (108 GB is about 1,610); credentials last about an hour, so the script must wait for a new login and resume from the parts the
-   server has. 2026-12-20 the same size took at most 5 1/2 hours with two expiries.
+5. **Upload** (the owner's go, naming the path and size): a new dated directory, never over an existing one, with the script below
+   (108 GB is about 1,610 parts of 64 MiB). It refuses a key that holds an object, waits when the login expires and resumes. The login
+   must be visible to the shell that runs it (an SSH session may not see the one made at the machine). 108 GB took 3 to 5 1/2 hours.
 6. **Match**: size; multipart ETag from the local file; first, middle and last 4 MiB by range; a range request answers 206 with CORS;
    the public address opened in the viewer. Then record the path and size; the old bundle stays until the owner says otherwise.
 
+```sh
+STATE=<a new directory> scripts/ops/upload-source-coop.sh <file> <path under the bucket>
+```
+
 Checklist: go (run) / disk free / source size and ETag / take counts / build ends with `equatBytes` / verify OK / hashes all equal /
-viewer / go (upload) / size, ETag, ranges / record.
+viewer / go (upload) / key empty (the script checks) / size, ETag, ranges / record.
 
 ## The archive's metadata
 

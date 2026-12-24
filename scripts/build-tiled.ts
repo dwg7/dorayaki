@@ -21,7 +21,7 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { basename, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync, gzipSync } from "node:zlib";
 
@@ -178,8 +178,18 @@ function scatterJob([work, fiArg, zoneArg, specArg]: string[]): void {
   const framer = new TileFramer(parseZone(zoneArg!), ZOOM);
   const shards = `${work}/shards`;
   mkdirSync(shards, { recursive: true });
+  // A tile whose shards change here loses its done marker, so it is built again: the shard file keeps its name (`<file index>.bin`), so the
+  // marker's list of names alone would not tell. The walls of a tile also read its neighbors' shards.
+  const forget = (key: string): void => {
+    const [x, y] = key.split("_").map(Number) as [number, number];
+    for (let dy = inferredWalls ? -1 : 0; dy <= (inferredWalls ? 1 : 0); dy++) for (let dx = inferredWalls ? -1 : 0; dx <= (inferredWalls ? 1 : 0); dx++) rmSync(`${work}/done/${x + dx}_${y + dy}.json`, { force: true });
+  };
   // A crashed earlier run of this file leaves partial shards: start from none.
-  for (const d of readdirSync(shards)) rmSync(`${shards}/${d}/${fi}.bin`, { force: true });
+  for (const d of readdirSync(shards)) {
+    if (!existsSync(`${shards}/${d}/${fi}.bin`)) continue;
+    forget(d);
+    rmSync(`${shards}/${d}/${fi}.bin`, { force: true });
+  }
   const fd = openSync(spec.path, "r");
   const head = new Uint8Array(375); readSync(fd, head, 0, 375, 0);
   const header = parseLasHeader(head);
@@ -228,6 +238,7 @@ function scatterJob([work, fiArg, zoneArg, specArg]: string[]): void {
       let t = perTile.get(key);
       if (!t) {
         mkdirSync(`${shards}/${key}`, { recursive: true });
+        forget(key);
         const b0 = new Uint8Array(BUF);
         t = { buf: b0, view: new DataView(b0.buffer), n: 0, path: `${shards}/${key}/${fi}.bin`, width: loc.widthMetres, total: 0 };
         perTile.set(key, t);
@@ -245,7 +256,7 @@ function scatterJob([work, fiArg, zoneArg, specArg]: string[]): void {
   for (const t of perTile.values()) flush(t);
   const tiles: Record<string, number> = {};
   for (const [k, t] of perTile) tiles[k] = t.total;
-  writeFileSync(`${work}/scatter-${fi}.json`, JSON.stringify({ file: spec.path, points: header.count, kept, clamped, ...(noColor ? { noColor: noColor.mode, dropped, recolored } : {}), ...(minZ !== undefined ? { minZ, belowMinZ } : {}), seconds: (performance.now() - t0) / 1000, tiles, ...(inferredWalls ? { inferWalls: true } : {}), ...(colorMatchTable ? { colorProject: project ?? null, colorMatched: !!match, colorTable: fileHash(process.env.DORAYAKI_COLOR_MATCH!) } : {}) }));
+  writeFileSync(`${work}/scatter-${fi}.json`, JSON.stringify({ file: spec.path, filters: specArg!.slice(spec.path.length), points: header.count, kept, clamped, ...(noColor ? { noColor: noColor.mode, dropped, recolored } : {}), ...(minZ !== undefined ? { minZ, belowMinZ } : {}), seconds: (performance.now() - t0) / 1000, tiles, ...(inferredWalls ? { inferWalls: true } : {}), ...(colorMatchTable ? { colorProject: project ?? null, colorMatched: !!match, colorTable: fileHash(process.env.DORAYAKI_COLOR_MATCH!) } : {}) }));
 }
 
 // ---------------------------------------------------------------------------------------------------------------- tile
@@ -391,6 +402,15 @@ async function orchestrate(argv: string[]): Promise<void> {
     : ((h) => zoneToLatLng(parseZone(zoneArg), (h.min[1] + h.max[1]) / 2, (h.min[0] + h.max[0]) / 2))(firstHead());
 
   // scatter
+  // A finished scatter is known by its place in the list alone: the list must still hold the same file at that place (a list may only grow at its end).
+  for (let fi = 0; ; fi++) {
+    if (!existsSync(`${work}/scatter-${fi}.json`)) { if (fi >= specs.length) break; continue; }
+    const was = JSON.parse(readFileSync(`${work}/scatter-${fi}.json`, "utf8")) as { file: string; filters?: string };
+    const spec = fi < specs.length ? parseLasSpec(specs[fi]!) : undefined;
+    if (!spec || basename(was.file) !== basename(spec.path) || (was.filters !== undefined && was.filters !== specs[fi]!.slice(spec.path.length))) {
+      throw new Error(`${work}: file ${fi} was scattered from ${basename(was.file)}${was.filters ?? ""}, now ${specs[fi] ? basename(specs[fi]!) : "there is none"}; only append to the list, or use a new name`);
+    }
+  }
   await clock("scatter", () => runJobs(
     specs.flatMap((s, fi) => (existsSync(`${work}/scatter-${fi}.json`) ? [] : [["scatter", work, String(fi), zoneArg, s]])), workers));
   const scatterStats = specs.map((_, fi) => JSON.parse(readFileSync(`${work}/scatter-${fi}.json`, "utf8")) as ScatterRecord & { points: number; kept: number; clamped: number; seconds: number });

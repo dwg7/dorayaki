@@ -18,11 +18,11 @@ run() { nice -n "$NICE" node demo/build/equaltiles-build.mjs "$@"; }
 case $phase in
 scatter)
   lane() {
-    local k=$1 i=0 c z entry want out
+    local k=$1 i=0 c z entry want out missing=0
     while read -r c; do
       if [ $((i % LANES)) = "$k" ] && [ ! -f "$WORK/scattered/$c" ]; then
         z="$ON_DIR/zips/$c.zip"; case "$c" in *-*) z="$ON_DIR/zips-hidden/$c.zip" ;; esac
-        [ -f "$z" ] || { say "lane $k: no zip for $c"; i=$((i + 1)); continue; }
+        [ -f "$z" ] || { say "lane $k: no zip for $c"; missing=1; i=$((i + 1)); continue; }
         entry=$(unzip -Z1 "$z" | grep -i '\.las$' | head -1)
         want=$(unzip -l "$z" | awk -v e="$entry" '$4==e {print $1}')
         out="$LAS_DIR/$(basename "$entry")"
@@ -34,12 +34,16 @@ scatter)
       fi
       i=$((i + 1))
     done < "$CODES"
+    return $missing
   }
   say "start (scatter)"; pids=()
   for k in $(seq 0 $((LANES - 1))); do lane "$k" & pids+=($!); done
   rc=0; for p in "${pids[@]}"; do wait "$p" || rc=1; done
   say "end (scatter) rc=$rc"; exit $rc ;;
 tiles)
+  left=0
+  while read -r c; do [ -z "$c" ] || [ -f "$WORK/scattered/$c" ] || left=$((left + 1)); done < "$CODES"
+  [ "$left" = 0 ] || { say "tiles: $left sheets of $CODES are not scattered"; echo "$left sheets are not scattered: run scatter first" >&2; exit 1; }
   say "start (tiles)"; pids=()
   for k in $(seq 0 $((SLICES - 1))); do EQ_PHASE=tiles EQ_SLICE=$k/$SLICES run - 1 "$OUT" "$NAME" 5 >> "$WORK/tiles-$k.log" 2>&1 & pids+=($!); done
   rc=0; for p in "${pids[@]}"; do wait "$p" || rc=1; done

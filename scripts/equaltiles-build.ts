@@ -2,7 +2,9 @@
  * E069, E070 (experiment): the splats of LAS files on EqualTiles (HEALPix face) tiles, one Surfel Block (version 6, MLT frame 0xD0) per
  * tile, at every order from <min order> to 15, packed as one PMTiles archive per face (z = order, x = ix, y = iy).
  *
- *   npm run equaltiles:build -- <file.las[,file2.las ...]> <utm zone> <out dir> <name> [min order 9]
+ *   npm run equaltiles:build -- <file.las[,file2.las ...]> <zone> <out dir> <name> [min order 9]
+ *
+ * <zone>: a UTM zone (utm18n, utm55s, ...), or a bare number 1 to 19 for a JGD2011 plane rectangular zone of Japan.
  *
  * Writes <out>/{order}/{face}/{ix}/{iy}.mlt, <out>/finest.json (the finest order's tiles), <out>/face{f}.pmtiles and
  * <out>/index.json (the catalog of EqualTiles SPEC.md, which the viewer opens), and <out>/bundle.equat: the same tiles as one file
@@ -17,6 +19,7 @@
  * follow, is taken at the centre latitude of the points (`DORAYAKI_Z17_WIDTH` sets it in metres: 231.66623 is the Midtown value of E069 and E070).
  */
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { crc32, gzipSync } from "node:zlib";
 import { decodeSurfelBlock, encodeSurfelBlock, type Splat } from "../src/surfel-block.js";
 import { extractSurfelBlocks, wrapSurfelBlock } from "../src/mlt-frame.js";
@@ -33,11 +36,12 @@ import { frameError, hpxFrame, lngLatToMercator, metresToUv, uvToMetres } from "
 import { lonLatToXYF, latitudeMode, setLatitudeMode } from "../src/equaltiles/geo.js";
 import { equatMetadata, EQUAT_FILE, faceFileName, healpixMetadata, makeCatalog, type CatalogFace } from "../src/equaltiles/catalog.js";
 import { writeEquatFile } from "../src/equaltiles/equat-file.js";
+import { inputSignature, sliceSetProblem, type ShardFile } from "../src/equaltiles/build-ledger.js";
 import { writePmtilesFile } from "../src/pmtiles-file.js";
 import { PmtilesCompression, PmtilesTileType } from "../src/pmtiles.js";
 
 const [inputs, zoneName, out, name, minOrderArg] = process.argv.slice(2);
-if (!inputs || !zoneName || !out || !name) throw new Error("usage: equaltiles-build <file.las[,...]> <utm zone> <out dir> <name> [min order]");
+if (!inputs || !zoneName || !out || !name) throw new Error("usage: equaltiles-build <file.las[,...]> <zone> <out dir> <name> [min order] (zone: utm18n, utm55s, ...; a bare number 1 to 19 is a Japanese plane rectangular zone)");
 const zone: Zone = Number.isFinite(Number(zoneName)) ? Number(zoneName) : zoneName;
 /** E079: the tile boundaries are drawn on the authalic latitude, as EqualTiles SPEC.md defines them (src/equaltiles/geo.ts); DORAYAKI_EQ_LATITUDE=geodetic builds the old way, as the earlier trials. Every phase must be run with the same value. */
 if (process.env.DORAYAKI_EQ_LATITUDE && !["geodetic", "authalic"].includes(process.env.DORAYAKI_EQ_LATITUDE)) throw new Error("DORAYAKI_EQ_LATITUDE: geodetic or authalic");
@@ -74,7 +78,10 @@ const PHASE = process.env.EQ_PHASE ?? "all";
 if (!["all", "scatter", "tiles", "pyramid"].includes(PHASE)) throw new Error(`EQ_PHASE: all, scatter, tiles or pyramid, not ${PHASE}`);
 const [SLICE, SLICES] = (process.env.EQ_SLICE ?? "0/1").split("/").map(Number) as [number, number];
 const work = process.env.EQ_WORK ?? `${out}/.shards`;
-if (PHASE === "all") rmSync(work, { recursive: true, force: true });
+if (PHASE === "all") {
+  rmSync(work, { recursive: true, force: true });
+  rmSync(`${out}/.listed`, { recursive: true, force: true }); // the shards are written again, so nothing listed from the old ones counts
+}
 mkdirSync(`${work}/.done`, { recursive: true });
 // The shards are addressed on one latitude: a work directory keeps which, so that a resumed build cannot mix the two.
 const latitudeFile = `${work}/.latitude`;
@@ -103,7 +110,13 @@ function readShard(path: string): Buffer {
 const baseOf = (input: string): string => input.replace(/^.*\//, "").replace(/\.las$/i, "");
 if (PHASE === "all" || PHASE === "scatter") for (const input of inputs.split(",")) {
   const doneFile = `${work}/.done/${baseOf(input)}.json`;
-  if (existsSync(doneFile)) { console.error(`scattered before: ${input}`); continue; }
+  if (existsSync(doneFile)) {
+    // Shards and marker are named after the file alone: another file of the same name must not pass as done.
+    const was = (JSON.parse(readFileSync(doneFile, "utf8")) as { input: string }).input;
+    if (resolve(was) !== resolve(input)) throw new Error(`${input}: ${was} was scattered under the same name into ${work}; rename one of them, or start a new work directory`);
+    console.error(`scattered before: ${input}`);
+    continue;
+  }
   const las = readLas(readFileSync(input));
   if (!las.rgb) throw new Error(`${input}: the LAS file has no color`);
   let dropped = 0;
@@ -182,6 +195,7 @@ for (const f of readdirSync(`${work}/.done`)) {
   bounds[2] = Math.max(bounds[2], d.bounds[2]!); bounds[3] = Math.max(bounds[3], d.bounds[3]!);
 }
 if (points === 0) throw new Error("no point was kept");
+console.error(`${points} points, longitude ${bounds[0].toFixed(5)} to ${bounds[2].toFixed(5)}, latitude ${bounds[1].toFixed(5)} to ${bounds[3].toFixed(5)} (check that this is the place of the data)`);
 const shards = new Map<string, { face: number; ix: number; iy: number; files: string[] }>();
 for (const key of readdirSync(work)) {
   if (key.startsWith(".")) continue;
@@ -251,6 +265,17 @@ function pyramidTile(order: number, face: number, ix: number, iy: number, kids: 
   });
 }
 
+/** What a tile built from points depends on, besides the points. */
+function recipe(): Record<string, string | number> {
+  return { latitude: latitudeMode(), order: ORDER, lowest: Math.max(minOrder, PYRAMID_BELOW), cell: CELL, areaRatio: AREA_RATIO, cap: CAP };
+}
+function shardFilesOf(of: readonly { key: string; files: string[] }[]): ShardFile[] {
+  return of.flatMap((s) => s.files.map((file) => {
+    const st = statSync(`${work}/${s.key}/${file}`);
+    return { name: `${s.key}/${file}`, size: st.size, mtimeMs: st.mtimeMs };
+  }));
+}
+
 interface Listed { order: number; face: number; ix: number; iy: number; splats: number; bytes: number }
 let listed: Listed[] = [];
 let worstFrame = 0;
@@ -281,13 +306,17 @@ if (PHASE === "all" || PHASE === "tiles") {
   const mine = [...groups.keys()].filter((id) => { const [gx, gy] = id.split("_").slice(1).map(Number) as [number, number]; return (((gx * 73856093) ^ (gy * 19349663)) >>> 0) % SLICES === SLICE; });
   mkdirSync(listedDir, { recursive: true });
   const journal = `${listedDir}/slice-${SLICE}-of-${SLICES}.journal`;
+  const sigOf = (g: { shards: { key: string; files: string[] }[] }): string => inputSignature(recipe(), shardFilesOf(g.shards));
+  // A listing left by an earlier run of this slice must not pass for this one if this one stops.
+  rmSync(`${listedDir}/slice-${SLICE}-of-${SLICES}.json`, { force: true });
   const finished = new Set<string>();
   if (existsSync(journal)) {
     for (const line of readFileSync(journal, "utf8").split("\n")) {
       if (line === "") continue;
-      let j: { id: string; listed: Listed[]; worstFrame: number };
+      let j: { id: string; sig?: string; listed: Listed[]; worstFrame: number };
       try { j = JSON.parse(line); } catch { break; } // a line cut off by the stop: the group after the last whole line is done again
-      if (!groups.has(j.id) || finished.has(j.id)) continue;
+      const g = groups.get(j.id);
+      if (!g || finished.has(j.id) || j.sig !== sigOf(g)) continue; // built from other shards or another recipe: built again
       finished.add(j.id); for (const t of j.listed) listed.push(t); worstFrame = Math.max(worstFrame, j.worstFrame);
     }
     done = finished.size;
@@ -309,20 +338,26 @@ if (PHASE === "all" || PHASE === "tiles") {
       }
       for (const t of tiles.values()) writeTile(order, g.face, t.ix, t.iy, buildTile(order, g.face, t.ix, t.iy, t.under));
     }
-    appendFileSync(journal, JSON.stringify({ id, listed: listed.slice(listedBefore), worstFrame }) + "\n");
+    appendFileSync(journal, JSON.stringify({ id, sig: sigOf(g), listed: listed.slice(listedBefore), worstFrame }) + "\n");
     if (++done % 100 === 0) console.error(`${done} of ${mine.length} groups of order ${lowPoints} tiles built (${listed.length} tiles)`);
   }
   console.error(`slice ${SLICE}/${SLICES}: ${done} groups, ${listed.length} tiles`);
   if (PHASE === "tiles") {
     mkdirSync(listedDir, { recursive: true });
-    writeFileSync(`${listedDir}/slice-${SLICE}-of-${SLICES}.json`, JSON.stringify({ listed, worstFrame }));
+    writeFileSync(`${listedDir}/slice-${SLICE}-of-${SLICES}.json`, JSON.stringify({ sig: inputSignature(recipe(), shardFilesOf([...shards].map(([key, sh]) => ({ key, files: sh.files })))), listed, worstFrame }));
     process.exit(0);
   }
 }
 if (PHASE === "pyramid") {
   listed = []; worstFrame = 0;
-  for (const f of readdirSync(listedDir).filter((n) => n.endsWith(".json"))) {
-    const d = JSON.parse(readFileSync(`${listedDir}/${f}`, "utf8")) as { listed: Listed[]; worstFrame: number };
+  const names = readdirSync(listedDir).filter((n) => n.endsWith(".json"));
+  const problem = sliceSetProblem(names);
+  if (problem) throw new Error(`${listedDir}: ${problem}; run EQ_PHASE=tiles for every slice (and remove listings of an older run) first`);
+  const sigNow = inputSignature(recipe(), shardFilesOf([...shards].map(([key, sh]) => ({ key, files: sh.files }))));
+  for (const f of names) {
+    const d = JSON.parse(readFileSync(`${listedDir}/${f}`, "utf8")) as { sig?: string; listed: Listed[]; worstFrame: number };
+    // equaltiles:take lists tiles without shards and without a signature.
+    if (d.sig !== undefined && d.sig !== sigNow) throw new Error(`${listedDir}/${f}: built from other shards or another recipe than ${work} holds now; run EQ_PHASE=tiles again`);
     for (const t of d.listed) listed.push(t); // not push(...list): a spread of more than about 120,000 throws a RangeError (Nagasaki has 174,000 tiles of orders 13 to 15)
     worstFrame = Math.max(worstFrame, d.worstFrame);
   }
