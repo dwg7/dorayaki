@@ -191,7 +191,6 @@ either side, `npm install` (dependencies pinned by Git tags change), `npm run si
 ## Proposed, not done
 
 - The ledger of places read at run time instead of being compiled into `docs/viewer.html`, so a new `?v=` is a one-line change.
-- Typecheck and tests run on pull requests (the repository has no checks).
 - A vertical-datum text the builder takes from the environment, so a foreign archive needs no hand edit of its metadata.
 - A notification to the owner when the download or a build goes stale, instead of a line in a log.
 - With the owner: which old work areas go, and how the next disk is used.

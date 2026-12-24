@@ -61,7 +61,9 @@ const result = await build({
     __DORAYAKI_WORKER_URL__: JSON.stringify(WORKER),
   },
 });
-const js = result.outputFiles[0]!.text.replaceAll("</script", "<\\/script");
+// The MIT license of the copied HEALPix code (src/equaltiles/healpix.ts) asks for its notice in copies; minifying drops the source's comment.
+const notice = readFileSync("src/equaltiles/LICENSE.equaltiles", "utf8").trim();
+const js = `/*! Includes src/equaltiles/healpix.ts from EqualTiles.\n${notice}\n*/\n` + result.outputFiles[0]!.text.replaceAll("</script", "<\\/script");
 
 // 2. The worker, which must stand alone.
 const worker = readFileSync(join(MAPLIBRE_DIST, WORKER), "utf8");

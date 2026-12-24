@@ -8,6 +8,8 @@ Figures marked *estimate* are arithmetic from measurements elsewhere, not measur
 
 ## 1. Finishing Nagasaki
 
+Done 2026-12-17: all 7,997 sheets are built and served ([datasets.md](datasets.md)). What follows is the study of 12-06.
+
 - Built and served: stage 4, 4,669 sheets (4,496 codes of the sheet index and 173 split sheets it hides), 66.6 GB.
 - The index has 7,824 sheets, 1,613 GB as zips. Not built: 3,328 (Tsushima 1,484, Goto 832, Shin-Kamigoto 673, Iki 339), of which 834
   are downloaded. Missing: 2,494 zips, 521 GB.
