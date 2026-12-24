@@ -312,7 +312,10 @@ export class TileStreamer<T> {
   private loadOne(t: TileAddress, need: Need = Need.View): Promise<Outcome<T>> {
     const k = key(t);
     const existing = this.inflight.get(k);
-    if (existing) {
+    // A load that was aborted may take a while to notice (a read that does not look at its signal): it resolves as cancelled, so
+    // a caller who joined it would never get the tile (A to B and back to A: 0 of 6 delivered). Start a new load instead; the old
+    // one settles without touching the new job (review B, F1).
+    if (existing && !this.jobs.get(k)?.controller?.signal.aborted) {
       const j = this.jobs.get(k);
       if (j && need < j.need) j.need = need;
       return existing;

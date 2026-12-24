@@ -480,3 +480,24 @@ test("cancelStale: a load waiting to be tried again is cancelled in its wait", a
   assert.equal(s.cancelled.started, 1);
   assert.equal(s.state(key(second[0]!)), "have");
 });
+
+test("F1: a tile asked for again while its aborted load is still settling is loaded anew, not joined (A to B to A)", async () => {
+  // A loader that does not look at its signal: the load of A stays pending after it was aborted, as an .equat leaf read does.
+  const calls: string[] = [];
+  const resolvers: Array<{ k: string; done: (v: string | null) => void }> = [];
+  const load = (t: TileAddress) => new Promise<string | null>((resolve) => { calls.push(key(t)); resolvers.push({ k: key(t), done: resolve }); });
+  const ready: string[][] = [];
+  const s = new TileStreamer<string>({ candidates: [A, B], load, maxInflight: 1, cancelStale: true, retryDelaysMs: [1], onReady: (set) => ready.push(set.map((x) => x.data)) });
+  s.update(17, around(A));
+  await tick();
+  s.update(17, around(B)); // A is stale: aborted, its load goes on
+  await tick(); await tick();
+  assert.deepEqual(calls, [key(A), key(B)]);
+  s.update(17, around(A)); // back to A while its old load has not returned
+  await tick(); await tick();
+  assert.equal(calls.filter((k) => k === key(A)).length, 2, "A is loaded again");
+  resolvers.filter((r) => r.k === key(A))[0]!.done(key(A)); // the old load returns late: ignored
+  resolvers.filter((r) => r.k === key(A))[1]!.done(key(A));
+  await tick(); await tick();
+  assert.deepEqual(ready.at(-1), [key(A)], "A is delivered");
+});
