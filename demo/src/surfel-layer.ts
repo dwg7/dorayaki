@@ -261,7 +261,13 @@ export class SurfelLayer implements CustomLayerInterface {
     const found = next.map(({ tile, classes }) => {
       const k = address(tile);
       const kept = have.get(k);
-      if (kept) { have.delete(k); return { kept }; }
+      if (kept) {
+        have.delete(k);
+        // Classes that arrive for a tile already drawn (a class feature switched on, a tileset without a class plane, whose guess is made
+        // only then) go to its buffers; they were dropped here before (review B, F2).
+        if (classes && kept.buffers && !kept.buffers.hasClasses) setBufferClasses(gl, kept.buffers, classes);
+        return { kept };
+      }
       const buffers = this.retained.take(k);
       if (buffers) {
         this.retainedHits++;

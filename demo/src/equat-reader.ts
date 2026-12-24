@@ -54,6 +54,17 @@ export async function openEquat(source: Source, where = "bundle.equat"): Promise
     return p;
   };
 
+  /** A read that gives up when the signal aborts; the read itself goes on for whoever shares it. */
+  const abortable = <T>(p: Promise<T>, signal?: AbortSignal): Promise<T> => {
+    if (!signal) return p;
+    if (signal.aborted) return Promise.reject(signal.reason);
+    return new Promise<T>((resolve, reject) => {
+      const onAbort = (): void => reject(signal.reason);
+      signal.addEventListener("abort", onAbort, { once: true });
+      p.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
+    });
+  };
+
   return {
     header,
     metadata,
@@ -66,7 +77,7 @@ export async function openEquat(source: Source, where = "bundle.equat"): Promise
         if (!e) return null;
         signal?.throwIfAborted();
         if (e.runLength > 0) return bytes(header.dataOffset + e.offset, e.length, signal);
-        entries = await leaf(e);
+        entries = await abortable(leaf(e), signal);
       }
       throw new Error(`${where}: directories are nested too deeply`);
     },

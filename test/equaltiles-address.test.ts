@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { equalTilesIndex, placeEqualTile } from "../demo/src/equaltiles-source.js";
+import { equalTilesIndex, faceRanges, placeEqualTile } from "../demo/src/equaltiles-source.js";
 import { selectBudgetedTiles } from "../demo/src/mixed-selection.js";
 import { fromTileAddress, hpxTilePoint, toTileAddress } from "../src/equaltiles/address.js";
 import { lonLatToXYF } from "../src/equaltiles/geo.js";
@@ -44,5 +44,30 @@ test("the placement takes the block's (u, v) to the tile's corners on Web Mercat
     const [lng, lat] = hpxTilePoint(t, u, v);
     assert.ok(Math.abs(X - (lng + 180) / 360) < 1e-8);
     assert.ok(Math.abs(Y - (0.5 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / (2 * Math.PI))) < 1e-8);
+  }
+});
+
+test("F4: the face ranges of a rectangle reach the edge of each face it crosses (London, over the 0 meridian)", () => {
+  for (const box of [[-0.1, 51.45, 0.1, 51.55], [-0.02, 51.5, 0.013, 51.51], [89.9, 10, 90.1, 12]] as const) {
+    const [w, s, e, n] = box;
+    const dense = new Map<number, [number, number, number, number]>();
+    for (let i = 0; i <= 400; i++) for (let j = 0; j <= 400; j++) {
+      const p = lonLatToXYF(w + ((e - w) * i) / 400, s + ((n - s) * j) / 400);
+      const r = dense.get(p.face);
+      if (!r) dense.set(p.face, [p.x, p.y, p.x, p.y]);
+      else { r[0] = Math.min(r[0], p.x); r[1] = Math.min(r[1], p.y); r[2] = Math.max(r[2], p.x); r[3] = Math.max(r[3], p.y); }
+    }
+    const got = faceRanges([w, s, e, n]);
+    assert.deepEqual([...got.keys()].sort(), [...dense.keys()].sort());
+    for (const [face, d] of dense) {
+      const g = got.get(face)!;
+      const extent = Math.max(d[2] - d[0], d[3] - d[1]);
+      for (let k = 0; k < 4; k++) {
+        // the range holds what a dense sampling finds, to a thousandth of the extent
+        const slack = 0.002 * extent + 1e-9;
+        if (k < 2) assert.ok(g[k]! <= d[k]! + slack, `face ${face} [${box}] low side ${k}: ${g[k]} against ${d[k]}`);
+        else assert.ok(g[k]! >= d[k]! - slack, `face ${face} [${box}] high side ${k}: ${g[k]} against ${d[k]}`);
+      }
+    }
   }
 });

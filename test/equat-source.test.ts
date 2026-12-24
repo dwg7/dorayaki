@@ -103,3 +103,25 @@ test("isEquatUrl: by the file's name", () => {
   for (const u of ["a/bundle.equat", "https://x.test/b.equat?v=2"]) assert.ok(isEquatUrl(u), u);
   for (const u of ["a/index.json", "a/b.pmtiles", "equat/tilejson.json"]) assert.ok(!isEquatUrl(u), u);
 });
+
+test("F1: an aborted tile gives up at once while its leaf is still being read, and the read goes on for the tile that shares it", async () => {
+  const tiles = Array.from({ length: 30000 }, (_, i) => ({ face: 1, order: 15, ix: i % 200, iy: Math.floor(i / 200), data: new Uint8Array(1 + (Math.imul(Math.imul(i, 0x9e3779b1) ^ (i >>> 3), 0x85ebca6b) >>> 24)).fill(i % 251) }));
+  const file = bundle(METADATA, tiles);
+  const slow: Source = {
+    getKey: () => "slow",
+    async getBytes(offset: number, length: number): Promise<RangeResponse> {
+      if (offset > 16384) await new Promise((r) => setTimeout(r, 150)); // past the first 16 KiB: a leaf or a tile, slowly
+      return { data: file.slice(offset, offset + length).buffer };
+    },
+  };
+  const archive = await openEquat(slow);
+  const u = tiles[29999]!;
+  const stop = new AbortController();
+  const aborted = archive.tile(u.face, u.order, u.ix, u.iy, stop.signal);
+  const other = archive.tile(u.face, u.order, u.ix, u.iy);
+  const t0 = performance.now();
+  setTimeout(() => stop.abort(), 10);
+  await assert.rejects(aborted);
+  assert.ok(performance.now() - t0 < 100, `rejected after ${performance.now() - t0} ms, not after the leaf read`);
+  assert.deepEqual(await other, u.data);
+});
