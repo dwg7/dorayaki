@@ -555,6 +555,7 @@ map.on("load", () => {
     return l;
   };
   let layer = makeLayer();
+  let rewireCover: (() => void) | undefined; // the cover's hooks on a new layer (set where `?cover=` is on)
   // Labels (hfu, 2026-11-29): the basemap's place names in front of the splats when the view looks down steeply enough (`?labels=auto`,
   // the default: pitch at most `?labelpitch=` degrees, default 60; in Sasebo the names still sat over their places at 68), where a name placed at its ground point still sits over its place;
   // behind them when the view is flatter (a name at the ground would float in front of what stands before it). `?labels=front` and
@@ -774,7 +775,9 @@ map.on("load", () => {
     // The cover is drawn while the camera moves and until the tiles wanted have been drawn; then it goes (a settled view shows no
     // doubled splats). `onFirstDraw` says when a tile has been drawn: the cover goes only when every tile of the set has been.
     const drawn = new Set<string>();
-    layer.onFirstDraw = (t) => { drawn.add(sizeKey(t)); };
+    // A layer made after a lost WebGL context is wired the same way, and starts with nothing drawn (review B, F10).
+    rewireCover = () => { drawn.clear(); layer.onFirstDraw = (t) => { drawn.add(sizeKey(t)); }; };
+    rewireCover();
     let lastMove = -Infinity;
     map.on("move", () => { lastMove = performance.now(); });
     setInterval(() => {
@@ -995,6 +998,7 @@ map.on("load", () => {
       if (!map.isStyleLoaded() && tries > 0) { setTimeout(() => rebuild(tries - 1), 250); return; }
       if (map.getLayer("surfels")) map.removeLayer("surfels");
       layer = makeLayer();
+      rewireCover?.();
       placeLabels(true); // the new layer went on top of the labels
       streamer.reset();
       refresh();
