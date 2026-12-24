@@ -199,7 +199,7 @@ export const PLACES: readonly Place[] = [
     id: "nagasaki-equaltiles-a", title: "Nagasaki, whole prefecture (EqualTiles)", group: "japan", published: true,
     // E081: the same 7,997 sheets as Nagasaki above, on EqualTiles with the tile boundaries on the authalic latitude (A), orders 5 to 15, one PMTiles for the face (100 GiB), read with range requests.
     url: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/nagasaki-equaltiles-a-2026-12-20/index.json", dev: "tiles/nagasaki-eq-hpx/index.json",
-    summary: "The whole prefecture of Nagasaki, the same points and colors as Nagasaki, carried on EqualTiles (equal-area HEALPix tiles, orders 5 to 15) with the boundaries on the authalic latitude, as EqualTiles SPEC.md (v0.1 draft) defines them.",
+    summary: "The whole prefecture of Nagasaki, the same survey and colors as Nagasaki (returns far below ground are not yet left out here, which coarsens heights in places), carried on EqualTiles (equal-area HEALPix tiles, orders 5 to 15) with the boundaries on the authalic latitude, as EqualTiles SPEC.md (v0.1 draft) defines them.",
     attribution: OPEN_NAGASAKI,
     startView: { center: [129.8699, 32.7440], zoom: 16.2, bearing: -30, pitch: 60 },
     note: "EqualTiles is a draft: a viewer that reads the tiles on the geodetic latitude places them up to about 14 km off. Not for surveying or navigation.",
