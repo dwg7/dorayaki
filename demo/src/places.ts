@@ -187,8 +187,8 @@ export const PLACES: readonly Place[] = [
   },
   {
     id: "nyc-midtown-equaltiles", title: "New York Midtown (EqualTiles)", group: "world", published: true,
-    // E070: the same nine tiles on EqualTiles (equal-area HEALPix tiles, orders 9 to 15), one PMTiles for the face, read with range requests.
-    url: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/nyc-midtown-equaltiles/index.json?v=2", dev: "tiles/nyc-midtown-un-hpx/index.json",
+    // E070, E089: the same nine tiles on EqualTiles (equal-area HEALPix tiles) with the boundaries on the authalic latitude, in one .equat file read with range requests.
+    url: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/nyc-midtown-equat-2026-12-23/nyc-midtown.equat", dev: "tiles/nyc-midtown-un-hpx/index.json",
     summary: "The same nine Midtown tiles as above, carried on EqualTiles (equal-area HEALPix tiles, orders 9 to 15) instead of Web Mercator tiles: an experiment.",
     attribution: NEW_YORK,
     startView: { center: [-73.9755, 40.749], zoom: 15.6, bearing: 29, pitch: 62 },
@@ -196,6 +196,16 @@ export const PLACES: readonly Place[] = [
     tour: "https://dwg7.unopengis.org/michiyuki-tours/tours/nyc-1st-avenue/2026-12-15.1/shots.json", tourLabel: "Play the tour: 1st Avenue at a driver's height", tourSeconds: 221,
     note: "Same data and colors as New York Midtown; below about zoom 11 nothing is added. Not for surveying or navigation.",
     flags: { ...AREA, fixtures: "0", dem: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-nyc-midtown-dtm.pmtiles" },
+  },
+  {
+    id: "sasebo-equaltiles", title: "Sasebo (EqualTiles)", group: "japan", published: true,
+    // E088, E089: eight sheets on EqualTiles with the boundaries on the authalic latitude, in one .equat file read with range requests.
+    url: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/sasebo8-equat-2026-12-23/sasebo8.equat", dev: "tiles/eq8-equat/bundle.equat",
+    summary: "Eight survey sheets of central Sasebo on EqualTiles (equal-area HEALPix tiles), in a single file: an experiment.",
+    attribution: OPEN_NAGASAKI,
+    startView: { center: [129.7359, 33.179], zoom: 14.6, bearing: 0, pitch: 55 }, // the middle of the eight sheets
+    note: "EqualTiles is a draft: a viewer that reads the tiles on the geodetic latitude places them up to about 14 km off. Not for surveying or navigation.",
+    flags: AREA,
   },
   {
     id: "nagasaki-equaltiles-a", title: "Nagasaki, whole prefecture (EqualTiles)", group: "japan", published: true,

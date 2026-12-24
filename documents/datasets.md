@@ -1045,3 +1045,12 @@ Tokyo's 23-ward point cloud (東京都デジタルツイン実現プロジェク
   horizontal stripes (the scan lines that grazed them). Halving the z17 cell (`DORAYAKI_Z17_CELL_SCALE=1`, one mesh) made the speckles smaller and the
   gaps plainer, 1.24 times the bytes, and met the 2 MB cap: not kept. Mobile mapping (as at Kawazu) would be what fills the walls; this release has none.
 
+
+## EqualTiles in one file (.equat), listed 2026-12-24
+
+Listed on the site from Source Cooperative (`https://data.source.coop/smartmaps/foil4gr1/dorayaki/`), both with face
+coordinates and boundaries on the authalic latitude (E089), read with range requests:
+
+- `sasebo8-equat-2026-12-23/sasebo8.equat`: eight sheets of central Sasebo, 301 tiles, 168,375,448 B.
+- `nyc-midtown-equat-2026-12-23/nyc-midtown.equat`: the nine Midtown tiles, 235 tiles, 115,682,918 B. It takes the place of
+  `nyc-midtown-equaltiles/index.json` on the card of the same id; that bundle stays where it is.

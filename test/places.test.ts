@@ -21,7 +21,7 @@ test("the ledger: ids unique, a published place has a public address, a credit a
 });
 
 test("the site lists only published places; the dev page its local addresses", () => {
-  assert.deepEqual(Object.keys(tilesetUrls(true)).sort(), ["ahn-37hn1", "bern", "hk-central", "kawazu", "nagasaki", "nagasaki-equaltiles-a", "numazu", "nyc-midtown", "nyc-midtown-equaltiles", "sasebo", "ueno-akiba"]);
+  assert.deepEqual(Object.keys(tilesetUrls(true)).sort(), ["ahn-37hn1", "bern", "hk-central", "kawazu", "nagasaki", "nagasaki-equaltiles-a", "numazu", "nyc-midtown", "nyc-midtown-equaltiles", "sasebo", "sasebo-equaltiles", "ueno-akiba"]);
   assert.equal(tilesetUrls(false)["sasebo"], "tiles/sasebo-32q/tilejson.json");
   assert.equal(tilesetUrls(true)["sasebo"], placeById("sasebo")!.url);
   assert.ok(tilesetUrls(false)["ahn-37hn1"] && tilesetUrls(false)["hk-central"]);
