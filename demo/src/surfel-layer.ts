@@ -159,6 +159,8 @@ export class SurfelLayer implements CustomLayerInterface {
   prerender?: (gl: WebGL2RenderingContext, options: CustomRenderMethodInput) => void;
   /** Surface look: the depth tolerance in splat radii and the exponent of the Gaussian weight (`?surfeps=`, `?surfw=`). */
   surfaceEps = 0.04;
+  /** E091 (`?lowpass=<px>`): the smallest half-extent of a splat on the screen, in pixels; its weight falls by the area gained. 0: off. */
+  lowPass = 0;
   surfaceFalloff = 4;
   private targets: SurfaceTargets | undefined;
   /** What the offscreen pass drew in this frame, for `render` to composite and report; undefined when it drew nothing. */
@@ -346,6 +348,8 @@ export class SurfelLayer implements CustomLayerInterface {
         core: this.coreScale / this.softScale,
         surfaceEps: this.surfaceEps,
         surfaceFalloff: this.surfaceFalloff,
+        lowPass: this.lowPass,
+        viewport: [gl.drawingBufferWidth, gl.drawingBufferHeight],
         shade: this.shade,
         vivid: this.vivid,
         jitter: this.jitter,

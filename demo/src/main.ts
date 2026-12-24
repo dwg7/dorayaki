@@ -522,6 +522,7 @@ map.on("load", () => {
     l.look = look;
     l.surfaceEps = surfaceNumber("surfeps", 0.04);
     l.surfaceFalloff = surfaceNumber("surfw", 4);
+    l.lowPass = surfaceNumber("lowpass", 0); // E091
     l.coreScale = tune.softcore;
     l.softScale = tune.softscale;
     l.softFalloff = tune.softfalloff;
