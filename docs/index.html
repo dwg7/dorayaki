@@ -25,23 +25,39 @@
     <link rel="icon" href="data:," />
     <style>
       :root { color-scheme: dark; font: 16px/1.6 system-ui, sans-serif; }
-      body { margin: 0; min-height: 100vh; color: #eef0ea; background: radial-gradient(ellipse at 80% 0%, #5a4326 0, transparent 40%), #141917; }
-      main { max-width: 860px; margin: 0 auto; padding: 9vh 16px 48px; }
-      h1 { margin: 0; font-size: clamp(40px, 9vw, 68px); line-height: 1; letter-spacing: -0.04em; }
-      .lead { max-width: 40em; margin: 16px 0 0; font-size: clamp(17px, 2.6vw, 21px); color: #f0c27f; }
-      .main { display: inline-block; margin: 26px 0 14px; padding: 12px 22px; border-radius: 9px; background: #eab969; color: #17190f; font-weight: 700; text-decoration: none; }
+      body { margin: 0; min-height: 100vh; color: #eef0ea; background: #141917; }
+      main { max-width: 980px; margin: 0 auto; padding: 40px 16px 48px; }
+      h1 { margin: 0; font-size: clamp(36px, 8vw, 56px); line-height: 1; letter-spacing: -0.04em; }
+      .lead { margin: 10px 0 18px; font-size: clamp(16px, 2.4vw, 19px); color: #f0c27f; }
+      img { display: block; width: 100%; height: auto; border-radius: 10px; background: #1d2421; }
+      .hero { position: relative; display: block; }
+      .main { position: absolute; left: 16px; bottom: 16px; padding: 10px 20px; border-radius: 9px; background: #eab969; color: #17190f; font-weight: 700; text-decoration: none; }
       .main:hover { background: #ffdc97; }
-      h2 { margin: 30px 0 10px; font-size: 15px; letter-spacing: 0.12em; text-transform: uppercase; color: #aeb9b0; }
-      .cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
-      .card { padding: 14px 16px; border: 1px solid #ffffff22; border-radius: 10px; background: #ffffff0a; }
-      .card h3 { margin: 0 0 4px; font-size: 19px; }
-      .card p { margin: 6px 0 0; font-size: 14px; color: #cfd5cd; }
-      .card .credit { font-size: 11px; line-height: 1.45; color: #98a39a; overflow-wrap: anywhere; }
-      .card .note { color: #f0c27f; font-size: 13px; }
+      h2 { margin: 34px 0 12px; font-size: 15px; letter-spacing: 0.12em; text-transform: uppercase; color: #aeb9b0; }
+      .cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px 14px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+      .card a:hover img { filter: brightness(1.12); }
+      .card h3 { margin: 8px 0 0; font-size: 18px; }
+      .card p { margin: 2px 0 0; font-size: 14px; color: #cfd5cd; }
+      .card .also { font-size: 13px; }
+      .card .credit { font-size: 11px; color: #98a39a; }
+      .about { margin-top: 2px; font-size: 12px; color: #98a39a; }
+      .about summary { font-size: 12px; }
+      .about p { font-size: 12px; }
+      .tour { display: block; text-decoration: none; }
+      .tour strong { display: block; margin-top: 8px; font-size: 15px; line-height: 1.35; }
+      .tour span { display: block; font-size: 12px; color: #98a39a; }
       a { color: #f0c27f; }
-      details { margin-top: 30px; }
+      /* A phone: two columns, or the page is twice as long as the list it replaced. */
+      @media (max-width: 560px) {
+        .cards { grid-template-columns: 1fr 1fr; gap: 14px 10px; }
+        .card h3, .tour strong { font-size: 14px; }
+        .card p { font-size: 12px; }
+      }
+      details.more { margin-top: 30px; }
       summary { cursor: pointer; color: #aeb9b0; }
-      details a { margin-right: 14px; }
+      details.more a { margin-right: 14px; }
+      .sources { font-size: 12px; line-height: 1.5; color: #98a39a; overflow-wrap: anywhere; }
+      .sources b { color: #cfd5cd; font-weight: 600; }
       footer { margin-top: 40px; padding-top: 14px; border-top: 1px solid #ffffff1c; font-size: 12px; color: #98a39a; }
     </style>
   </head>
@@ -49,91 +65,79 @@
   <main>
     <h1>Dorayaki</h1>
     <p class="lead">Real places as Gaussian splats, carried in ordinary map tiles.</p>
-    <a class="main" href="viewer.html?fixture=nagasaki">Open Nagasaki</a>
+    <div class="hero"><a href="viewer.html?fixture=nagasaki"><img src="thumbs/hero.jpg" width="1280" height="640" alt="Sasebo seen from above its harbour, drawn with splats" /></a><a class="main" href="viewer.html?fixture=nagasaki">Open Nagasaki</a></div>
+    <h2>Tours</h2>
+    <ul class="cards">
+      <li class="card"><a class="tour" href="viewer.html?fixture=nagasaki&amp;shots=https://dwg7.unopengis.org/michiyuki-tours/tours/nagasaki-shipyards/2026-12-12.1/shots.json"><img src="thumbs/tour-nagasaki-shipyards.jpg" width="640" height="400" loading="lazy" alt="Nagasaki shipyards, Fukahori to Sasebo" /><strong>Nagasaki shipyards, Fukahori to Sasebo</strong><span>Nagasaki · 16 min</span></a></li>
+      <li class="card"><a class="tour" href="viewer.html?fixture=nagasaki&amp;shots=https://dwg7.unopengis.org/michiyuki-tours/tours/unzen/2026-12-17.1/shots.json"><img src="thumbs/tour-unzen.jpg" width="640" height="400" loading="lazy" alt="Unzen, from the sea to Heisei-shinzan" /><strong>Unzen, from the sea to Heisei-shinzan</strong><span>Nagasaki · 6 min</span></a></li>
+      <li class="card"><a class="tour" href="viewer.html?fixture=nagasaki&amp;shots=https://dwg7.unopengis.org/michiyuki-tours/tours/nagasaki-all/2026-12-19.1/shots.json"><img src="thumbs/tour-nagasaki-all.jpg" width="640" height="400" loading="lazy" alt="All of Nagasaki, eleven places from far above" /><strong>All of Nagasaki, eleven places from far above</strong><span>Nagasaki · 18 min</span></a></li>
+      <li class="card"><a class="tour" href="viewer.html?fixture=sasebo&amp;shots=sasebo"><img src="thumbs/tour-sasebo.jpg" width="640" height="400" loading="lazy" alt="Sasebo harbour" /><strong>Sasebo harbour</strong><span>Sasebo</span></a></li>
+      <li class="card"><a class="tour" href="viewer.html?fixture=kawazu&amp;shots=https://dwg7.unopengis.org/michiyuki-tours/tours/kawazu-loop/2026-12-09.1/shots.json"><img src="thumbs/tour-kawazu-loop.jpg" width="640" height="400" loading="lazy" alt="Kawazu loop bridge at road level" /><strong>Kawazu loop bridge at road level</strong><span>Kawazu loop bridge · 6 min</span></a></li>
+      <li class="card"><a class="tour" href="viewer.html?fixture=nyc-midtown&amp;shots=https://dwg7.unopengis.org/michiyuki-tours/tours/nyc-1st-avenue/2026-12-15.1/shots.json"><img src="thumbs/tour-nyc-1st-avenue.jpg" width="640" height="400" loading="lazy" alt="1st Avenue at a driver's height" /><strong>1st Avenue at a driver's height</strong><span>New York Midtown · 4 min</span></a></li>
+      <li class="card"><a class="tour" href="viewer.html?fixture=ueno-akiba&amp;shots=radio-department"><img src="thumbs/tour-radio-department.jpg" width="640" height="400" loading="lazy" alt="Radio Department" /><strong>Radio Department</strong><span>Ueno to Akihabara · 2 min</span></a></li>
+    </ul>
     <h2>Japan</h2>
     <ul class="cards">
       <li class="card">
-        <h3><a href="viewer.html?fixture=nagasaki">Nagasaki</a></h3>
-        <p>The growing prefecture tileset: Sasebo harbour, Nagasaki city, Unzen, Hirado and more, colors matched across surveys.</p>
-        <p class="credit">Point cloud: Nagasaki Prefecture, Open Nagasaki (CC BY 4.0), processed into Gaussian splat tiles by Dorayaki</p>
-        <p class="tour"><a href="viewer.html?fixture=nagasaki&amp;shots=https://dwg7.unopengis.org/michiyuki-tours/tours/nagasaki-shipyards/2026-12-12.1/shots.json">Play the tour: Nagasaki shipyards, Fukahori to Sasebo (977 s)</a></p>
-        <p class="tour"><a href="viewer.html?fixture=nagasaki&amp;shots=https://dwg7.unopengis.org/michiyuki-tours/tours/unzen/2026-12-17.1/shots.json">Play the tour: Unzen, from the sea to Heisei-shinzan (368 s)</a></p>
-        <p class="tour"><a href="viewer.html?fixture=nagasaki&amp;shots=https://dwg7.unopengis.org/michiyuki-tours/tours/nagasaki-all/2026-12-19.1/shots.json">Play the tour: All of Nagasaki, eleven places from far above (1087 s)</a></p>
+        <a href="viewer.html?fixture=nagasaki"><img src="thumbs/nagasaki.jpg" width="640" height="400" loading="lazy" alt="Nagasaki" /><h3>Nagasaki</h3></a>
+        <p>The whole of Nagasaki Prefecture: harbours, islands, towns and volcanoes, colors matched across surveys.</p>
+        <p class="also">Also: <a href="viewer.html?fixture=sasebo">Sasebo only</a> · <a href="viewer.html?fixture=sasebo-equaltiles">Sasebo on EqualTiles</a> · <a href="viewer.html?fixture=nagasaki-equaltiles-a">the prefecture on EqualTiles</a></p>
+        <p class="credit">Nagasaki Prefecture (CC BY 4.0)</p>
       </li>
       <li class="card">
-        <h3><a href="viewer.html?fixture=sasebo">Sasebo</a></h3>
-        <p>Central Sasebo: harbour, shipyard and the town up the hills.</p>
-        <p class="credit">Point cloud: Nagasaki Prefecture, Open Nagasaki (CC BY 4.0), processed into Gaussian splat tiles by Dorayaki</p>
-        <p class="tour"><a href="viewer.html?fixture=sasebo&amp;shots=sasebo">Play the camera tour</a></p>
-      </li>
-      <li class="card">
-        <h3><a href="viewer.html?fixture=kawazu">Kawazu loop bridge</a></h3>
+        <a href="viewer.html?fixture=kawazu"><img src="thumbs/kawazu.jpg" width="640" height="400" loading="lazy" alt="Kawazu loop bridge" /><h3>Kawazu loop bridge</h3></a>
         <p>A spiral road bridge and the valley below it, in Shizuoka.</p>
-        <p class="credit">Point cloud: Shizuoka Prefecture, VIRTUAL SHIZUOKA (CC BY), processed into Gaussian splat tiles by Dorayaki</p>
-        <p class="tour"><a href="viewer.html?fixture=kawazu&amp;shots=https://dwg7.unopengis.org/michiyuki-tours/tours/kawazu-loop/2026-12-09.1/shots.json">Play the tour: Kawazu loop bridge at road level (389 s)</a></p>
+        <p class="credit">Shizuoka Prefecture (CC BY)</p>
       </li>
       <li class="card">
-        <h3><a href="viewer.html?fixture=numazu">Numazu</a></h3>
-        <p>A small first sample of a real point cloud, a few dozen meters across.</p>
-        <p class="credit">Point cloud: Shizuoka Prefecture, VIRTUAL SHIZUOKA (CC BY), processed into Gaussian splat tiles by Dorayaki</p>
-      </li>
-      <li class="card">
-        <h3><a href="viewer.html?fixture=ueno-akiba">Ueno to Akihabara</a></h3>
-        <p>From the trees of Ueno park down to the towers of Akihabara along the JR lines, from Tokyo's 23-ward airborne point cloud (27 survey meshes, about 1.2 x 2.7 km).</p>
-        <p class="credit">Point cloud: Tokyo Metropolitan Government, 東京都デジタルツイン実現プロジェクト 区部点群データ (2024, <a href="https://www.geospatial.jp/ckan/dataset/tokyopc-23ku-2024">G空間情報センター</a>, <a href="http://www.opendefinition.org/licenses/cc-by/">CC BY</a>), processed into Gaussian splat tiles by <a href="https://github.com/dwg7/dorayaki">Dorayaki</a></p>
-        <p class="tour"><a href="viewer.html?fixture=ueno-akiba&amp;shots=radio-department">Play the movie: Radio Department (95 s)</a></p>
-      </li>
-      <li class="card">
-        <h3><a href="viewer.html?fixture=sasebo-equaltiles">Sasebo (EqualTiles)</a></h3>
-        <p>Eight survey sheets of central Sasebo on EqualTiles (equal-area HEALPix tiles), in a single file: an experiment.</p>
-        <p class="note">EqualTiles is a draft: a viewer that reads the tiles on the geodetic latitude places them up to about 14 km off. Not for surveying or navigation.</p>
-        <p class="credit">Point cloud: Nagasaki Prefecture, Open Nagasaki (CC BY 4.0), processed into Gaussian splat tiles by Dorayaki</p>
-      </li>
-      <li class="card">
-        <h3><a href="viewer.html?fixture=nagasaki-equaltiles-a">Nagasaki, whole prefecture (EqualTiles)</a></h3>
-        <p>The whole prefecture of Nagasaki, the same survey and colors as Nagasaki, on EqualTiles (equal-area HEALPix tiles, orders 5 to 15) with the boundaries on the authalic latitude, as EqualTiles SPEC.md (v0.1 draft) defines them, in a single file.</p>
-        <p class="note">EqualTiles is a draft: a viewer that reads the tiles on the geodetic latitude places them up to about 14 km off. Not for surveying or navigation.</p>
-        <p class="credit">Point cloud: Nagasaki Prefecture, Open Nagasaki (CC BY 4.0), processed into Gaussian splat tiles by Dorayaki</p>
+        <a href="viewer.html?fixture=ueno-akiba"><img src="thumbs/ueno-akiba.jpg" width="640" height="400" loading="lazy" alt="Ueno to Akihabara" /><h3>Ueno to Akihabara</h3></a>
+        <p>From the trees of Ueno park to the towers of Akihabara, along the JR lines.</p>
+        <p class="credit">Tokyo Metropolitan Government (CC BY)</p>
       </li>
     </ul>
     <h2>World</h2>
     <ul class="cards">
       <li class="card">
-        <h3><a href="viewer.html?fixture=ahn-37hn1">Rotterdam</a></h3>
+        <a href="viewer.html?fixture=ahn-37hn1"><img src="thumbs/ahn-37hn1.jpg" width="640" height="400" loading="lazy" alt="Rotterdam" /><h3>Rotterdam</h3></a>
         <p>One AHN5 map sheet of Rotterdam, colored from aerial photos.</p>
-        <p class="credit">Sources: <a href="https://www.ahn.nl/">AHN5</a>, Het Waterschapshuis · colors from <a href="https://www.beeldmateriaal.nl/">Beeldmateriaal Nederland</a> aerial photos · colored point cloud by <a href="https://geotiles.citg.tudelft.nl/">GeoTiles</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) · cropped, reprojected and converted to Gaussian splat tiles by <a href="https://github.com/dwg7/dorayaki">Dorayaki</a>, an experiment, whose own contribution is <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a></p>
+        <p class="credit">AHN5, Beeldmateriaal Nederland, GeoTiles (CC BY 4.0)</p>
       </li>
       <li class="card">
-        <h3><a href="viewer.html?fixture=hk-central">Hong Kong Central</a></h3>
-        <p>Central, Hong Kong: one map sheet (750 x 600 m, 11-SW-8B) of the 2020 airborne LiDAR survey, an experiment.</p>
-        <p class="note">The colors are placeholders by point class (ground, vegetation, buildings and unclassified), not photographs. Outside this sheet there is no data: the terrain is drawn flat at 0 m, so the hills and city around it are missing; under buildings the ground is interpolated. Heights are shifted to approximately mean sea level. Not for surveying, planning or navigation.</p>
-        <p class="credit">Source: 2020 airborne LiDAR data (points) and its digital terrain model (terrain), <a href="https://sdportal.cedd.gov.hk/">CEDD Spatial Data Portal</a>, Civil Engineering and Development Department, Government of the Hong Kong Special Administrative Region. The Government owns the intellectual property rights in the data and in all copies (<a href="https://sdportal.cedd.gov.hk/templates/terms-and-conditions-of-use/tcu_en.html">terms</a>) · reprojected, colored by class and converted to Gaussian splat and terrain tiles by <a href="https://github.com/dwg7/dorayaki">Dorayaki</a>, an experiment, whose own contribution is <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>; that does not extend to the Government's rights. The Government's data may not be re-sold (<a href="https://data.gov.hk/en/faq">DATA.GOV.HK FAQ</a>, Q4)</p>
+        <a href="viewer.html?fixture=hk-central"><img src="thumbs/hk-central.jpg" width="640" height="400" loading="lazy" alt="Hong Kong Central" /><h3>Hong Kong Central</h3></a>
+        <p>One map sheet of Central, colored by point class.</p>
+        <p class="credit">CEDD, Government of the Hong Kong SAR</p>
+        <details class="about"><summary>About this data</summary><p>The colors are placeholders by point class (ground, vegetation, buildings and unclassified), not photographs. Outside this sheet there is no data: the terrain is drawn flat at 0 m, so the hills and city around it are missing; under buildings the ground is interpolated. Heights are shifted to approximately mean sea level. Not for surveying, planning or navigation.</p></details>
       </li>
       <li class="card">
-        <h3><a href="viewer.html?fixture=bern">Bern</a></h3>
-        <p>One square kilometer of Bern, colored from an aerial photograph, an experiment.</p>
-        <p class="note">The colors come from an aerial photograph taken a year after the laser scan; what lies under bridges, tree crowns and eaves carries the color of what is above it; walls are thinly sampled and speckled; the river is mostly without data. Outside this sheet there is no data: the ground is drawn flat at 530 m. Not for surveying or navigation.</p>
-        <p class="credit">Source: <a href="https://www.swisstopo.admin.ch/">©swisstopo</a> (swissSURFACE3D 2023 lidar, SWISSIMAGE 2024 orthophoto; <a href="https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices">terms</a>) · colored from the orthophoto, reprojected and converted to Gaussian splat and terrain tiles by <a href="https://github.com/dwg7/dorayaki">Dorayaki</a>, an experiment, whose own contribution is <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a></p>
+        <a href="viewer.html?fixture=bern"><img src="thumbs/bern.jpg" width="640" height="400" loading="lazy" alt="Bern" /><h3>Bern</h3></a>
+        <p>One square kilometer of Bern, colored from an aerial photograph.</p>
+        <p class="credit">©swisstopo</p>
+        <details class="about"><summary>About this data</summary><p>The colors come from an aerial photograph taken a year after the laser scan; what lies under bridges, tree crowns and eaves carries the color of what is above it; walls are thinly sampled and speckled; the river is mostly without data. Outside this sheet there is no data: the ground is drawn flat at 530 m. Not for surveying or navigation.</p></details>
       </li>
       <li class="card">
-        <h3><a href="viewer.html?fixture=nyc-midtown">New York Midtown</a></h3>
-        <p>Midtown East, Manhattan, out to the United Nations headquarters: nine tiles of the city's 2017 airborne lidar, an experiment.</p>
-        <p class="note">The colors come from aerial photographs taken a year after the laser scan; walls are thinly sampled and speckled. Outside these nine tiles there is no data. Not for surveying or navigation.</p>
-        <p class="credit">Points: 2017 NYC Topobathymetric LiDAR, City of New York (<a href="https://opendata.cityofnewyork.us/">NYC Open Data</a>) · colors: <a href="https://gis.ny.gov/orthoimagery">New York State Orthoimagery Program</a>, spring 2018 (NYS ITS Geospatial Services); aerial imagery of the City of New York, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> per <a href="https://github.com/CityOfNewYork/nyc-geo-metadata/blob/main/Metadata/Metadata_AerialImagery.md">its metadata</a> · colored, reprojected and converted to Gaussian splat and terrain tiles by <a href="https://github.com/dwg7/dorayaki">Dorayaki</a>, an experiment, whose own contribution is <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a></p>
-        <p class="tour"><a href="viewer.html?fixture=nyc-midtown&amp;shots=https://dwg7.unopengis.org/michiyuki-tours/tours/nyc-1st-avenue/2026-12-15.1/shots.json">Play the tour: 1st Avenue at a driver's height (221 s)</a></p>
-      </li>
-      <li class="card">
-        <h3><a href="viewer.html?fixture=nyc-midtown-equaltiles">New York Midtown (EqualTiles)</a></h3>
-        <p>The same nine Midtown tiles as above, carried on EqualTiles (equal-area HEALPix tiles, orders 9 to 15) instead of Web Mercator tiles: an experiment.</p>
-        <p class="note">Same data and colors as New York Midtown; below about zoom 11 nothing is added. Not for surveying or navigation.</p>
-        <p class="credit">Points: 2017 NYC Topobathymetric LiDAR, City of New York (<a href="https://opendata.cityofnewyork.us/">NYC Open Data</a>) · colors: <a href="https://gis.ny.gov/orthoimagery">New York State Orthoimagery Program</a>, spring 2018 (NYS ITS Geospatial Services); aerial imagery of the City of New York, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> per <a href="https://github.com/CityOfNewYork/nyc-geo-metadata/blob/main/Metadata/Metadata_AerialImagery.md">its metadata</a> · colored, reprojected and converted to Gaussian splat and terrain tiles by <a href="https://github.com/dwg7/dorayaki">Dorayaki</a>, an experiment, whose own contribution is <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a></p>
-        <p class="tour"><a href="viewer.html?fixture=nyc-midtown-equaltiles&amp;shots=https://dwg7.unopengis.org/michiyuki-tours/tours/nyc-1st-avenue/2026-12-15.1/shots.json">Play the tour: 1st Avenue at a driver's height (221 s)</a></p>
+        <a href="viewer.html?fixture=nyc-midtown"><img src="thumbs/nyc-midtown.jpg" width="640" height="400" loading="lazy" alt="New York Midtown" /><h3>New York Midtown</h3></a>
+        <p>Midtown East, Manhattan, out to the United Nations headquarters.</p>
+        <p class="also">Also: <a href="viewer.html?fixture=nyc-midtown-equaltiles">the same tiles on EqualTiles</a></p>
+        <p class="credit">City of New York, New York State (CC BY 4.0)</p>
+        <details class="about"><summary>About this data</summary><p>The colors come from aerial photographs taken a year after the laser scan; walls are thinly sampled and speckled. Outside these nine tiles there is no data. Not for surveying or navigation.</p></details>
       </li>
     </ul>
-    <details>
-      <summary>Synthetic data</summary>
+    <details class="more">
+      <summary>Early samples and synthetic data</summary>
+      <p><a href="viewer.html?fixture=numazu">Numazu</a></p>
       <p>Test shapes generated from source code: <a href="viewer.html?fixture=bridge">bridge</a><a href="viewer.html?fixture=overhang">overhang</a><a href="viewer.html?fixture=boundary">boundary</a><a href="viewer.html?fixture=toy-gs">toy-gs</a></p>
     </details>
+    <h2>Data sources</h2>
+    <div class="sources">
+      <p><b>Nagasaki, Sasebo, Sasebo (EqualTiles), Nagasaki, whole prefecture (EqualTiles)</b><br />Point cloud: Nagasaki Prefecture, Open Nagasaki (CC BY 4.0), processed into Gaussian splat tiles by Dorayaki</p>
+      <p><b>Kawazu loop bridge, Numazu</b><br />Point cloud: Shizuoka Prefecture, VIRTUAL SHIZUOKA (CC BY), processed into Gaussian splat tiles by Dorayaki</p>
+      <p><b>Rotterdam</b><br />Sources: <a href="https://www.ahn.nl/">AHN5</a>, Het Waterschapshuis · colors from <a href="https://www.beeldmateriaal.nl/">Beeldmateriaal Nederland</a> aerial photos · colored point cloud by <a href="https://geotiles.citg.tudelft.nl/">GeoTiles</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) · cropped, reprojected and converted to Gaussian splat tiles by <a href="https://github.com/dwg7/dorayaki">Dorayaki</a>, an experiment, whose own contribution is <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a></p>
+      <p><b>Hong Kong Central</b><br />Source: 2020 airborne LiDAR data (points) and its digital terrain model (terrain), <a href="https://sdportal.cedd.gov.hk/">CEDD Spatial Data Portal</a>, Civil Engineering and Development Department, Government of the Hong Kong Special Administrative Region. The Government owns the intellectual property rights in the data and in all copies (<a href="https://sdportal.cedd.gov.hk/templates/terms-and-conditions-of-use/tcu_en.html">terms</a>) · reprojected, colored by class and converted to Gaussian splat and terrain tiles by <a href="https://github.com/dwg7/dorayaki">Dorayaki</a>, an experiment, whose own contribution is <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>; that does not extend to the Government's rights. The Government's data may not be re-sold (<a href="https://data.gov.hk/en/faq">DATA.GOV.HK FAQ</a>, Q4)</p>
+      <p><b>Bern</b><br />Source: <a href="https://www.swisstopo.admin.ch/">©swisstopo</a> (swissSURFACE3D 2023 lidar, SWISSIMAGE 2024 orthophoto; <a href="https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices">terms</a>) · colored from the orthophoto, reprojected and converted to Gaussian splat and terrain tiles by <a href="https://github.com/dwg7/dorayaki">Dorayaki</a>, an experiment, whose own contribution is <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a></p>
+      <p><b>New York Midtown, New York Midtown (EqualTiles)</b><br />Points: 2017 NYC Topobathymetric LiDAR, City of New York (<a href="https://opendata.cityofnewyork.us/">NYC Open Data</a>) · colors: <a href="https://gis.ny.gov/orthoimagery">New York State Orthoimagery Program</a>, spring 2018 (NYS ITS Geospatial Services); aerial imagery of the City of New York, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> per <a href="https://github.com/CityOfNewYork/nyc-geo-metadata/blob/main/Metadata/Metadata_AerialImagery.md">its metadata</a> · colored, reprojected and converted to Gaussian splat and terrain tiles by <a href="https://github.com/dwg7/dorayaki">Dorayaki</a>, an experiment, whose own contribution is <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a></p>
+      <p><b>Ueno to Akihabara</b><br />Point cloud: Tokyo Metropolitan Government, 東京都デジタルツイン実現プロジェクト 区部点群データ (2024, <a href="https://www.geospatial.jp/ckan/dataset/tokyopc-23ku-2024">G空間情報センター</a>, <a href="http://www.opendefinition.org/licenses/cc-by/">CC BY</a>), processed into Gaussian splat tiles by <a href="https://github.com/dwg7/dorayaki">Dorayaki</a></p>
+      <p>The pictures on this page are views of these data in the viewer, over the basemap bvmap-nightsky (dwg7/bvmap), made from 国土地理院最適化ベクトルタイル (Geospatial Information Authority of Japan).</p>
+    </div>
     <footer>An experiment, not a standard · <a href="https://github.com/dwg7/dorayaki">source code and experiment records</a></footer>
   </main>
   </body>

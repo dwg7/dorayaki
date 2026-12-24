@@ -148,6 +148,7 @@ npm run demo:tile   # write demo tiles (demo/tiles/{bridge,overhang,boundary,toy
 npm run demo:build  # demo:tile + esbuild bundle of demo/src/main.ts
 npm run demo        # demo:tile + bundle + serve http://127.0.0.1:8000/demo/
 npm run site        # rebuild the GitHub Pages site in docs/ (commit the output)
+node scripts/thumbs.mjs [name ...]   # the entry page's pictures (demo/thumbs/*.jpg), views of the published site in headless Brave
 npm run equaltiles:build -- <file.las[,...]> <zone: utm18n, ...; 1 to 19 is a Japanese plane zone> <out dir> <name> [min order 9]   # E069 to E072 (experiment; DORAYAKI_NOCOLOR=drop, DORAYAKI_Z17_WIDTH): splats on EqualTiles (HEALPix face) tiles, orders 15 down, one PMTiles per face (`face{f}.pmtiles`) and `index.json`, the catalog of EqualTiles SPEC.md (authalic latitude unless DORAYAKI_EQ_LATITUDE=geodetic) that the viewer opens (`?fixture=`, demo/src/places.ts), and `bundle.equat`, the same in one file (D38; DORAYAKI_EQ_OUTPUT=faces|equat|both)
 npm run equaltiles:take -- <bundle dir> <out dir> [from order 13]   # E087: the tiles of those orders out of a face bundle, for `EQ_PHASE=pyramid` when the shards are gone
 npm run measure:walls     # E083: the inferred walls of the synthetic fixtures against their true walls; in build:tiled, DORAYAKI_INFER_WALLS=1 adds them (DORAYAKI_INFER_WALL_COLOR=near|flat; off by default; documents/inferred-walls.md); measure:quality ... <dir> 17 17 --inferred compares views without and with them

@@ -33,6 +33,13 @@ export interface Place {
   tourSeconds?: number;
   /** Further tours of the place: more links on its card. The viewer's Play button stays with \`tour\`. */
   moreTours?: ReadonlyArray<{ tour: string; label: string; seconds: number }>;
+  /** The entry page shows this one as a link on that place's card instead of a card of its own (`variantLabel`: the link's words). */
+  variantOf?: string;
+  variantLabel?: string;
+  /** An early sample: listed with the synthetic data, not with the places. */
+  early?: boolean;
+  /** The card's short credit; the full `attribution` is in the page's list of data sources. */
+  source?: string;
   /** Defaults of the viewer's query flags; the address overrides them. */
   flags?: Readonly<Record<string, string>>;
 }
@@ -65,8 +72,9 @@ const NEW_YORK = `Points: 2017 NYC Topobathymetric LiDAR, City of New York (${li
 export const PLACES: readonly Place[] = [
   {
     id: "nagasaki", title: "Nagasaki", group: "japan", published: true,
+    source: "Nagasaki Prefecture (CC BY 4.0)",
     url: "https://stars.optgeo.org/dorayaki-nagasaki?v=20261217a",
-    summary: "The growing prefecture tileset: Sasebo harbour, Nagasaki city, Unzen, Hirado and more, colors matched across surveys.",
+    summary: "The whole of Nagasaki Prefecture: harbours, islands, towns and volcanoes, colors matched across surveys.",
     attribution: OPEN_NAGASAKI,
     startView: { center: [129.722, 33.152], zoom: 14.25, bearing: 20, pitch: 60 }, // Sasebo harbour from the south, the town and its names behind
     // The thirteen-shipyards tour (michiyuki's examples/nagasaki-shipyards, 977 s): Fukahori to Sasebo.
@@ -84,12 +92,15 @@ export const PLACES: readonly Place[] = [
   },
   {
     id: "sasebo", title: "Sasebo", group: "japan", published: true,
+    tourLabel: "Play the tour: Sasebo harbour",
+    variantOf: "nagasaki", variantLabel: "Sasebo only",
     url: "https://stars.optgeo.org/dorayaki-sasebo?v=20261128a", dev: "tiles/sasebo-32q/tilejson.json",
     summary: "Central Sasebo: harbour, shipyard and the town up the hills.",
     attribution: OPEN_NAGASAKI, tour: "sasebo", flags: AREA,
   },
   {
     id: "kawazu", title: "Kawazu loop bridge", group: "japan", published: true,
+    source: "Shizuoka Prefecture (CC BY)",
     url: "https://stars.optgeo.org/dorayaki-kawazu?v=20261122a",
     summary: "A spiral road bridge and the valley below it, in Shizuoka.",
     attribution: SHIZUOKA, flags: { terrain: "1", extent: "1.3" },
@@ -100,6 +111,7 @@ export const PLACES: readonly Place[] = [
   },
   {
     id: "numazu", title: "Numazu", group: "japan", published: true,
+    early: true,
     url: "https://stars.optgeo.org/dorayaki-numazu?v=20261127a", dev: "tiles/numazu/tilejson.json",
     summary: "A small first sample of a real point cloud, a few dozen meters across.",
     attribution: SHIZUOKA,
@@ -107,6 +119,7 @@ export const PLACES: readonly Place[] = [
   },
   {
     id: "ahn-37hn1", title: "Rotterdam", group: "world", published: true,
+    source: "AHN5, Beeldmateriaal Nederland, GeoTiles (CC BY 4.0)",
     // Source Cooperative, read straight from the archive with range requests (E052); the dev page keeps the local build.
     url: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-ahn-37hn1.pmtiles", dev: "tiles/ahn-37hn1/tilejson.json",
     summary: "One AHN5 map sheet of Rotterdam, colored from aerial photos.",
@@ -114,10 +127,11 @@ export const PLACES: readonly Place[] = [
   },
   {
     id: "hk-central", title: "Hong Kong Central", group: "world", published: true,
+    source: "CEDD, Government of the Hong Kong SAR",
     // Source Cooperative, read straight from the archives (E052); the dev page keeps the local build.
     url: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-hk-central.pmtiles", dev: "tiles/hk-central/tilejson.json",
     // The summary and the note are documents/world.md's note to publish with it.
-    summary: "Central, Hong Kong: one map sheet (750 x 600 m, 11-SW-8B) of the 2020 airborne LiDAR survey, an experiment.",
+    summary: "One map sheet of Central, colored by point class.",
     attribution: HONG_KONG, // to be shown on every copy (documents/world.md)
     startView: { center: [114.1562, 22.2873], zoom: 16, bearing: -30, pitch: 60 }, // the whole sheet with Two IFC standing
     note: "The colors are placeholders by point class (ground, vegetation, buildings and unclassified), not photographs. Outside this sheet there is no data: " +
@@ -129,10 +143,11 @@ export const PLACES: readonly Place[] = [
   },
   {
     id: "bern", title: "Bern", group: "world", published: true,
+    source: "©swisstopo",
     // Source Cooperative, read straight from the archives (E052); the dev page keeps the local build (E062).
     url: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-bern-2600-1199.pmtiles", dev: "tiles/bern-photo/tilejson.json",
     // The summary and the note are documents/world.md's note to publish with it.
-    summary: "One square kilometer of Bern, colored from an aerial photograph, an experiment.",
+    summary: "One square kilometer of Bern, colored from an aerial photograph.",
     attribution: BERN,
     startView: { center: [7.4474, 46.9452], zoom: 16.2, bearing: 30, pitch: 60 }, // the Kirchenfeld bridge over the Aare
     note: "The colors come from an aerial photograph taken a year after the laser scan; what lies under bridges, tree crowns and eaves carries the " +
@@ -142,9 +157,10 @@ export const PLACES: readonly Place[] = [
   },
   {
     id: "nyc-midtown", title: "New York Midtown", group: "world", published: true,
+    source: "City of New York, New York State (CC BY 4.0)",
     // Source Cooperative, read straight from the archives (E052); the dev page keeps the local build.
     url: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-nyc-midtown.pmtiles", dev: "tiles/nyc-midtown-un/tilejson.json",
-    summary: "Midtown East, Manhattan, out to the United Nations headquarters: nine tiles of the city's 2017 airborne lidar, an experiment.",
+    summary: "Midtown East, Manhattan, out to the United Nations headquarters.",
     attribution: NEW_YORK,
     startView: { center: [-73.9755, 40.749], zoom: 15.6, bearing: 29, pitch: 62 },
     // The road-level tour (michiyuki's examples/nyc-1st-avenue, 221 s): north up 1st Avenue at 3 m over the road, past the United Nations.
@@ -157,8 +173,9 @@ export const PLACES: readonly Place[] = [
   // Published from a host of the author's own (documents/datasets.md); the dev page keeps the local build.
   {
     id: "ueno-akiba", title: "Ueno to Akihabara", group: "japan", published: true,
+    source: "Tokyo Metropolitan Government (CC BY)",
     url: "https://z.yuiseki.net/static/dorayaki/dorayaki-ueno-akiba.pmtiles?v=20261206c", dev: "tiles/ueno-akiba/tilejson.json",
-    summary: "From the trees of Ueno park down to the towers of Akihabara along the JR lines, from Tokyo's 23-ward airborne point cloud (27 survey meshes, about 1.2 x 2.7 km).",
+    summary: "From the trees of Ueno park to the towers of Akihabara, along the JR lines.",
     attribution: TOKYO,
     startView: { center: [139.7755, 35.7020], zoom: 15.9, bearing: 10, pitch: 65 }, // from south of Akihabara, looking north up the tracks to Ueno
     // The radio department tour (michiyuki's examples/radio-department, 95 s): the card's link opens the viewer and plays it. `?shots=yamanote-akiba` is the other.
@@ -187,6 +204,7 @@ export const PLACES: readonly Place[] = [
   },
   {
     id: "nyc-midtown-equaltiles", title: "New York Midtown (EqualTiles)", group: "world", published: true,
+    variantOf: "nyc-midtown", variantLabel: "the same tiles on EqualTiles",
     // E070, E089: the same nine tiles on EqualTiles (equal-area HEALPix tiles) with the boundaries on the authalic latitude, in one .equat file read with range requests.
     url: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/nyc-midtown-equat-2026-12-23/nyc-midtown.equat", dev: "tiles/nyc-midtown-un-hpx/index.json",
     summary: "The same nine Midtown tiles as above, carried on EqualTiles (equal-area HEALPix tiles, orders 9 to 15) instead of Web Mercator tiles: an experiment.",
@@ -199,6 +217,7 @@ export const PLACES: readonly Place[] = [
   },
   {
     id: "sasebo-equaltiles", title: "Sasebo (EqualTiles)", group: "japan", published: true,
+    variantOf: "nagasaki", variantLabel: "Sasebo on EqualTiles",
     // E088, E089: eight sheets on EqualTiles with the boundaries on the authalic latitude, in one .equat file read with range requests.
     url: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/sasebo8-equat-2026-12-23/sasebo8.equat", dev: "tiles/eq8-equat/bundle.equat",
     summary: "Eight survey sheets of central Sasebo on EqualTiles (equal-area HEALPix tiles), in a single file: an experiment.",
@@ -209,6 +228,7 @@ export const PLACES: readonly Place[] = [
   },
   {
     id: "nagasaki-equaltiles-a", title: "Nagasaki, whole prefecture (EqualTiles)", group: "japan", published: true,
+    variantOf: "nagasaki", variantLabel: "the prefecture on EqualTiles",
     // E081, E092: the same 7,997 sheets as Nagasaki above, on EqualTiles with the tile boundaries on the authalic latitude (A), orders 5 to 15, in one .equat file (108 GB) read with range requests; returns under -30 m left out (D34).
     url: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/nagasaki-equat-2026-12-24/nagasaki.equat", dev: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/nagasaki-equat-2026-12-24/nagasaki.equat",
     summary: "The whole prefecture of Nagasaki, the same survey and colors as Nagasaki, on EqualTiles (equal-area HEALPix tiles, orders 5 to 15) with the boundaries on the authalic latitude, as EqualTiles SPEC.md (v0.1 draft) defines them, in a single file.",
