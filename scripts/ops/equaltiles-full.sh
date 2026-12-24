@@ -3,13 +3,15 @@
 #   scripts/ops/equaltiles-full.sh scatter|tiles|pyramid
 # Environment: CODES (the codes file, one sheet a line; `<CODE>-<project>` is a sheet of zips-hidden/), ON_DIR (zips/ and zips-hidden/), WORK (shards,
 # .done markers, outputs: on the big disk), OUT (tiles and the archive), NAME, LANES (scatter processes, default 3), SLICES (tile processes, default 3),
-# DORAYAKI_COLOR_MATCH, DORAYAKI_COLOR_OFFSETS, DORAYAKI_COLOR_CODES (as for the Nagasaki build; the codes file is the same), NICE (default 19).
+# DORAYAKI_COLOR_MATCH, DORAYAKI_COLOR_OFFSETS, DORAYAKI_COLOR_CODES (as for the Nagasaki build; the codes file is the same), NICE (default 19),
+# DORAYAKI_MIN_Z (default -30, D34: points below it are left out).
 # The scatter unzips one sheet into LAS_DIR, scatters it and removes it; a sheet with a marker in WORK/scattered is skipped. Nothing is uploaded here.
 set -eu
 phase=${1:?scatter, tiles or pyramid}
 : "${CODES:?}" "${ON_DIR:?}" "${WORK:?}" "${OUT:?}" "${NAME:?}"
 LANES=${LANES:-3}; SLICES=${SLICES:-3}; NICE=${NICE:-19}; LAS_DIR=${LAS_DIR:-$WORK/las}
 export EQ_WORK="$WORK/shards" DORAYAKI_NOCOLOR=${DORAYAKI_NOCOLOR:-drop} DORAYAKI_PYRAMID_BELOW=${DORAYAKI_PYRAMID_BELOW:-13}
+export DORAYAKI_MIN_Z=${DORAYAKI_MIN_Z:--30}
 export NODE_OPTIONS=${NODE_OPTIONS:---max-old-space-size=3072}
 mkdir -p "$WORK/scattered" "$OUT" "$LAS_DIR" "$EQ_WORK"
 say() { echo "$(date '+%F %T') $*" >> "$WORK/run.log"; }

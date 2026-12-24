@@ -15,7 +15,8 @@
  *
  * x, y are the face coordinates at every order (D37): merging is done in the metres of the tile's flat frame and turned back by its inverse.
  * `DORAYAKI_ATTRIBUTION` is written into the archives and the manifest. `DORAYAKI_NOCOLOR=drop` leaves out the points under 3 m whose LAS color
- * is exactly 65535 in all three channels (no color, as in build:tiled). The width of a z17 tile, which the voxel edge, the splat target and the cap
+ * is exactly 65535 in all three channels (no color, as in build:tiled). `DORAYAKI_MIN_Z=<m>` leaves out the points below that height (D34),
+ * from the local ground too; the final JSON gives the lowest splat of each order. The width of a z17 tile, which the voxel edge, the splat target and the cap
  * follow, is taken at the centre latitude of the points (`DORAYAKI_Z17_WIDTH` sets it in metres: 231.66623 is the Midtown value of E069 and E070).
  */
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -48,6 +49,9 @@ if (process.env.DORAYAKI_EQ_LATITUDE && !["geodetic", "authalic"].includes(proce
 setLatitudeMode(process.env.DORAYAKI_EQ_LATITUDE || "authalic");
 const dropNoColor = process.env.DORAYAKI_NOCOLOR === "drop";
 if (process.env.DORAYAKI_NOCOLOR && !dropNoColor) throw new Error("DORAYAKI_NOCOLOR: only drop is implemented here");
+/** D34: points below this height (metres) are left out, as in build:tiled. */
+const minZ = process.env.DORAYAKI_MIN_Z ? Number(process.env.DORAYAKI_MIN_Z) : undefined;
+if (minZ !== undefined && !Number.isFinite(minZ)) throw new Error("DORAYAKI_MIN_Z: a height in metres");
 /** E077: the color work of build:tiled at scatter: DORAYAKI_COLOR_MATCH (E033), then DORAYAKI_COLOR_OFFSETS (E051) with DORAYAKI_COLOR_CODES (the build's list of sheet codes, one a line: a sheet's index in the table). */
 const colorMatchTable: ColorMatchTable | undefined = process.env.DORAYAKI_COLOR_MATCH ? JSON.parse(readFileSync(process.env.DORAYAKI_COLOR_MATCH, "utf8")) as ColorMatchTable : undefined;
 const colorOffsets = process.env.DORAYAKI_COLOR_OFFSETS ? ((path) => {
@@ -112,14 +116,15 @@ if (PHASE === "all" || PHASE === "scatter") for (const input of inputs.split(","
   const doneFile = `${work}/.done/${baseOf(input)}.json`;
   if (existsSync(doneFile)) {
     // Shards and marker are named after the file alone: another file of the same name must not pass as done.
-    const was = (JSON.parse(readFileSync(doneFile, "utf8")) as { input: string }).input;
+    const { input: was, minZ: wasMinZ } = JSON.parse(readFileSync(doneFile, "utf8")) as { input: string; minZ?: number };
+    if (wasMinZ !== minZ) throw new Error(`${input}: scattered into ${work} with DORAYAKI_MIN_Z=${wasMinZ ?? "(none)"}, now ${minZ ?? "(none)"}; use the same, or a new work directory`);
     if (resolve(was) !== resolve(input)) throw new Error(`${input}: ${was} was scattered under the same name into ${work}; rename one of them, or start a new work directory`);
     console.error(`scattered before: ${input}`);
     continue;
   }
   const las = readLas(readFileSync(input));
   if (!las.rgb) throw new Error(`${input}: the LAS file has no color`);
-  let dropped = 0;
+  let dropped = 0, belowMinZ = 0;
   const bounds: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
   const chunks = new Map<string, number[]>();
   const fu = new Float64Array(las.count), fv = new Float64Array(las.count);
@@ -134,11 +139,12 @@ if (PHASE === "all" || PHASE === "scatter") for (const input of inputs.split(","
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (let i = 0; i < las.count; i++) { x0 = Math.min(x0, las.x[i]!); x1 = Math.max(x1, las.x[i]!); y0 = Math.min(y0, las.y[i]!); y1 = Math.max(y1, las.y[i]!); }
     ground = new GroundGrid(x0, y0, x1, y1);
-    for (let i = 0; i < las.count; i++) ground.add(las.x[i]!, las.y[i]!, las.z[i]!);
+    for (let i = 0; i < las.count; i++) if (minZ === undefined || las.z[i]! >= minZ) ground.add(las.x[i]!, las.y[i]!, las.z[i]!);
     ground.finish();
   }
   let offsetAt: { tx: number; ty: number; f: ReturnType<typeof colorOffsetter> } | undefined;
   for (let i = 0; i < las.count; i++) {
+    if (minZ !== undefined && las.z[i]! < minZ) { belowMinZ++; continue; }
     if (dropNoColor && las.z[i]! < 3 && las.rgb[i * 3] === 65535 && las.rgb[i * 3 + 1] === 65535 && las.rgb[i * 3 + 2] === 65535) { dropped++; continue; }
     const g = zoneToLatLng(zone, las.y[i]!, las.x[i]!);
     bounds[0] = Math.min(bounds[0], g.lng); bounds[1] = Math.min(bounds[1], g.lat);
@@ -179,8 +185,9 @@ if (PHASE === "all" || PHASE === "scatter") for (const input of inputs.split(","
       writeFileSync(path, Buffer.concat([buf, hash]));
     } else writeFileSync(path, buf);
   }
-  writeFileSync(doneFile, JSON.stringify({ input, points: las.count - dropped, dropped, bounds }));
-  console.error(`scattered ${input}: ${las.count - dropped} points${dropNoColor ? ` (${dropped} without color left out)` : ""}`);
+  const points = las.count - dropped - belowMinZ;
+  writeFileSync(doneFile, JSON.stringify({ input, points, dropped, ...(minZ !== undefined ? { minZ, belowMinZ } : {}), bounds }));
+  console.error(`scattered ${input}: ${points} points${dropNoColor ? ` (${dropped} without color left out)` : ""}${minZ !== undefined ? ` (${belowMinZ} below ${minZ} m left out)` : ""}`);
 }
 if (PHASE === "scatter") process.exit(0);
 
@@ -276,7 +283,7 @@ function shardFilesOf(of: readonly { key: string; files: string[] }[]): ShardFil
   }));
 }
 
-interface Listed { order: number; face: number; ix: number; iy: number; splats: number; bytes: number }
+interface Listed { order: number; face: number; ix: number; iy: number; splats: number; bytes: number; low?: number }
 let listed: Listed[] = [];
 let worstFrame = 0;
 const listedDir = `${out}/.listed`;
@@ -286,7 +293,7 @@ function writeTile(order: number, face: number, ix: number, iy: number, splats: 
   const bytes = wrapSurfelBlock(encodeSurfelBlock(splats));
   mkdirSync(`${out}/${order}/${face}/${ix}`, { recursive: true });
   writeFileSync(`${out}/${order}/${face}/${ix}/${iy}.mlt`, bytes);
-  listed.push({ order, face, ix, iy, splats: splats.length, bytes: bytes.byteLength });
+  listed.push({ order, face, ix, iy, splats: splats.length, bytes: bytes.byteLength, low: splats.reduce((m, s) => Math.min(m, s.z), Infinity) });
 }
 // The orders from points: ORDER down to the lowest of them. The shards are dealt in groups, those under one tile of that lowest order.
 const lowPoints = Math.max(minOrder, PYRAMID_BELOW);
@@ -408,6 +415,7 @@ const archiveBytes = faceList.reduce((s, f) => s + f.bytes, 0);
 writeFileSync(`${out}/finest.json`, JSON.stringify({ scheme: "healpix-face", order: ORDER, cellMetres: CELL, tiles: listed.filter((t) => t.order === ORDER) }));
 const perOrder = Object.fromEntries([...new Set(listed.map((t) => t.order))].map((o) => {
   const l = listed.filter((t) => t.order === o);
-  return [o, { tiles: l.length, splats: l.reduce((s, t) => s + t.splats, 0), bytes: l.reduce((s, t) => s + t.bytes, 0), maxBytes: l.reduce((m, t) => Math.max(m, t.bytes), 0) }];
+  const lows = l.flatMap((t) => (t.low === undefined ? [] : [t.low]));
+  return [o, { tiles: l.length, splats: l.reduce((s, t) => s + t.splats, 0), bytes: l.reduce((s, t) => s + t.bytes, 0), maxBytes: l.reduce((m, t) => Math.max(m, t.bytes), 0), ...(lows.length > 0 ? { lowestMetres: lows.reduce((m, z) => Math.min(m, z), Infinity) } : {}) }];
 }));
 console.log(JSON.stringify({ points, faces: faceList.map((f) => f.file), tiles: listed.length, archiveBytes, equatBytes, worstFrameErrorMetres: worstFrame, perOrder }));

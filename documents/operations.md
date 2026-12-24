@@ -136,7 +136,9 @@ DORAYAKI_EQ_OUTPUT=equat DORAYAKI_EQ_LATITUDE=authalic DORAYAKI_PYRAMID_BELOW=13
 
    Writes `<work dir>/bundle.equat` through `.tmp`, so a failed run leaves no file under the name. Interrupted: run the same command
    again (it writes orders 5 to 12 anew).
-4. **Verify**, before anything is uploaded: `equat verify` (dwg7 / hfu `equat`) on the file; every tile of `equat show --hashes` against
+4. **Verify**, before anything is uploaded: the lowest height of each order (`lowestMetres` in the build's JSON; the block's `zOrigin` for a
+   tile not built here) is what the data can hold (Nagasaki: not under -30 m, D34; a stray point at -10,000 m also coarsens the tile's
+   heights to 0.6 m steps); `equat verify` (dwg7 / hfu `equat`) on the file; every tile of `equat show --hashes` against
    the loose tiles (sha256 and size; `verify --against` wants a face bundle, not loose tiles); the tiles of orders 13 to 15 against
    the source archive; low orders looked at in the viewer beside the old bundle.
 5. **Upload** (the owner's go, naming the path and size): a new dated directory, never over an existing one, with the script below
@@ -150,7 +152,7 @@ STATE=<a new directory> scripts/ops/upload-source-coop.sh <file> <path under the
 ```
 
 Checklist: go (run) / disk free / source size and ETag / take counts / build ends with `equatBytes` / verify OK / hashes all equal /
-viewer / go (upload) / key empty (the script checks) / size, ETag, ranges / record.
+lowest height / viewer / go (upload) / key empty (the script checks) / size, ETag, ranges / record.
 
 ## The archive's metadata
 

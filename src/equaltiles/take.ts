@@ -12,7 +12,7 @@ import { decodeSurfelBlock } from "../surfel-block.js";
 import { readCatalog } from "./catalog.js";
 import { readDirectory } from "./equat.js";
 
-export interface TakenTile { order: number; face: number; ix: number; iy: number; splats: number; bytes: number }
+export interface TakenTile { order: number; face: number; ix: number; iy: number; splats: number; bytes: number; low: number }
 
 /** Below this order a legacy bundle's x, y are not the face coordinates (D37), so its tiles cannot be carried over. */
 const LEGACY_FACE_FROM = 13;
@@ -51,10 +51,11 @@ export function takeTiles(bundle: string, out: string, work: string, from: numbe
             const [order, ix, iy] = tileIdToZxy(e.tileId + r);
             if (order < from) continue;
             const bytes = read(u64(56) + e.offset, e.length);
-            const splats = extractSurfelBlocks(bytes).reduce((s, b) => s + decodeSurfelBlock(b).length, 0);
+            let splats = 0, low = Infinity;
+            for (const block of extractSurfelBlocks(bytes)) for (const s of decodeSurfelBlock(block)) { splats++; low = Math.min(low, s.z); }
             mkdirSync(`${out}/${order}/${face}/${ix}`, { recursive: true });
             writeFileSync(`${out}/${order}/${face}/${ix}/${iy}.mlt`, bytes);
-            taken.push({ order, face, ix, iy, splats, bytes: bytes.byteLength });
+            taken.push({ order, face, ix, iy, splats, bytes: bytes.byteLength, low });
           }
         }
       };
