@@ -100,8 +100,9 @@ function pageShot(spec) {
   // A look is `flat`, `soft` or `surface`, optionally with layer settings: `surface@eps=0.2@w=3` (surfaceEps, surfaceFalloff).
   const [look, ...settings] = spec.split("@");
   layer.look = look;
-  const names = { eps: "surfaceEps", w: "surfaceFalloff", lowpass: "lowPass" };
+  const names = { eps: "surfaceEps", w: "surfaceFalloff", lowpass: "lowPass", edl: "edl" };
   layer.lowPass = 0; // E091: a look says its own
+  layer.edl = 0;
   for (const kv of settings) { const [k, v] = kv.split("="); layer[names[k] ?? k] = Number(v); }
   m.redraw();
   m.redraw();
@@ -143,14 +144,15 @@ async function pageFrames(looks, rounds, perRound, sway) {
   const m = window.dorayaki.map, layer = window.dorayaki.layer;
   // E074 settings besides the layer's own: `extent=` multiplies the viewer's extent (0.001: splats under a pixel, so almost no fragments),
   // `count=` draws that fraction of every tile's splats (the first ones in stored order). Each look starts from the viewer's values.
-  const base = { extent: layer.extent, lowPass: layer.lowPass };
+  const base = { extent: layer.extent, lowPass: layer.lowPass, edl: layer.edl };
   const applyLook = (layer, spec) => {
     const [look, ...settings] = spec.split("@");
     layer.look = look;
     layer.extent = base.extent;
     layer.lowPass = base.lowPass;
+    layer.edl = base.edl;
     for (const t of layer.tiles) { t.fullLevels ??= t.levels; t.levels = t.fullLevels; }
-    const names = { eps: "surfaceEps", w: "surfaceFalloff", lowpass: "lowPass" };
+    const names = { eps: "surfaceEps", w: "surfaceFalloff", lowpass: "lowPass", edl: "edl" };
     for (const kv of settings) {
       const [k, v] = kv.split("=");
       if (k === "extent") layer.extent = base.extent * Number(v);

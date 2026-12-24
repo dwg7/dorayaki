@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { depthSlope } from "../demo/src/surface-splat.js";
+import { depthLine, depthSlope } from "../demo/src/surface-splat.js";
 
 /** A column-major perspective matrix (fov 45 degrees, aspect 1.5, near 0.1, far 100) times a translation of the eye. */
 function perspective(): number[] {
@@ -39,4 +39,18 @@ test("E067: depthSlope: a rotated and scaled view gives the same k and the match
 
 test("E067: depthSlope of a degenerate matrix is zero, not NaN", () => {
   assert.deepEqual(depthSlope(new Array(16).fill(0)), { k: 0, wPerMetre: 0 });
+});
+
+test("E091: depthLine: the eye distance of a pixel is m0 / (z_ndc - k), the log of which eye-dome lighting compares", () => {
+  const m = perspective();
+  const { k, m0 } = depthLine(m);
+  for (const d of [0.5, 5, 8, 40]) {
+    const zClip = m[10]! * -d + m[14]!, wClip = m[11]! * -d;
+    const zNdc = zClip / wClip;
+    assert.ok(Math.abs(m0 / (zNdc - k) - wClip) < 1e-9 * Math.max(1, wClip), `distance ${d}`);
+  }
+  // a translation of the world changes m0 only through the matrix's own translation: the relation holds for a point off the axis too
+  const x = 3, y = -2, z = -7;
+  const w = m[3]! * x + m[7]! * y + m[11]! * z + m[15]!, zc = m[2]! * x + m[6]! * y + m[10]! * z + m[14]!;
+  assert.ok(Math.abs(m0 / (zc / w - k) - w) < 1e-9);
 });

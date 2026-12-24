@@ -161,6 +161,8 @@ export class SurfelLayer implements CustomLayerInterface {
   surfaceEps = 0.04;
   /** E091 (`?lowpass=<px>`): the smallest half-extent of a splat on the screen, in pixels; its weight falls by the area gained. 0: off. */
   lowPass = 0;
+  /** E091 (`?edl=<strength>`, the surface look only): eye-dome lighting on the visibility depth in the normalization pass. 0: off. */
+  edl = 0;
   surfaceFalloff = 4;
   private targets: SurfaceTargets | undefined;
   /** What the offscreen pass drew in this frame, for `render` to composite and report; undefined when it drew nothing. */
@@ -415,7 +417,7 @@ export class SurfelLayer implements CustomLayerInterface {
     const frame = this.surfaceFrame;
     this.surfaceFrame = undefined;
     if (frame && this.targets?.supported) {
-      this.targets.composite();
+      this.targets.composite(this.edl > 0 ? { strength: this.edl, main: options.defaultProjectionData.mainMatrix } : undefined);
       this.frameSplats = frame.surfels;
       this.lastDraw = { zoom: frame.zoom, tiles: frame.tiles, surfels: frame.surfels, levelsDrawn: frame.plan.levelsDrawn, minRadius: frame.plan.minRadius };
       const now = performance.now();
