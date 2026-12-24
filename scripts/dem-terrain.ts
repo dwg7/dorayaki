@@ -7,7 +7,7 @@
  * scripts/dem-decode.py (Pillow with WebP). Synchronous, for a command-line tool.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -58,6 +58,29 @@ export class DemTerrain implements GroundMap {
     return top * (1 - v) + bottom * v - this.shift;
   }
 
+  /**
+   * Into the cache under a temporary name, then renamed, so an interrupted run leaves no half file behind. A tile the source does not
+   * have (204 or 404) becomes an empty file; any other failure (network, server) is an error, not unknown ground.
+   */
+  private fetch(key: string, path: string): void {
+    mkdirSync(dirname(path), { recursive: true });
+    const part = `${path}.part-${process.pid}`;
+    const url = `${this.url}/${key}`;
+    try {
+      let status: string;
+      try {
+        status = execFileSync("curl", ["-s", "-A", "dorayaki-tour-lint", "-o", part, "-w", "%{http_code}", url], { encoding: "utf8" });
+      } catch (e) {
+        throw new Error(`DEM ${url}: the download failed (curl exit ${(e as { status?: number }).status})`);
+      }
+      if (status === "204" || status === "404") writeFileSync(part, "");
+      else if (status !== "200") throw new Error(`DEM ${url}: HTTP ${status}`);
+      renameSync(part, path);
+    } finally {
+      rmSync(part, { force: true });
+    }
+  }
+
   private tile(z: number, x: number, y: number): Tile | null {
     const key = `${z}/${x}/${y}`;
     const have = this.tiles.get(key);
@@ -67,16 +90,9 @@ export class DemTerrain implements GroundMap {
     let path = join(this.cache, String(z), String(x), `${y}.webp`);
     const png = join(this.cache, String(z), String(x), `${y}.png`);
     if (!existsSync(path) && existsSync(png)) path = png;
-    if (!existsSync(path)) {
-      mkdirSync(dirname(path), { recursive: true });
-      try {
-        execFileSync("curl", ["-sf", "-A", "dorayaki-tour-lint", "-o", path, `${this.url}/${key}`]);
-      } catch {
-        return null;
-      }
-    }
-    // An empty file is a tile the source did not have (a failed fetch leaves one, and keeps the next run from asking again):
-    // the ground there is unknown, as when it is missing. Any other file that does not decode is an error.
+    if (!existsSync(path)) this.fetch(key, path);
+    // An empty file is a tile the source does not have (kept, so no later run asks again): the ground there is unknown.
+    // Any other file that does not decode is an error.
     if (statSync(path).size === 0) { this.tiles.set(key, null); return null; }
     const raw = execFileSync("python3", [this.decoder, path], { maxBuffer: 1 << 26 });
     const w = raw.readUInt32LE(0);
@@ -85,4 +101,17 @@ export class DemTerrain implements GroundMap {
     this.tiles.set(key, t);
     return t;
   }
+}
+
+/** A ground function that counts the reads that found no ground, so a tool can refuse to write what it solved without it. */
+export function countingGround<F extends (lng: number, lat: number) => number | null>(ground: F): { ground: (lng: number, lat: number) => number | null; unknown: () => number } {
+  let n = 0;
+  return {
+    ground: (lng, lat) => {
+      const g = ground(lng, lat);
+      if (g === null) n++;
+      return g;
+    },
+    unknown: () => n,
+  };
 }

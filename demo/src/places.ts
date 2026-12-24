@@ -29,8 +29,10 @@ export interface Place {
   tour?: string;
   /** The words of the entry card's link to the tour (default "Play the camera tour"). */
   tourLabel?: string;
+  /** The tour's length in seconds, rounded; the card adds it to the label. A script in demo/shots is checked against it (test/places.test.ts). */
+  tourSeconds?: number;
   /** Further tours of the place: more links on its card. The viewer's Play button stays with \`tour\`. */
-  moreTours?: ReadonlyArray<{ tour: string; label: string }>;
+  moreTours?: ReadonlyArray<{ tour: string; label: string; seconds: number }>;
   /** Defaults of the viewer's query flags; the address overrides them. */
   flags?: Readonly<Record<string, string>>;
 }
@@ -70,13 +72,13 @@ export const PLACES: readonly Place[] = [
     // The thirteen-shipyards tour (michiyuki's examples/nagasaki-shipyards, 977 s): Fukahori to Sasebo.
     // The script itself is a release of dwg7/michiyuki-tours, shared with michiyuki's demo: the same URL plays in both.
     // The older hand-written Sasebo and Oshima tour (E036, E037) still plays with `?shots=shipyards`.
-    tour: "https://dwg7.unopengis.org/michiyuki-tours/tours/nagasaki-shipyards/2026-12-12.1/shots.json", tourLabel: "Play the tour: Nagasaki shipyards, Fukahori to Sasebo (977 s)",
+    tour: "https://dwg7.unopengis.org/michiyuki-tours/tours/nagasaki-shipyards/2026-12-12.1/shots.json", tourLabel: "Play the tour: Nagasaki shipyards, Fukahori to Sasebo", tourSeconds: 977,
     // A second tour (michiyuki's examples/unzen): from the Ariake Sea along the Mizunashi river to Heisei-shinzan and Unzen Onsen.
     // A release of dwg7/michiyuki-tours; demo/plans/unzen.json is the plan it was compiled from (`?shots=unzen`).
     // A third (demo/plans/nagasaki-all.json, `?shots=nagasaki-all`): the whole prefecture, eleven places with a caption each, from far above; it needs the full tileset (?v=20261217a).
     moreTours: [
-      { tour: "https://dwg7.unopengis.org/michiyuki-tours/tours/unzen/2026-12-17.1/shots.json", label: "Play the tour: Unzen, from the sea to Heisei-shinzan (368 s)" },
-      { tour: "https://dwg7.unopengis.org/michiyuki-tours/tours/nagasaki-all/2026-12-19.1/shots.json", label: "Play the tour: All of Nagasaki, eleven places from far above (1087 s)" },
+      { tour: "https://dwg7.unopengis.org/michiyuki-tours/tours/unzen/2026-12-17.1/shots.json", label: "Play the tour: Unzen, from the sea to Heisei-shinzan", seconds: 368 },
+      { tour: "https://dwg7.unopengis.org/michiyuki-tours/tours/nagasaki-all/2026-12-19.1/shots.json", label: "Play the tour: All of Nagasaki, eleven places from far above", seconds: 1087 },
     ],
     flags: AREA,
   },
@@ -92,9 +94,9 @@ export const PLACES: readonly Place[] = [
     summary: "A spiral road bridge and the valley below it, in Shizuoka.",
     attribution: SHIZUOKA, flags: { terrain: "1", extent: "1.3" },
     startView: { center: [138.939205, 34.791724], zoom: 16.53, bearing: 130, pitch: 65 }, // the bridge from the northwest, as the tour opens
-    // The road-level tour (michiyuki's examples/kawazu-loop, 385 s): down Route 414's double loop at a driver's height.
+    // The road-level tour (michiyuki's examples/kawazu-loop, 389 s): down Route 414's double loop at a driver's height.
     // The script itself is a release of dwg7/michiyuki-tours, shared with michiyuki's demo: the same URL plays in both.
-    tour: "https://dwg7.unopengis.org/michiyuki-tours/tours/kawazu-loop/2026-12-09.1/shots.json", tourLabel: "Play the tour: Kawazu loop bridge at road level (385 s)",
+    tour: "https://dwg7.unopengis.org/michiyuki-tours/tours/kawazu-loop/2026-12-09.1/shots.json", tourLabel: "Play the tour: Kawazu loop bridge at road level", tourSeconds: 389,
   },
   {
     id: "numazu", title: "Numazu", group: "japan", published: true,
@@ -147,7 +149,7 @@ export const PLACES: readonly Place[] = [
     startView: { center: [-73.9755, 40.749], zoom: 15.6, bearing: 29, pitch: 62 },
     // The road-level tour (michiyuki's examples/nyc-1st-avenue, 221 s): north up 1st Avenue at 3 m over the road, past the United Nations.
     // The script is a release of dwg7/michiyuki-tours: the same URL plays in michiyuki's demo.
-    tour: "https://dwg7.unopengis.org/michiyuki-tours/tours/nyc-1st-avenue/2026-12-15.1/shots.json", tourLabel: "Play the tour: 1st Avenue at a driver's height (221 s)",
+    tour: "https://dwg7.unopengis.org/michiyuki-tours/tours/nyc-1st-avenue/2026-12-15.1/shots.json", tourLabel: "Play the tour: 1st Avenue at a driver's height", tourSeconds: 221,
     note: "The colors come from aerial photographs taken a year after the laser scan; walls are thinly sampled and speckled. " +
       "Outside these nine tiles there is no data. Not for surveying or navigation.",
     flags: { ...AREA, fixtures: "0", dem: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-nyc-midtown-dtm.pmtiles" },
@@ -159,8 +161,8 @@ export const PLACES: readonly Place[] = [
     summary: "From the trees of Ueno park down to the towers of Akihabara along the JR lines, from Tokyo's 23-ward airborne point cloud (27 survey meshes, about 1.2 x 2.7 km).",
     attribution: TOKYO,
     startView: { center: [139.7755, 35.7020], zoom: 15.9, bearing: 10, pitch: 65 }, // from south of Akihabara, looking north up the tracks to Ueno
-    // The radio department tour (michiyuki's examples/radio-department, 92 s): the card's link opens the viewer and plays it. `?shots=yamanote-akiba` is the other.
-    tour: "radio-department", tourLabel: "Play the movie: Radio Department (92 s)",
+    // The radio department tour (michiyuki's examples/radio-department, 95 s): the card's link opens the viewer and plays it. `?shots=yamanote-akiba` is the other.
+    tour: "radio-department", tourLabel: "Play the movie: Radio Department", tourSeconds: 95,
     flags: AREA,
   },
   // Local builds and test addresses (the dev page only).
@@ -191,7 +193,7 @@ export const PLACES: readonly Place[] = [
     attribution: NEW_YORK,
     startView: { center: [-73.9755, 40.749], zoom: 15.6, bearing: 29, pitch: 62 },
     // The same tour as New York Midtown (the script is a release of dwg7/michiyuki-tours), for comparing the two tilings.
-    tour: "https://dwg7.unopengis.org/michiyuki-tours/tours/nyc-1st-avenue/2026-12-15.1/shots.json", tourLabel: "Play the tour: 1st Avenue at a driver's height (221 s)",
+    tour: "https://dwg7.unopengis.org/michiyuki-tours/tours/nyc-1st-avenue/2026-12-15.1/shots.json", tourLabel: "Play the tour: 1st Avenue at a driver's height", tourSeconds: 221,
     note: "Same data and colors as New York Midtown; below about zoom 11 nothing is added. Not for surveying or navigation.",
     flags: { ...AREA, fixtures: "0", dem: "https://data.source.coop/smartmaps/foil4gr1/dorayaki/dorayaki-nyc-midtown-dtm.pmtiles" },
   },

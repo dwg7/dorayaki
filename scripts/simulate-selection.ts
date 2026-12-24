@@ -15,7 +15,8 @@
  */
 import { fstatSync, openSync, readSync } from "node:fs";
 import { findTile, PMTiles, zxyToTileId, type RangeResponse, type Source } from "pmtiles";
-import { visibleBounds, type View } from "michiyuki";
+import type { View } from "michiyuki";
+import { viewBounds } from "../demo/src/view-bounds.js";
 import { selectBudgetedTiles } from "../demo/src/mixed-selection.js";
 import { boundsIndex } from "../demo/src/tile-index.js";
 import type { TileAddress } from "../src/tile-geometry.js";
@@ -87,7 +88,7 @@ function page() {
   };
   const select = (c: Cam): TileAddress[] => {
     const view: View = { lng: c.center[0], lat: c.center[1], zoom: c.zoom, bearing: c.bearing, pitch: c.pitch, width, height, centreZ: 0 };
-    return selectBudgetedTiles(index, visibleBounds(view), view, { maxBytes: budget, maxSplats: 4_000_000, knownBytes: (t) => sizes.get(key(t)) ?? (rule === "exact" ? exact.get(key(t)) : undefined), priorBytes: guess });
+    return selectBudgetedTiles(index, viewBounds(view), view, { maxBytes: budget, maxSplats: 4_000_000, knownBytes: (t) => sizes.get(key(t)) ?? (rule === "exact" ? exact.get(key(t)) : undefined), priorBytes: guess });
   };
   const loaded = new Set<string>();
   const load = async (t: TileAddress): Promise<number> => {
@@ -141,7 +142,7 @@ if (rule === "exact") {
     for (let unknown = true; unknown;) {
       const view: View = { lng: c.center[0], lat: c.center[1], zoom: c.zoom, bearing: c.bearing, pitch: c.pitch, width, height, centreZ: 0 };
       unknown = false;
-      for (const t of selectBudgetedTiles(index, visibleBounds(view), view, { maxBytes: budget, maxSplats: 4_000_000, knownBytes: (x) => exact.get(key(x)), priorBytes: () => 0.1e6 })) {
+      for (const t of selectBudgetedTiles(index, viewBounds(view), view, { maxBytes: budget, maxSplats: 4_000_000, knownBytes: (x) => exact.get(key(x)), priorBytes: () => 0.1e6 })) {
         if (exact.has(key(t))) continue;
         const n = await lengthOf(t);
         if (n === undefined) index.markMissing(t);

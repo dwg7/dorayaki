@@ -7,7 +7,8 @@
  */
 import { fstatSync, openSync, readSync } from "node:fs";
 import { PMTiles, zxyToTileId, type RangeResponse, type Source } from "pmtiles";
-import { visibleBounds, type View } from "michiyuki";
+import type { View } from "michiyuki";
+import { viewBounds } from "../demo/src/view-bounds.js";
 import { selectBudgetedTiles } from "../demo/src/mixed-selection.js";
 import { boundsIndex } from "../demo/src/tile-index.js";
 import type { TileAddress } from "../src/tile-geometry.js";
@@ -50,7 +51,7 @@ function run(p: Policy, fraction: number, moveS: number, restS: number) {
   for (; now <= total + 1e-9; now += DT) {
     const f = Math.min(1, now / moveS) * fraction;
     const view = viewAt(f);
-    const bounds = visibleBounds(view);
+    const bounds = viewBounds(view);
     const wanted = selectBudgetedTiles(index, bounds, view, { maxBytes: BUDGET, maxSplats: 4e6, knownBytes: (t) => sizeOf(t) ?? 0, priorBytes: () => 1e6 });
     const wantedKeys = new Set(wanted.map(key));
     let ask = [...wanted];

@@ -155,7 +155,7 @@ first rule, 9 m per zoom below 15 capped at 40 m, was tuned by eye at Kawazu: NO
 ### The ground (D32)
 
 One function, `groundOf` ([michiyuki](https://github.com/dwg7/michiyuki)'s `ground.ts`): the terrain where the map has it (`queryTerrainElevation`), 0 m where it has none, unknown where
-its tile has not arrived. The tile selection, the tour's fetch plan, the shot player, the frame renderer and the camera clearance all
+its tile has not arrived (MapLibre's `queryTerrainElevation` itself gives 0 there, so `demo/src/loaded-ground.ts` asks for the DEM's state; a tour planned on unknown ground is planned again as the terrain arrives). The tile selection, the tour's fetch plan, the shot player, the frame renderer and the camera clearance all
 read it. The tile selection follows the screen's bottom rays down to it plus `CANOPY_M` (85 m, `?canopy=<metres>`): the highest data
 above the terrain E042 measured is 83 m.
 
@@ -493,7 +493,7 @@ Proposed in E031 (2026-11-28, measured, not yet the tour's default): a track may
 `accel_mps2`, `heading_dps`, `round_m`, `time_scale`: the planned flight shown that many times faster; michiyuki's `track-motion.ts`): its corners are rounded, its speed is planned from those limits
 and its duration comes from the plan; and `look_at` (a point the camera keeps looking at while it flies along the path, instead of the
 path `lead_m` ahead), framed by `max_pitch_deg` (default 70) and `frame_place` (default 0.9, hfu's choice of E032 B; E032: a far point is kept that far up the
-upper half of the frame, the pitch at the limit, the camera rising when needed). Variants of the Sasebo tour: `?shots=sasebo-e032a` and `sasebo-e032b` (E032 framings); `?shots=sasebo-e031b` (motion), `sasebo-e031b2x` and `sasebo-e031b3x` (the same shown 2 and 3 times faster) and `?shots=sasebo-e031c` (motion and a point of interest).
+upper half of the frame, the pitch at the limit, the camera rising when needed). The scripts of the E031 and E032 variants are in the history (removed once the experiments were decided).
 
 E057 (2026-12-05, proposed): a director plan's `follow` flies along a line of its `lines` at `framing.height_m` and `pitch_deg`
 (`speed_mps` a ceiling), compiled into a planned track with `level_gaze` (the look-at point at the height of the camera's base, so the

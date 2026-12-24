@@ -11,7 +11,7 @@ import { compilePlan, type CompileResult, type DirectorPlan } from "michiyuki";
 import { groundOf } from "michiyuki";
 import { parseRevisions, revisePlan } from "michiyuki";
 import { buildTimeline, cameraOfMapView, parseShotScript, type Shot } from "michiyuki";
-import { DemTerrain } from "./dem-terrain.js";
+import { countingGround, DemTerrain } from "./dem-terrain.js";
 import { heightsNear } from "./tile-tops.js";
 
 /** director.md's comfort limit for the camera's turning, degrees per second. */
@@ -30,7 +30,8 @@ if (!planPath || !words || !outPath) { console.error('usage: revise-plan <plan.j
 
 const dem = new DemTerrain(demCache);
 dem.zoom = 17;
-const ground = groundOf(dem);
+const counted = countingGround(groundOf(dem));
+const ground = counted.ground;
 const ctx = {
   width: W, height: H, ground,
   isSea: (lng: number, lat: number): boolean => { const g = ground(lng, lat); return g !== null && g + dem.shiftM <= 0.5; },
@@ -71,5 +72,6 @@ for (const r of now) {
     console.log(`  warning flight, beat ${after.result.reports[r.shot]!.beat + 1}: turns at up to ${r.maxBearingRate.toFixed(1)} degrees per second (was ${old.maxBearingRate.toFixed(1)}; comfort ${COMFORT_BEARING_DPS})`);
 }
 for (const d of after.result.diagnostics) console.log(`  warning ${d.layer}${d.beat === null ? "" : `, beat ${d.beat + 1}`}: ${d.message}`);
+if (counted.unknown()) { console.log(`not written: the ground was unknown in ${counted.unknown()} reads (the DEM source has no tile there)`); process.exit(1); }
 writeFileSync(outPath, JSON.stringify(revised.plan, null, 1) + "\n");
 console.log(`written ${outPath}; check it: npm run plan:compile -- ${outPath} <shots.json> --lint <tileset dir>`);

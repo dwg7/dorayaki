@@ -17,19 +17,21 @@
  * the camera's clearance above the ground, and the data edge (the look-at point without data, the frame's ground mostly without data).
  * `--ground none` keeps the old flat ground (height 0). `--json <file>` writes the numbers. The exit code is 1 when a check fails hard.
  *
- *   npm run lint:tour -- <tileset dir> <shots.json> [--size 1280x800] [--dt 0.25] [--mbps 2,8] [--latency 0.15] [--parallel 6]
+ * The tileset may also be a `.pmtiles` or `.equat` file, or the URL of one, of an EqualTiles catalog or of a TileJSON (scripts/tile-set.ts).
+ *
+ *   npm run lint:tour -- <tileset> <shots.json> [--size 1280x800] [--dt 0.25] [--mbps 2,8] [--latency 0.15] [--parallel 6]
  *     [--start lng,lat,zoom,bearing,pitch] [--budget 40] [--splats 4000000] [--ground dem|none] [--dem-cache data/dem] [--json out.json]
- *   (npm run measure:tour-demand is the same command)
  */
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync, writeFileSync } from "node:fs";
 
-import { cameraModel, effectiveZoom, mercator, visibleBounds, type View } from "michiyuki";
+import { cameraModel, effectiveZoom, mercator, type View } from "michiyuki";
 import { selectBudgetedTiles } from "../demo/src/mixed-selection.js";
+import { reachOf, viewBounds } from "../demo/src/view-bounds.js";
 import { groundOf } from "michiyuki";
 import { buildTimeline, cameraOfMapView, mapViewOf, parseShotScript, sampleTimeline } from "michiyuki";
 import { lintTimeline } from "michiyuki";
 import { DemTerrain } from "./dem-terrain.js";
+import { openTileSet, tileKey } from "./tile-set.js";
 import type { TileAddress } from "../src/tile-geometry.js";
 
 const args = process.argv.slice(2);
@@ -52,29 +54,20 @@ const demCache = opt("--dem-cache", "data/dem");
 const jsonOut = opt("--json", "");
 const [dir, shotsPath] = args;
 if (!dir || !shotsPath) {
-  console.error("usage: measure-tour-demand <tileset dir> <shots.json> [--size WxH] [--dt s] [--mbps a,b] [--latency s] [--parallel n] [--start lng,lat,zoom,bearing,pitch]");
+  console.error("usage: measure-tour-demand <tileset dir | .pmtiles | .equat | URL> <shots.json> [--size WxH] [--dt s] [--mbps a,b] [--latency s] [--parallel n] [--start lng,lat,zoom,bearing,pitch]");
   process.exit(1);
 }
 
-// Every tile of the tileset with its size.
-const sizes = new Map<string, number>();
-const tiles: TileAddress[] = [];
-for (const z of readdirSync(dir).filter((d) => /^\d+$/.test(d))) {
-  for (const x of readdirSync(join(dir, z))) {
-    for (const f of readdirSync(join(dir, z, x))) {
-      if (!f.endsWith(".mlt")) continue;
-      const t = { z: Number(z), x: Number(x), y: Number(f.slice(0, -4)) };
-      tiles.push(t);
-      sizes.set(`${t.z}/${t.x}/${t.y}`, statSync(join(dir, z, x, f)).size);
-    }
-  }
-}
-const key = (t: TileAddress): string => `${t.z}/${t.x}/${t.y}`;
-const meanByZoom = new Map<number, number>();
-for (const z of new Set(tiles.map((t) => t.z))) {
-  const s = tiles.filter((t) => t.z === z).map((t) => sizes.get(key(t))!);
-  meanByZoom.set(z, s.reduce((a, b) => a + b, 0) / s.length);
-}
+// The tileset: a directory is listed whole; an archive is read as the tour asks for its tiles (scripts/tile-set.ts).
+const set = await openTileSet(dir);
+const key = tileKey;
+/** The mean size of the tiles known so far, by zoom: the guess for one not read yet. */
+const seenByZoom = new Map<number, { n: number; bytes: number }>();
+const meanOf = (z: number): number => { const s = seenByZoom.get(z); return s ? s.bytes / s.n : 1e6; };
+const note = (t: TileAddress): void => {
+  const bytes = set.size(t)!, s = seenByZoom.get(t.z) ?? { n: 0, bytes: 0 };
+  seenByZoom.set(t.z, { n: s.n + 1, bytes: s.bytes + bytes });
+};
 
 // D32: the demo's ground, over MapLibre's terrain as E042 found it. The timeline is built at the start view's zoom (the player builds it
 // once, when the tour starts); each check reads the terrain at the frame's own zoom.
@@ -88,9 +81,15 @@ const start = cameraOfMapView({ lng: sLng, lat: sLat, zoom: sZoom, bearing: sBea
 dem.zoom = sZoom;
 const timeline = buildTimeline(script.shots, start, H, useGround ? ground : undefined);
 
-// Deadlines: the first time each tile is wanted.
-const deadline = new Map<string, { t: number; shot: number }>();
+// Deadlines: the first time each tile is wanted. From an archive, the pass is repeated until it wants no tile not yet read.
+const deadline = new Map<string, { t: number; shot: number; tile: TileAddress }>();
 const wantedPerSample: number[] = [];
+// The data-edge check looks as far as the selection does, at the highest frame of the tour (lintTimeline takes one distance).
+let reach = 0;
+const counted = new Set<string>();
+for (;;) {
+deadline.clear();
+wantedPerSample.length = 0;
 for (let t = 0; t <= timeline.duration + 1e-9; t += dt) {
   const { camera, index } = sampleTimeline(timeline, t);
   const v = mapViewOf(camera, H);
@@ -105,15 +104,25 @@ for (let t = 0; t <= timeline.duration + 1e-9; t += dt) {
       return groundAtZoom(lng, lat, Math.min(v.zoom, effectiveZoom(c, [(X - c.mx) * c.K, -(Y - c.my) * c.K, view.centreZ])));
     };
   }
-  const want = selectBudgetedTiles(tiles, visibleBounds(view), view, {
-    maxBytes: budgetMB * 1e6, maxSplats: budgetSplats, knownBytes: (x) => sizes.get(key(x)), priorBytes: (z) => meanByZoom.get(z) ?? 1e6,
+  reach = Math.max(reach, reachOf(view));
+  const want = selectBudgetedTiles(set.index, viewBounds(view), view, {
+    maxBytes: budgetMB * 1e6, maxSplats: budgetSplats, knownBytes: (x) => set.size(x), priorBytes: meanOf,
   });
+  for (const w of want) set.need(w);
   wantedPerSample.push(want.length);
-  for (const w of want) if (!deadline.has(key(w))) deadline.set(key(w), { t, shot: index });
+  for (const w of want) if (!deadline.has(key(w))) deadline.set(key(w), { t, shot: index, tile: w });
 }
-const needs = [...deadline.entries()].map(([k, d]) => ({ key: k, t: d.t, shot: d.shot, bytes: sizes.get(k)! })).sort((a, b) => a.t - b.t);
+const read = await set.load();
+for (const d of deadline.values()) if (set.size(d.tile) !== undefined && !counted.has(key(d.tile))) { counted.add(key(d.tile)); note(d.tile); }
+if (read === 0) break;
+}
+if (set.known() === 0 || deadline.size === 0) {
+  console.error(`${dir}: the tour wants no tile of this tileset (none read): nothing to check`);
+  process.exit(1);
+}
+const needs = [...deadline.entries()].map(([k, d]) => ({ key: k, t: d.t, shot: d.shot, bytes: set.size(d.tile)! })).sort((a, b) => a.t - b.t);
 
-console.log(`${shotsPath}: ${script.shots.length} shots, ${timeline.duration} s; ${tiles.length} tiles in ${dir}; view ${W}x${H}, every ${dt} s`);
+console.log(`${shotsPath}: ${script.shots.length} shots, ${timeline.duration} s; ${set.known()} tiles known in ${dir}; view ${W}x${H}, every ${dt} s`);
 console.log(`unique tiles wanted: ${needs.length}, ${(needs.reduce((n, x) => n + x.bytes, 0) / 1e6).toFixed(1)} MB; wanted per view: median ${[...wantedPerSample].sort((a, b) => a - b)[wantedPerSample.length >> 1]}, max ${Math.max(...wantedPerSample)}`);
 
 // Newly wanted bytes per shot, and the heaviest second.
@@ -158,18 +167,13 @@ for (const mbps of speeds) {
   console.log(`  wait before playing for no late tile: ahead-3s ${preroll(3)}, full-EDF ${preroll(Infinity)}`);
 }
 
-// E044: clearance and data edge, every 0.1 s. Data: a z17 tile of the tileset under the point (the finest zoom holds every splat).
-const finest = Math.max(...tiles.map((t) => t.z));
-const withData = new Set(tiles.filter((t) => t.z === finest).map(key));
-const hasData = (lng: number, lat: number): boolean => {
-  const n = 2 ** finest;
-  const x = Math.floor(((lng + 180) / 360) * n);
-  const y = Math.floor(((1 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / Math.PI) / 2) * n);
-  return withData.has(`${finest}/${x}/${y}`);
-};
+// E044: clearance and data edge, every 0.1 s. Data: a finest-zoom tile of the tileset under the point (the finest zoom holds every splat).
+const hasData = (lng: number, lat: number): boolean => set.need(set.tileAt(lng, lat));
 // Sea: the finest DEM at or below 0.5 m above sea level (E042's land rule). Water has no splats, so it is not missing data.
 const isSea = (lng: number, lat: number): boolean => { const g = groundAtZoom(lng, lat, 17); return g !== null && g + dem.shiftM <= 0.5; };
-const lint = lintTimeline(timeline, { width: W, height: H, ground: useGround ? groundAtZoom : () => 0, hasData, ...(useGround ? { isSea } : {}) });
+const check = (): ReturnType<typeof lintTimeline> => lintTimeline(timeline, { width: W, height: H, ground: useGround ? groundAtZoom : () => 0, hasData, maxDistance: reach, ...(useGround ? { isSea } : {}) });
+let lint = check();
+while (await set.load() > 0) lint = check();
 const f1 = (x: number | null): string => (x === null ? "-" : x.toFixed(1));
 console.log(`clearance and data edge (every 0.1 s, ground: ${useGround ? "terrain (D32)" : "flat 0 m"}):`);
 for (const s of lint.shots) {
