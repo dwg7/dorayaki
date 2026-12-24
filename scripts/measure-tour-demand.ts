@@ -21,7 +21,6 @@
  *
  *   npm run lint:tour -- <tileset> <shots.json> [--size 1280x800] [--dt 0.25] [--mbps 2,8] [--latency 0.15] [--parallel 6]
  *     [--start lng,lat,zoom,bearing,pitch] [--budget 40] [--splats 4000000] [--ground dem|none] [--dem-cache data/dem] [--json out.json]
- *   (npm run measure:tour-demand is the same command)
  */
 import { readFileSync, writeFileSync } from "node:fs";
 

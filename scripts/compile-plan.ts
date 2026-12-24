@@ -7,7 +7,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { compilePlan, shotScriptOf, zoomOfRange, type DirectorPlan } from "michiyuki";
@@ -41,6 +41,9 @@ if (!planPath || !outPath) {
   process.exit(1);
 }
 
+// The script names its plan (`_note`, `_plan`): as a path inside the repository, so a plan outside it is refused.
+const planName = relative(process.cwd(), resolve(planPath));
+if (planName.startsWith("..") || isAbsolute(planName)) { console.error(`${planPath}: a plan is kept in the repository (demo/plans/)`); process.exit(1); }
 const plan = JSON.parse(readFileSync(planPath, "utf8")) as DirectorPlan;
 // By default the finest terrain (map zoom 17, DEM zoom 16): the plan is solved once, not per frame; the linter then reads each frame at its zoom.
 // `--map-zoom` solves it on a coarser terrain: a tour of a whole prefecture, its camera kilometres up, needs no finer.
@@ -84,7 +87,7 @@ if (errors) {
   process.exit(1);
 }
 
-const script = JSON.stringify(shotScriptOf(plan, result, planPath)).replace('"shots":[{', '"shots":[\n{').replaceAll('},{"type"', '},\n{"type"') + "\n";
+const script = JSON.stringify(shotScriptOf(plan, result, planName)).replace('"shots":[{', '"shots":[\n{').replaceAll('},{"type"', '},\n{"type"') + "\n";
 if (!lintDir) {
   writeFileSync(outPath, script);
   console.log(`written ${outPath} (not linted); lint with: npm run lint:tour -- <tileset dir> ${outPath} --start ${start}`);

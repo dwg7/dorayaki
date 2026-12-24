@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+
+import { buildTimeline, cameraOfMapView, parseShotScript } from "michiyuki";
 
 import { entryHtml, opensViewer } from "../demo/src/entry-page.js";
 import { PLACES, placeById, publishedPlaces, tilesetUrls } from "../demo/src/places.js";
@@ -45,4 +47,22 @@ test("the entry page: a main button to Nagasaki, cards of published places only,
   const source = /function opensViewer[\s\S]*?\n      }/.exec(html)![0];
   const embedded = new Function(`${source}; return opensViewer;`)() as typeof opensViewer;
   assert.ok(embedded("?fixture=kawazu", "") && !embedded("", ""));
+});
+
+test("the ledger's tour seconds are those of the scripts in demo/shots", () => {
+  const start = cameraOfMapView({ lng: 129.7, lat: 33, zoom: 14, bearing: 0, pitch: 60 }, 800);
+  let checked = 0;
+  for (const p of publishedPlaces()) {
+    const tours = [...(p.tour ? [{ tour: p.tour, seconds: p.tourSeconds }] : []), ...(p.moreTours ?? [])];
+    for (const t of tours) {
+      // A hosted version-pinned script is checked against its local copy where there is one (tours/<name>/<version>/shots.json).
+      const name = /\/tours\/([^/]+)\//.exec(t.tour)?.[1] ?? t.tour;
+      const file = `demo/shots/${name}.json`;
+      if (t.seconds === undefined || !existsSync(file)) continue;
+      const duration = buildTimeline(parseShotScript(JSON.parse(readFileSync(file, "utf8"))).shots, start, 800, () => 0).duration;
+      assert.equal(Math.round(duration), t.seconds, `${p.id}: ${t.tour}`);
+      checked++;
+    }
+  }
+  assert.ok(checked >= 3);
 });
