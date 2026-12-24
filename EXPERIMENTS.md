@@ -4763,6 +4763,44 @@ by pixel (share over 32 of 255: zoom 12: 1.8 %; 14, pitched 30: 23 %; 16, pitche
 the tile, so other tiles mean other splats.
 
 Not done: the low orders were not judged against the points; publication.
+## E090: the whole prefecture as one `.equat`, and the three bundles published (2026-12-24)
+
+Question: can the published Nagasaki bundle (E081, made before D37) be written again as one `.equat` with face coordinates from the
+archive alone, at full size?
+
+Method: the E089 path (`equaltiles:take`, then the pyramid phase with `DORAYAKI_EQ_OUTPUT=equat`, authalic, orders 5 to 15) on a
+second machine of the owner's (16 GB), from a fresh download of the published `face1.pmtiles` (multipart ETag equal).
+
+Measured (one run, other jobs on the machine):
+
+| step | time |
+|---|---|
+| source ETag check | 7 min |
+| take, orders 13 to 15: 174,296 tiles, 105,780,596,864 bytes | 71 min |
+| pyramid and `.equat` | 31 min |
+
+| | |
+|---|---|
+| tiles, orders 5 to 15 | 178,172 |
+| `nagasaki.equat` bytes | 107,851,802,520 |
+| `equat verify` | OK |
+| `.equat` tile hashes against the loose tiles | 178,172 rows, 0 differ |
+| orders 13 to 15 against the source archive | 174,296 compared, 0 differ |
+
+In the viewer (zoom 9, 12 and 16.2) the new bundle and the published one looked the same by eye; pixels were not counted.
+
+**Published** on Source Cooperative, under `https://data.source.coop/smartmaps/foil4gr1/dorayaki/`, each key empty before:
+
+| path | bytes | read back |
+|---|---|---|
+| `sasebo8-equat-2026-12-23/sasebo8.equat` | 168,375,448 | whole file, sha256 equal |
+| `nyc-midtown-equat-2026-12-23/nyc-midtown.equat` (authalic) | 115,682,918 | whole file, sha256 equal |
+| `nagasaki-equat-2026-12-23/nagasaki.equat` | 107,851,802,520 | size, multipart ETag (1,608 parts of 64 MiB), first, middle and last 4 MiB |
+
+All answer range requests with 206 and allow any origin. The Nagasaki upload took 3 h 7 min (9.6 MB/s).
+
+Not done: none of the three is listed on the site; the older bundles stay as they are.
+
 
 ## E091: a screen-space low-pass and eye-dome lighting on the surface look (2026-12-24)
 
@@ -4808,3 +4846,22 @@ kept as a flag for the cases where edges matter (the bridge and overhang fixture
 **Not done.** Real-device look (M1, iPhone, Safari); dpr 2; tours; silhouette growth was not measured; the soft and flat looks with EDL (they have no depth texture of
 their own: the flag is ignored there); a low-pass on the depth of the visibility pass alone; the strength of `lowpass` against the
 splat sizes of a coarse tileset (zoom 14 and below).
+
+## E092: the whole-prefecture `.equat` without the returns far below ground (2026-12-25)
+
+Question: the bundle of E090 held points down to -10,000 m, because `equaltiles:build` had no `DORAYAKI_MIN_Z` (D34). Can the affected part alone be rebuilt from the zips?
+
+Done: 145 order-13 groups (those with a tile whose z origin was under -30 m) rebuilt from the 676 sheets that reach them, put into a copy of the loose tiles of orders 13 to 15, then pyramid and `.equat` again.
+
+Measured:
+
+- 178,172 tiles, 107,852,456,147 B; `equat verify` OK; no splat under -30 m at orders 13 to 15, the lowest at orders 5 to 12 is -29.99 m.
+- Orders 13 to 15 outside the 145 groups: identical to the published bundle. Inside: 3,008 tiles, none gone or new, 3,005 differ.
+- The 676 sheets: each sheet's point total equals the original run's (10,144,726,083 together; 25,924 of them under -30 m).
+- Seven tiles lost more than 2% of their splats, all of which had a splat under -30 m.
+- Why the other tiles differ (one group, 21 tiles): the original code reproduces the published bytes from the zips (21 of 21), and so does today's code with the old flattening; today's code gives 0 of 21. After the original run `src/equaltiles/geo.ts` went from the WGS84 flattening (1/298.257223563) to GRS80's (1/298.257222101). With the old value and `DORAYAKI_MIN_Z=-30`, 18 of 21 are the same.
+- The order in which a shard's sheet files are summed also changes bytes (3 of 21 with it reversed); it follows the file names, so it was the same in both runs.
+
+So the new bundle is on two flattenings: the 145 groups on GRS80, the other tiles of orders 13 to 15 on WGS84 (a difference far below the tiles' 12 bit steps in position).
+
+Published: `dorayaki/nagasaki-equat-2026-12-24/nagasaki.equat` on Source Cooperative (size and multipart ETag equal to the local file, first, middle and last 4 MiB equal, range requests and CORS `*`; the viewer draws it at three zooms). The bundle of 2026-12-23 is left as it was. The site's Nagasaki (EqualTiles) entry reads the new one (it read the 2026-12-20 PMTiles before).
