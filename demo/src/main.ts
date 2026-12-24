@@ -757,7 +757,7 @@ map.on("load", () => {
           (t) => tileIntersects(t, view, tiles.point));
       }
       // A finer tile over a cover tile that is drawn replaces it (E065): the layer keeps the pairs for the looks to come.
-      layer.setTiles(loaded.map((t) => ({ tile: t.tile, packed: t.packed, ...(t.classes ? { classes: t.classes } : {}), ...(t.inferred ? { inferred: t.inferred } : {}), levels: t.levels,
+      layer.setTiles(loaded.map((t) => ({ tile: t.tile, packed: t.packed, ...((t.classCodes ?? t.classes) ? { classes: (t.classCodes ?? t.classes)! } : {}), ...(t.inferred ? { inferred: t.inferred } : {}), levels: t.levels,
         ...(coverOn && coverShown && t.tile.z > coverZoom ? { replaces: [{ z: coverZoom, x: t.tile.x >> (t.tile.z - coverZoom), y: t.tile.y >> (t.tile.z - coverZoom) }] } : {}) })));
       // The tiles keep their data: the cache may hand one over again after the layer has freed its buffers (E055).
       void ensureClasses();

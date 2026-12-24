@@ -26,15 +26,37 @@ export function isEquatUrl(url: string): boolean {
 
 /** Points along each side of a rectangle sampled to find its face coordinates' range (a rectangle is curved in them). */
 const SAMPLES = 8;
+/** How often a cell on a face boundary is split in four: 2^-7 of a grid cell, under 0.1 % of a view. */
+const SPLIT_DEPTH = 7;
 
-/** Per face, the range of face coordinates the rectangle reaches. */
-function faceRanges([w, s, e, n]: LngLatBoundsArray): Map<number, [number, number, number, number]> {
+/**
+ * Per face, the range of face coordinates the rectangle reaches. A grid of samples, and every cell whose corners are not all on one face
+ * is split again, so the strip along a face's edge is found (a rectangle over the 0 meridian at London lost 9.5 to 12 % of it with the
+ * grid alone: review B, F4).
+ */
+export function faceRanges([w, s, e, n]: LngLatBoundsArray): Map<number, [number, number, number, number]> {
   const out = new Map<number, [number, number, number, number]>();
-  for (let i = 0; i <= SAMPLES; i++) for (let j = 0; j <= SAMPLES; j++) {
-    const p = lonLatToXYF(w + ((e - w) * i) / SAMPLES, s + ((n - s) * j) / SAMPLES);
+  const at = (lng: number, lat: number): number => {
+    const p = lonLatToXYF(lng, lat);
     const r = out.get(p.face);
     if (!r) out.set(p.face, [p.x, p.y, p.x, p.y]);
     else { r[0] = Math.min(r[0], p.x); r[1] = Math.min(r[1], p.y); r[2] = Math.max(r[2], p.x); r[3] = Math.max(r[3], p.y); }
+    return p.face;
+  };
+  const split = (x0: number, y0: number, x1: number, y1: number, faces: [number, number, number, number], depth: number): void => {
+    if (depth >= SPLIT_DEPTH || (faces[0] === faces[1] && faces[1] === faces[2] && faces[2] === faces[3])) return;
+    const xm = (x0 + x1) / 2, ym = (y0 + y1) / 2;
+    const fm = at(xm, ym), fb = at(xm, y0), ft = at(xm, y1), fl = at(x0, ym), fr = at(x1, ym);
+    split(x0, y0, xm, ym, [faces[0], fb, fl, fm], depth + 1);
+    split(xm, y0, x1, ym, [fb, faces[1], fm, fr], depth + 1);
+    split(x0, ym, xm, y1, [fl, fm, faces[2], ft], depth + 1);
+    split(xm, ym, x1, y1, [fm, fr, ft, faces[3]], depth + 1);
+  };
+  const lng = (i: number): number => w + ((e - w) * i) / SAMPLES, lat = (j: number): number => s + ((n - s) * j) / SAMPLES;
+  const grid: number[][] = [];
+  for (let i = 0; i <= SAMPLES; i++) { grid.push([]); for (let j = 0; j <= SAMPLES; j++) grid[i]!.push(at(lng(i), lat(j))); }
+  for (let i = 0; i < SAMPLES; i++) for (let j = 0; j < SAMPLES; j++) {
+    split(lng(i), lat(j), lng(i + 1), lat(j + 1), [grid[i]![j]!, grid[i + 1]![j]!, grid[i]![j + 1]!, grid[i + 1]![j + 1]!], 0);
   }
   return out;
 }
