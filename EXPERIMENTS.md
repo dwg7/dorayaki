@@ -4864,4 +4864,4 @@ Measured:
 
 So the new bundle is on two flattenings: the 145 groups on GRS80, the other tiles of orders 13 to 15 on WGS84 (a difference far below the tiles' 12 bit steps in position).
 
-Published: `dorayaki/nagasaki-equat-2026-12-24/nagasaki.equat` on Source Cooperative (size and multipart ETag equal to the local file, first, middle and last 4 MiB equal, range requests and CORS `*`; the viewer draws it at three zooms). The bundle of 2026-12-23 is left as it was. The site does not list the new one yet.
+Published: `dorayaki/nagasaki-equat-2026-12-24/nagasaki.equat` on Source Cooperative (size and multipart ETag equal to the local file, first, middle and last 4 MiB equal, range requests and CORS `*`; the viewer draws it at three zooms). The bundle of 2026-12-23 is left as it was. The site's Nagasaki (EqualTiles) entry reads the new one (it read the 2026-12-20 PMTiles before).
