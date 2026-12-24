@@ -24,8 +24,9 @@
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { cameraModel, effectiveZoom, mercator, visibleBounds, type View } from "michiyuki";
+import { cameraModel, effectiveZoom, mercator, type View } from "michiyuki";
 import { selectBudgetedTiles } from "../demo/src/mixed-selection.js";
+import { reachOf, viewBounds } from "../demo/src/view-bounds.js";
 import { groundOf } from "michiyuki";
 import { buildTimeline, cameraOfMapView, mapViewOf, parseShotScript, sampleTimeline } from "michiyuki";
 import { lintTimeline } from "michiyuki";
@@ -91,6 +92,8 @@ const timeline = buildTimeline(script.shots, start, H, useGround ? ground : unde
 // Deadlines: the first time each tile is wanted.
 const deadline = new Map<string, { t: number; shot: number }>();
 const wantedPerSample: number[] = [];
+// The data-edge check looks as far as the selection does, at the highest frame of the tour (lintTimeline takes one distance).
+let reach = 0;
 for (let t = 0; t <= timeline.duration + 1e-9; t += dt) {
   const { camera, index } = sampleTimeline(timeline, t);
   const v = mapViewOf(camera, H);
@@ -105,7 +108,8 @@ for (let t = 0; t <= timeline.duration + 1e-9; t += dt) {
       return groundAtZoom(lng, lat, Math.min(v.zoom, effectiveZoom(c, [(X - c.mx) * c.K, -(Y - c.my) * c.K, view.centreZ])));
     };
   }
-  const want = selectBudgetedTiles(tiles, visibleBounds(view), view, {
+  reach = Math.max(reach, reachOf(view));
+  const want = selectBudgetedTiles(tiles, viewBounds(view), view, {
     maxBytes: budgetMB * 1e6, maxSplats: budgetSplats, knownBytes: (x) => sizes.get(key(x)), priorBytes: (z) => meanByZoom.get(z) ?? 1e6,
   });
   wantedPerSample.push(want.length);
@@ -169,7 +173,7 @@ const hasData = (lng: number, lat: number): boolean => {
 };
 // Sea: the finest DEM at or below 0.5 m above sea level (E042's land rule). Water has no splats, so it is not missing data.
 const isSea = (lng: number, lat: number): boolean => { const g = groundAtZoom(lng, lat, 17); return g !== null && g + dem.shiftM <= 0.5; };
-const lint = lintTimeline(timeline, { width: W, height: H, ground: useGround ? groundAtZoom : () => 0, hasData, ...(useGround ? { isSea } : {}) });
+const lint = lintTimeline(timeline, { width: W, height: H, ground: useGround ? groundAtZoom : () => 0, hasData, maxDistance: reach, ...(useGround ? { isSea } : {}) });
 const f1 = (x: number | null): string => (x === null ? "-" : x.toFixed(1));
 console.log(`clearance and data edge (every 0.1 s, ground: ${useGround ? "terrain (D32)" : "flat 0 m"}):`);
 for (const s of lint.shots) {

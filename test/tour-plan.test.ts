@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { cameraOfMapView, parseShotScript } from "michiyuki";
 import { keptTiles, nextRequests, planTour, waitBeforePlaying, type TourNeed } from "../demo/src/tour-plan.js";
+import { boundsIndex } from "../demo/src/tile-index.js";
 import type { TileAddress } from "../src/tile-geometry.js";
 
 const need = (key: string, t: number, bytes: number, until = t): TourNeed => {
@@ -104,4 +106,13 @@ test("E043 the route scheduler against the streamer's cache: each tile of a long
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(loads.size, 200, "every tile fetched");
   assert.equal(Math.max(...loads.values()), 1, "and fetched once");
+});
+
+test("planTour from far above (nagasaki-all's opening, about 119 km up) still wants tiles", () => {
+  const script = parseShotScript(JSON.parse(readFileSync("demo/shots/nagasaki-all.json", "utf8")));
+  const height = 800, width = 1280;
+  const start = cameraOfMapView({ lng: 129.6, lat: 33.0, zoom: 9, pitch: 45, bearing: 0 }, height);
+  const bounds = boundsIndex([128.1, 31.9, 130.4, 34.8], 6, 17);
+  const needs = planTour([script.shots[0]!], start, { candidates: bounds, width, height, maxBytes: 40e6, maxSplats: 4e6, knownBytes: () => undefined, priorBytes: () => 1e6 });
+  assert.ok(needs.some((n) => n.t === 0), "the first view has tiles");
 });

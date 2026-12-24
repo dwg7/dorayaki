@@ -45,7 +45,8 @@ import { mountPlacePanel } from "./place-panel.js";
 import { placeById, tilesetUrls } from "./places.js";
 import { ChurnLedger } from "./churn.js";
 import { selectBudgetedTiles, selectMixedTiles, finestCut } from "./mixed-selection.js";
-import { visibleBounds, type View } from "michiyuki";
+import type { View } from "michiyuki";
+import { viewBounds } from "./view-bounds.js";
 import type { LngLatBoundsArray } from "./tile-view.js";
 
 function tileToLngLat(t: TileAddress, x: number, y: number): [number, number] {
@@ -752,7 +753,7 @@ map.on("load", () => {
       loaded = [...set.map((x) => x.data), ...cover.map((x) => x.data)];
       for (const t of loaded) e050.shown.add(sizeKey(t.tile));
       if (churn) {
-        const view = visibleBounds(currentView());
+        const view = viewBounds(currentView());
         churn.set(performance.now(), loaded.map((t) => ({ tile: t.tile, bytes: t.byteLength, splats: t.count })), chosenFor.camera, chosenFor.cause,
           (t) => tileIntersects(t, view, tiles.point));
       }
@@ -793,7 +794,7 @@ map.on("load", () => {
     let bounds: LngLatBoundsArray = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
     // E039: with the ground known, also the near ground the screen's bottom shows over high ground (visibleBounds).
     if (groundOfView.groundAt) {
-      const v = visibleBounds(currentView());
+      const v = viewBounds(currentView());
       bounds = [Math.min(bounds[0], v[0]), Math.min(bounds[1], v[1]), Math.max(bounds[2], v[2]), Math.max(bounds[3], v[3])];
     }
     if (streamer.update(lod > 0 ? lod : map.getZoom(), bounds, [c.lng, c.lat])) {
@@ -822,7 +823,7 @@ map.on("load", () => {
     const parse = (k: string): TileAddress => { const [z, x, y] = k.split("/").map(Number); return { z: z!, x: x!, y: y! }; };
     setInterval(() => {
       const view = currentView();
-      const want = selectBudgetedTiles(tiles, visibleBounds(view), view, { maxBytes: curBytes(), maxSplats: curSplats(), knownBytes, priorBytes: guessTileBytes });
+      const want = selectBudgetedTiles(tiles, viewBounds(view), view, { maxBytes: curBytes(), maxSplats: curSplats(), knownBytes, priorBytes: guessTileBytes });
       const held = new Set(loaded.map((t) => sizeKey(t.tile)));
       const heldTiles = [...held].map(parse);
       let all = 0, target = 0, any = 0, missingBytes = 0;
@@ -854,7 +855,7 @@ map.on("load", () => {
     const canvas = map.getCanvas();
     for (const v of views) {
       const view: View = { lng: v.center[0], lat: v.center[1], zoom: v.zoom, bearing: v.bearing, pitch: v.pitch, width: canvas.clientWidth, height: canvas.clientHeight, centreZ: v.elevation ?? map.getCenterElevation(), ...groundOfView };
-      streamer.prefetch(selectBudgetedTiles(tiles, visibleBounds(view), view, { maxBytes: curBytes(), maxSplats: curSplats(), knownBytes, priorBytes: guessTileBytes }), max);
+      streamer.prefetch(selectBudgetedTiles(tiles, viewBounds(view), view, { maxBytes: curBytes(), maxSplats: curSplats(), knownBytes, priorBytes: guessTileBytes }), max);
     }
   };
   if (RENDER && shotsParam) {
@@ -865,7 +866,7 @@ map.on("load", () => {
       void Promise.all([fetch(url).then((r) => r.json()), fetch(RENDER).then((r) => r.json())]).then(async ([s, plan]) => {
         const status = (text: string): void => { document.title = text; (window as { renderStatus?: string }).renderStatus = text; };
         // For checking a frame afterwards: the tiles the layer holds and the view the selection saw.
-        Object.assign(window, { renderDebug: () => ({ held: loaded.map((t) => `${t.tile.z}/${t.tile.x}/${t.tile.y}`), view: currentView(), bounds: map.getBounds().toArray(), vb: visibleBounds(currentView()), hasGround: !!groundOfView.groundAt, progress, settled, tilesLoaded: map.areTilesLoaded() }) });
+        Object.assign(window, { renderDebug: () => ({ held: loaded.map((t) => `${t.tile.z}/${t.tile.x}/${t.tile.y}`), view: currentView(), bounds: map.getBounds().toArray(), vb: viewBounds(currentView()), hasGround: !!groundOfView.groundAt, progress, settled, tilesLoaded: map.areTilesLoaded() }) });
         const result = await renderFrames(map, parseShotScript(s), plan as RenderPlan, { ...(terrain > 0 ? { groundAt: ground } : {}), settled: () => settled, post, onStatus: status, hide: (h: boolean) => { if (map.getLayer("surfels")) map.setLayoutProperty("surfels", "visibility", h ? "none" : "visible"); }, ...(mixed ? { ahead: (views: readonly MapView[]) => prefetchViews(views, 12) } : {}), ...(mixed && flag("hold", tileset) === "1" ? { hold: {
           release: () => { heldTiles = undefined; seenSelections.length = 0; refresh("hold"); },
           record: () => { seenSelections.push([...streamer.selection()]); },
