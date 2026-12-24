@@ -155,7 +155,7 @@ first rule, 9 m per zoom below 15 capped at 40 m, was tuned by eye at Kawazu: NO
 ### The ground (D32)
 
 One function, `groundOf` ([michiyuki](https://github.com/dwg7/michiyuki)'s `ground.ts`): the terrain where the map has it (`queryTerrainElevation`), 0 m where it has none, unknown where
-its tile has not arrived. The tile selection, the tour's fetch plan, the shot player, the frame renderer and the camera clearance all
+its tile has not arrived (MapLibre's `queryTerrainElevation` itself gives 0 there, so `demo/src/loaded-ground.ts` asks for the DEM's state; a tour planned on unknown ground is planned again as the terrain arrives). The tile selection, the tour's fetch plan, the shot player, the frame renderer and the camera clearance all
 read it. The tile selection follows the screen's bottom rays down to it plus `CANOPY_M` (85 m, `?canopy=<metres>`): the highest data
 above the terrain E042 measured is 83 m.
 

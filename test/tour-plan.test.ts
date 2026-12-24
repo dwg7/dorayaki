@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { cameraOfMapView, parseShotScript } from "michiyuki";
-import { keptTiles, nextRequests, planTour, waitBeforePlaying, type TourNeed } from "../demo/src/tour-plan.js";
+import { keptTiles, mergeNeeds, nextRequests, planTour, waitBeforePlaying, type TourNeed } from "../demo/src/tour-plan.js";
 import { boundsIndex } from "../demo/src/tile-index.js";
 import type { TileAddress } from "../src/tile-geometry.js";
 
@@ -115,4 +115,9 @@ test("planTour from far above (nagasaki-all's opening, about 119 km up) still wa
   const bounds = boundsIndex([128.1, 31.9, 130.4, 34.8], 6, 17);
   const needs = planTour([script.shots[0]!], start, { candidates: bounds, width, height, maxBytes: 40e6, maxSplats: 4e6, knownBytes: () => undefined, priorBytes: () => 1e6 });
   assert.ok(needs.some((n) => n.t === 0), "the first view has tiles");
+});
+
+test("mergeNeeds: each tile once, earliest first and latest last, in deadline order", () => {
+  const merged = mergeNeeds([need("17/0/0", 0, 1, 2), need("17/1/0", 5, 1, 6)], [need("17/1/0", 3, 1, 9), need("17/2/0", 1, 1, 1)]);
+  assert.deepEqual(merged.map((n) => [n.key, n.t, n.until]), [["17/0/0", 0, 2], ["17/2/0", 1, 1], ["17/1/0", 3, 9]]);
 });

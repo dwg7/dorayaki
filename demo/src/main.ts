@@ -2,7 +2,7 @@
  * Demo entry point: wires loading -> decoding -> custom layer.
  */
 import { tourCaption } from "./tour-caption.js";
-import { Map as MapLibreMap, NavigationControl, setWorkerUrl, type ExpressionSpecification, type FilterSpecification, type SymbolLayerSpecification, addProtocol } from "maplibre-gl";
+import { LngLat, Map as MapLibreMap, NavigationControl, setWorkerUrl, type ExpressionSpecification, type FilterSpecification, type SymbolLayerSpecification, addProtocol } from "maplibre-gl";
 
 import { packSurfelTile } from "./decode-tile.js";
 import type { PackedBlock } from "../../src/surfel-block.js";
@@ -27,7 +27,8 @@ import { recolorRouteShield } from "./route-shield.js";
 import { renderFrames, type RenderPlan } from "./frame-render.js";
 import { cameraOfMapView, parseShotScript, playShots, scriptDuration, timelineOnMap, tourTrack, type GroundAt, type MapView, type TourHandle } from "michiyuki";
 import { TileControl, TrackLayer } from "michiyuki/maplibre";
-import { keptTiles, nextRequests, planTour, waitBeforePlaying } from "./tour-plan.js";
+import { countingGround } from "./loaded-ground.js";
+import { keptTiles, mergeNeeds, nextRequests, planTour, waitBeforePlaying } from "./tour-plan.js";
 import { isShotControlEvent, ShotControl } from "michiyuki";
 import { buildSliders } from "./controls.js";
 import { changedParams } from "./tune-params.js";
@@ -47,6 +48,7 @@ import { ChurnLedger } from "./churn.js";
 import { selectBudgetedTiles, selectMixedTiles, finestCut } from "./mixed-selection.js";
 import type { View } from "michiyuki";
 import { viewBounds } from "./view-bounds.js";
+import { loadedGround, type TerrainMap } from "./loaded-ground.js";
 import type { LngLatBoundsArray } from "./tile-view.js";
 
 function tileToLngLat(t: TileAddress, x: number, y: number): [number, number] {
@@ -448,7 +450,7 @@ map.on("load", () => {
   // Debug (`?terrain=1`): MapLibre terrain from stars' Terrarium DEM, to see how the custom layer behaves with it.
   const terrain = Number(flag("terrain", tileset));
   /** D32: the ground every consumer reads (ground.ts): the terrain where the map has it, 0 m where it has none, null where its tile is not here yet. */
-  const ground = groundOf(map);
+  const ground = groundOf(loadedGround(map as unknown as TerrainMap, (lng, lat) => new LngLat(lng, lat)));
   if (terrain > 0) {
     // The DEM is lowered by `?terrainshift=` metres (default 2): it differs from the point cloud's ground by
     // -0.9 to +0.7 m (5 to 95 %, up to +2.4 m) in the Kawazu area (E010), and where it lies above the ground it
@@ -891,15 +893,36 @@ map.on("load", () => {
         // order, wait before playing until the measured rate can deliver them in time (at most 30 s), keep them while the tour plays.
         const routeAware = mixed && flag("route", tileset) !== "0";
         let scheduler: ReturnType<typeof setInterval> | undefined;
-        const endRoute = (): void => { if (scheduler) clearInterval(scheduler); scheduler = undefined; streamer.protect([]); };
+        let stopReplanning: (() => void) | undefined;
+        const endRoute = (): void => { stopReplanning?.(); if (scheduler) clearInterval(scheduler); scheduler = undefined; streamer.protect([]); };
         const play = (): void => {
           if (!routeAware) { start(); return; }
           const c = map.getCenter(), canvas = map.getCanvas();
-          const needs = planTour(script.shots, cameraOfMapView({ lng: c.lng, lat: c.lat, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(), ...(terrain > 0 ? { elevation: map.getCenterElevation() } : {}) }, canvas.clientHeight), {
-            candidates: tiles, width: canvas.clientWidth, height: canvas.clientHeight, maxBytes: budgetMB * 1e6, maxSplats: budgetSplats,
-            knownBytes, priorBytes: guessTileBytes, ...(terrain > 0 ? { groundAt: ground } : {}), ...(groundOfView.canopy ? { canopy: groundOfView.canopy } : {}),
+          const startState = cameraOfMapView({ lng: c.lng, lat: c.lat, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(), ...(terrain > 0 ? { elevation: map.getCenterElevation() } : {}) }, canvas.clientHeight);
+          // The ground of the route may not have loaded when it is planned (D32: unknown, the plan takes the script's own height): when
+          // terrain arrives, plan again, all of it while waiting and the next 30 s while playing.
+          const counted = terrain > 0 ? countingGround(ground) : undefined;
+          const plan = (from?: number, to?: number): ReturnType<typeof planTour> => planTour(script.shots, startState, {
+            ...(from !== undefined ? { from, to: to! } : {}), candidates: tiles, width: canvas.clientWidth, height: canvas.clientHeight, maxBytes: budgetMB * 1e6, maxSplats: budgetSplats,
+            knownBytes, priorBytes: guessTileBytes, ...(counted ? { groundAt: counted.ground } : {}), ...(groundOfView.canopy ? { canopy: groundOfView.canopy } : {}),
             ...(coverOn ? { coverZoom } : {}), // E066c: the cover of the whole route is asked for first and kept
           });
+          let needs = plan();
+          let unknownBefore = counted?.unknown() ?? 0;
+          let terrainArrived = false, plannedAt = performance.now();
+          const onTerrain = (e: { sourceId?: string; tile?: unknown }): void => { if (e.sourceId === "dem" && e.tile) terrainArrived = true; };
+          if (unknownBefore > 0) map.on("sourcedata", onTerrain);
+          const replan = (tourTime: number | undefined): void => {
+            if (!terrainArrived || performance.now() - plannedAt < (tourTime === undefined ? 1000 : 5000)) return;
+            terrainArrived = false;
+            plannedAt = performance.now();
+            const seen = counted!.unknown();
+            if (tourTime === undefined) needs = plan();
+            else needs = mergeNeeds(needs, plan(tourTime, tourTime + 30));
+            unknownBefore = counted!.unknown() - seen;
+            if (tourTime === undefined && unknownBefore === 0) map.off("sourcedata", onTerrain);
+          };
+          stopReplanning = () => map.off("sourcedata", onTerrain);
           e028.plan = { tiles: needs.length, bytes: needs.reduce((n, x) => n + x.bytes, 0) };
           streamer.protect(keptTiles(needs, 0, 120e6));
           const t0 = performance.now();
@@ -910,6 +933,7 @@ map.on("load", () => {
             const now = performance.now();
             // The tour's own clock (the player's media time: it follows the rate, pauses and seeks).
             const tourTime = tourStart === undefined ? 0 : stop?.time() ?? time;
+            replan(tourStart === undefined ? undefined : tourTime);
             streamer.request(nextRequests(needs, tourTime, (k) => streamer.state(k), Math.max(0, 6 - streamer.inflightCount), 120e6).map((n) => n.tile));
             streamer.protect(keptTiles(needs, tourTime, 120e6)); // only the tiles around the camera (a long tour's whole plan fills the streamer)
             if (tourStart !== undefined) return;
