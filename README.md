@@ -9,14 +9,15 @@ An experiment, not a standard. [日本語の要約は下](#日本語)
 WebGL2). The entry page lists the places; each opens in the viewer.
 
 - **[Nagasaki prefecture](https://dwg7.unopengis.org/dorayaki/viewer.html?fixture=nagasaki)**,
-  a tileset that grows stage by stage: 4,669 sheets of Open Nagasaki's airborne
-  laser points (Sasebo, Nagasaki city, Isahaya, Shimabara, Hirado and more),
-  color-matched across surveys, with a camera tour past the Sasebo and Oshima
-  shipyards (Tour, then Play).
+  all 7,997 sheets of Open Nagasaki's airborne laser points, color-matched across
+  surveys, with camera tours: thirteen shipyards from Fukahori to Sasebo (Tour,
+  then Play), and from the entry page Unzen and the whole prefecture. The same
+  sheets are also published
+  [on EqualTiles](https://dwg7.unopengis.org/dorayaki/viewer.html?fixture=nagasaki-equaltiles-a).
 - **[Ueno to Akihabara](https://dwg7.unopengis.org/dorayaki/viewer.html?fixture=ueno-akiba)**
   from Tokyo's 23-ward airborne point cloud, and
   **[a movie over it](https://dwg7.unopengis.org/dorayaki/viewer.html?fixture=ueno-akiba&shots=radio-department)**
-  (92 s, the radio department tour: a dive, a run along Chuo-dori, the radio
+  (95 s, the radio department tour: a dive, a run along Chuo-dori, the radio
   buildings seen sideways). Add `&path=1` to see its path as the rails of a roller coaster.
 - Beyond Japan: [Rotterdam](https://dwg7.unopengis.org/dorayaki/viewer.html?fixture=ahn-37hn1),
   [Hong Kong Central](https://dwg7.unopengis.org/dorayaki/viewer.html?fixture=hk-central) and
@@ -85,10 +86,9 @@ scales, a rotation and a color. Here it is quantized into **12 bytes**
   times at Kawazu's, because they keep splats (occupied cells), not points;
   the individual points are given up. See
   [documents/datasets.md](documents/datasets.md).
-- **A whole prefecture, growing.** The Nagasaki tileset is built in stages by
-  the same recipe (`build:tiled`, `produce:opennagasaki`; stage 4: 4,669
-  sheets, 61,542 tiles at z6 to z17), colors matched across surveys, served
-  from stars (Martin on a Raspberry Pi). See [documents/datasets.md](documents/datasets.md)
+- **A whole prefecture.** The Nagasaki tileset was built in stages by the same
+  recipe (`build:tiled`, `produce:opennagasaki`) and covers all 7,997 sheets
+  (110,114 tiles at z6 to z17), colors matched across surveys, served from stars (Martin on a Raspberry Pi). See [documents/datasets.md](documents/datasets.md)
   and [documents/operations.md](documents/operations.md).
 - **Other countries and other kinds of data.** Rotterdam (AHN5, colored from
   aerial photos), Hong Kong Central (a LiDAR sheet colored by class), Bern
@@ -147,7 +147,7 @@ Please read this before depending on anything here.
   chosen for the experiment (`0xD2` and `0xD3`, for inferred splats, are only proposed). The upstream MapLibre Tile implementation is
   unmodified.
 - **Real datasets, mostly small.** Numazu (one mesh), Kawazu (nine meshes,
-  1.08 km2), Sasebo (32 sheets), the growing Nagasaki prefecture tileset,
+  1.08 km2), Sasebo (32 sheets), the Nagasaki prefecture tileset,
   Ueno to Akihabara (27 survey meshes, about 1.2 x 2.7 km), and one map
   sheet each of Rotterdam, Hong Kong and Bern. The colors of Hong Kong are
   placeholders by class; Bern's come from a photograph a year younger than
@@ -228,10 +228,10 @@ package [michiyuki](https://github.com/dwg7/michiyuki), installed from a Git tag
 同じ点を 3D Tiles の点タイルで持つより、佐世保の密度で 1.5〜3 倍、河津で 45〜85 倍
 小さくなります(点そのものは保持しません)。表示範囲のタイルだけを読み込みます。
 サイズの県全体への換算は、これらからの外挿です。
-長崎県のタイルセットは段階的に育てています(いまは第4段階: オープンナガサキの 4,669 図郭、
-ズーム 6〜17、事業ごとの色の違いを揃えたもの)。佐世保の造船所と大島の造船所を巡る
-カメラツアーがあります(Tour から Play)。東京都の区部点群(2024年)から作った上野〜秋葉原もあり、
-その上空を飛ぶムービー(92 秒、ラジオデパート)を再生できます。ロッテルダム、香港、ベルンは
+長崎県のタイルセットは県全域です(オープンナガサキの 7,997 図郭、ズーム 6〜17、事業ごとの
+色の違いを揃えたもの)。深堀から佐世保まで 13 の造船所を巡るツアー(Tour から Play)と、
+トップページから雲仙と県全域のツアーがあります。東京都の区部点群(2024年)から作った上野〜秋葉原もあり、
+その上空を飛ぶムービー(95 秒、ラジオデパート)を再生できます。ロッテルダム、香港、ベルンは
 それぞれ 1 図郭です。ニューヨークのミッドタウン(9 タイル)は、Web メルカトルのタイルと
 EqualTiles(等面積の HEALPix タイル)の両方で載せた実験を公開しています。カメラは別のパッケージ [michiyuki](https://github.com/dwg7/michiyuki)
 で、ツアーは再生前に速度・加速度・旋回・地面との間隔を検査します。タイルの到着が遅いときに
@@ -240,4 +240,6 @@ EqualTiles(等面積の HEALPix タイル)の両方で載せた実験を公開�
 
 ## License
 
-CC0 1.0 Universal. See `LICENSE`.
+CC0 1.0 Universal. See `LICENSE`. One exception: `src/equaltiles/healpix.ts` is copied from
+[EqualTiles](https://github.com/kenjiyoshidahome2026-bit/equaltiles) (MIT License, © 2026 Kenji Yoshida; see
+`src/equaltiles/LICENSE.equaltiles`). The built viewer carries that notice.

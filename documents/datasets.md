@@ -1,6 +1,6 @@
 # Datasets: Numazu, Kawazu, Sasebo and Open Nagasaki, with size and scale
 
-The tilesets built from real data, where they are hosted, and what they cost. Hosted on stars (Martin): `dorayaki-numazu` (version 6, `?v=20261127a`), `dorayaki-kawazu` (`?v=20261122a`), `dorayaki-sasebo` (32 sheets, production recipe D21 + D24, `?v=20261128a`; historical once the prefecture tileset covers it), `dorayaki-nagasaki` (the growing prefecture tileset, D26: stage 4 since 2026-12-05: stage 3b (01JE, Nagayo, Nagasaki city, Togitsu, Isahaya-Omura, the split sheets the download index hides) with the rest of Higashisonogi, Saikai and Sasebo, Shimabara and Hirado-Matsuura, 4,669 sheets, color-matched and with the E051 sheet offsets, z6 to z17; since 2026-12-08 without the no-color sea points, `?v=20261208a`). The sections below were separate documents until 2026-11-27 and keep their dates.
+The tilesets built from real data, where they are hosted, and what they cost. Hosted on stars (Martin): `dorayaki-numazu` (version 6, `?v=20261127a`), `dorayaki-kawazu` (`?v=20261122a`), `dorayaki-sasebo` (32 sheets, production recipe D21 + D24, `?v=20261128a`; historical once the prefecture tileset covers it), `dorayaki-nagasaki` (the whole prefecture since 2026-12-17: 7,997 sheets, color-matched and with the E051 sheet offsets, z6 to z17, `?v=20261217a`; the earlier stages, D26, are recorded below). The sections below were separate documents until 2026-11-27 and keep their dates.
 
 Commands named in the older sections below that are no longer in package.json (`build:tileset`, `merge:tilesets`, `demo:numazu`, `measure:*` other than `measure:codec` and `measure:quality`, `prototype:tile-scatter`, `compare:tile-build`) and `DORAYAKI_BLOCK_VERSION` were removed on 2026-11-27 (compaction, [decisions.md](decisions.md)); they are in Git at the tag `pre-compaction-2026-11-27`. Their results are in EXPERIMENTS.md.
 
@@ -166,7 +166,7 @@ to 6,935,498 splats.
 Procedure as for Numazu ([datasets.md](datasets.md); NOTES.md): the owner
 authenticates (Cloudflare Access opens a browser window; use a long
 `ConnectTimeout`, the first attempt on 2026-11-16 timed out at 180 s), read-only
-check, `scp` to a hidden name in `/home/stars/data/`, size and SHA-256 compared on
+check, `scp` to a hidden name in the server's data directory, size and SHA-256 compared on
 the host, `mv -n` into place; Martin registers a new file within seconds.
 
 History (stars holds only one Kawazu archive):
@@ -880,7 +880,7 @@ hfu chose to rebuild 01JE's z17 under the current recipe together with the Nagas
   views only.
 
 Hosting (hfu said to upload it): stars checked first (the 18.1 GB 01JE archive, no temporary file; that archive is kept locally as
-`/Volumes/dorayaki/archive/pmtiles/dorayaki-nagasaki-01je-172.pmtiles`). Uploaded over the LAN (`stars.local`, about 26 MB/s: 18 min,
+`/Volumes/dorayaki/archive/pmtiles/dorayaki-nagasaki-01je-172.pmtiles`). Uploaded over the LAN (about 26 MB/s: 18 min,
 against about 2 MB/s through the Cloudflare tunnel) as `.dorayaki-nagasaki.pmtiles.new.d27a`; size and SHA-256 equal on the host; `rm`,
 8 s, `mv -n` at 19:07. Checked: TileJSON with `?v=20261130a` (zoom 6 to 17, the new bounds) and tiles at z6, z10, z13, z15 and z17
 (one on the Nagayo / Nagasaki city line) byte-identical to the local files. The demo and the site pin `?v=20261130a`.
@@ -979,7 +979,7 @@ of stage 3b: 4,669 sheets. A new work area `nagasaki-s5` started as a copy-on-wr
   color above 3 m (some hillsides, e.g. 01KE5824), and the color table and E051 statistics, which still include the white points.
   Rollback copy: `data/d27/slim/dorayaki-nagasaki.pmtiles`.
 
-#### The whole prefecture: preparation (2026-12-13 to 14; not built yet, nothing uploaded)
+#### The whole prefecture: preparation (2026-12-13 to 14, written before the build)
 
 Goal (hfu, 2026-12-13): all of Nagasaki. 3,328 sheets more than stage 4: Goto, Shinkamigoto and Tsushima (2,989) and Iki (339),
 7,997 in all, in a new work area `nagasaki-full` on a second 2 TB disk. The stage 4 shards (from the work area of the served archive,

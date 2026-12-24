@@ -217,7 +217,7 @@ The per-voxel Gaussians and the placement and tile split still use ordinary
 JavaScript objects, so very large voxel counts (tens of millions) would need
 a tile-by-tile fit. That is now the tile-aligned build (`build:tiled`, E022,
 documents/build.md): it builds one z17 tile at a time from its own points, in parallel, and was used for the
-Kawazu grid and for Sasebo (32 sheets, 201 million points). `build:tileset` remains for one mesh or a few.
+Kawazu grid and for Sasebo (32 sheets, 201 million points).
 
 ### Virtual Shizuoka data
 
@@ -400,7 +400,7 @@ statistics of its class (Reinhard's transfer in Lab; classes with fewer than 1,0
 project's sheets and sheets missing from the table are left as they are. The shard format is unchanged; only the colors written
 differ, so a work area must be built with one table throughout. Measurements and the choice among four corrections: EXPERIMENTS.md E033.
 
-## Sheet offsets and a regional field (E051, 2026-12-04; not in the served tiles)
+## Sheet offsets and a regional field (E051, 2026-12-04; in the served tiles since stage 4)
 
 A second correction on top of the project match, taken from the shards, so no LAS is read again. `scripts/color-seams/` computes
 per-sheet Lab offsets for ground, middle and raised points from the colors across sheet edges (`p0.py`, `p1.py`) and a smooth
