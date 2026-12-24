@@ -3,7 +3,7 @@
 #
 #   REMOTE=<ssh host> REMOTE_DIR=<directory> upload-archive.sh check  <name>                      files and free space, read only
 #   ...                                       upload-archive.sh upload <file> <name> <tag>        to .<name>.pmtiles.new.<tag>, size and SHA-256 compared
-#   ...                                       upload-archive.sh swap   <name> <tag> <rollback copy of what is served now>
+#   ...                                       upload-archive.sh swap   <name> <tag> <rollback copy of what is served now> <the file uploaded>
 #
 # The host's own address and directory are not kept in the repository. SSH and SCP can be replaced for tests.
 set -euo pipefail
@@ -22,20 +22,20 @@ case "$cmd" in
     tmp="$REMOTE_DIR/.$name.pmtiles.new.$tag"
     want=$(size_of "$file"); sum=$(shasum -a 256 "$file" | cut -d' ' -f1)
     echo "$(date '+%F %T') upload start: $want B, SHA-256 $sum"
-    $SCP "$file" "$REMOTE:$tmp"
+    $SCP "$file" "$REMOTE:$tmp" || { $SSH "$REMOTE" "rm -f '$tmp'"; echo "upload failed; the partial copy is removed" >&2; exit 1; }
     echo "$(date '+%F %T') upload done"
     got=$($SSH "$REMOTE" "stat -c %s '$tmp'; sha256sum '$tmp' | cut -d' ' -f1" | tr '\n' ' ')
-    [ "$got" = "$want $sum " ] || { echo "MISMATCH on the host: $got"; exit 1; }
+    [ "$got" = "$want $sum " ] || { $SSH "$REMOTE" "rm -f '$tmp'"; echo "MISMATCH on the host: $got; the copy is removed"; exit 1; }
     echo "$(date '+%F %T') the host's copy equals the local file; not yet served (swap)"
     ;;
   swap)
-    name=${2:?name}; tag=${3:?tag}; rollback=${4:?rollback copy}
+    name=${2:?name}; tag=${3:?tag}; rollback=${4:?rollback copy}; new=${5:?the file uploaded}
     tmp="$REMOTE_DIR/.$name.pmtiles.new.$tag"; live="$REMOTE_DIR/$name.pmtiles"
     old=$(size_of "$rollback")
-    # the served file is overwritten only if a local copy of the same bytes exists and the new one is there
-    r=$($SSH "$REMOTE" "sha256sum '$live' | cut -d' ' -f1; test -f '$tmp' && echo new-present")
+    # the served file is overwritten only if a local copy of the same bytes exists and the new one is there, whole
+    r=$($SSH "$REMOTE" "sha256sum '$live' | cut -d' ' -f1; sha256sum '$tmp' | cut -d' ' -f1")
     [ "$r" = "$(shasum -a 256 "$rollback" | cut -d' ' -f1)
-new-present" ] || { echo "refused: the rollback copy ($old B) is not what is served, or the upload is missing"; exit 1; }
+$(shasum -a 256 "$new" | cut -d' ' -f1)" ] || { echo "refused: the rollback copy ($old B) is not what is served, or the host's new file is not $new"; exit 1; }
     # one atomic rename over the served file: removing it first left readers 404 answers, which caches keep (NOTES.md 2026-12-06)
     $SSH "$REMOTE" "set -e; mv -f '$tmp' '$live'; test ! -e '$tmp'; ls -l '$live'"
     echo "$(date '+%F %T') swapped; verify with scripts/ops/verify-served.py, then pin a new ?v="

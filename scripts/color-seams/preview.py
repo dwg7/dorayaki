@@ -1,10 +1,8 @@
 """E051 previews: original | P1 sheet offsets | P1+P2 regional field at strength 0.3, 0.5, 0.7; points sampled from the shards."""
 import os, sys, math, json, numpy as np
 from multiprocessing import Pool
-sys.path.insert(0,'/Volumes/dorayaki/data/e051')
 from lib import *
 from PIL import Image, ImageDraw
-E='/Volumes/dorayaki/data/e051'
 offs=np.load(f'{E}/offsets.npy')
 # ---- P2 field: raised cells, corrected by P1, on 100 m cells
 c=np.load(f'{E}/cells.npz'); m=c['cls']==2

@@ -4,7 +4,8 @@
  * that tile must be built again, and its pieces of the lower zooms replaced; the lower zooms are gathered again from all pieces.
  * A tile's marker records the shard files it was built from (`sources`); a tile is stale when its shard directory now holds a file
  * that is not among them, or when a file it was built from is gone (a sheet scattered again without its points). Markers written before
- * `sources` existed fall back to modification times. No file access here.
+ * `sources` existed fall back to modification times. A sheet scattered again keeps its file names: the scatter job removes the markers of the
+ * tiles whose shards it changes (scripts/build-tiled.ts). No file access here.
  */
 
 /** Whether a built tile must be built again: its shard files are no longer the files it was built from. */
