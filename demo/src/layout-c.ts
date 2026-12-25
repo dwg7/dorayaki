@@ -7,7 +7,7 @@
  *
  * This module only moves the page's existing elements (they keep their ids, so main.ts is unchanged apart from where the tour
  * control is mounted) into a new shell. Items: Data (tilesets), Look (drawing), Tour (camera tour), Free (the camera by hand).
- * `?view=<item>` picks the first one. The tiles' state is not an item: michiyuki's TileControl on the map shows it.
+ * `?view=<item>` picks the first one. The tiles' state is not an item: the tachometer control on the map shows it.
  */
 
 export type ViewKey = "data" | "look" | "tour" | "free";

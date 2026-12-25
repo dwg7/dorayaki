@@ -87,9 +87,11 @@ for (const tileset of DEMO_TILESETS) {
 // 4. The viewer: demo/index.html with the stylesheet link, import map and module
 //    script replaced by inline CSS and JS.
 const css = readFileSync(join(MAPLIBRE_DIST, "maplibre-gl.css"), "utf8");
+const tachometerCss = readFileSync("node_modules/maplibre-gl-tile-tachometer-control/src/tile-tachometer.css", "utf8");
 let html = readFileSync("demo/index.html", "utf8");
 const swaps: Array<[RegExp, string]> = [
   [/\s*<link rel="stylesheet" href="\/node_modules\/maplibre-gl\/dist\/maplibre-gl\.css" \/>/, `\n    <style>${css}</style>`],
+  [/\s*<link rel="stylesheet" href="\/node_modules\/maplibre-gl-tile-tachometer-control\/src\/tile-tachometer\.css" \/>/, `\n    <style>${tachometerCss}</style>`],
   [/\s*<script type="importmap">[\s\S]*?<\/script>/, ""],
   [/<script type="module" src="\/demo\/build\/main\.js"><\/script>/, `<script type="module">${js}</script>`],
 ];
