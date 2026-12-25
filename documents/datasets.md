@@ -1053,7 +1053,8 @@ coordinates and boundaries on the authalic latitude (E089), read with range requ
 
 - `sasebo8-equat-2026-12-23/sasebo8.equat`: eight sheets of central Sasebo, 301 tiles, 168,375,448 B.
 - `nyc-midtown-equat-2026-12-23/nyc-midtown.equat`: the nine Midtown tiles, 235 tiles, 115,682,918 B. It takes the place of
-  `nyc-midtown-equaltiles/index.json` on the card of the same id; that bundle stays where it is.
+  `nyc-midtown-equaltiles/index.json` on the card of the same id. That bundle, with boundaries on the geodetic latitude, was
+  removed from Source Cooperative on 2026-12-25 (EqualTiles now allows only the authalic latitude); a private copy is kept.
 - `nagasaki-equat-2026-12-24/nagasaki.equat` (listed 2026-12-25, E092): the whole prefecture, 178,172 tiles, 107,852,456,147 B, returns under
   -30 m left out. It takes the place of `nagasaki-equaltiles-a-2026-12-20/index.json` on the card; that bundle and
   `nagasaki-equat-2026-12-23/` stay where they are.
