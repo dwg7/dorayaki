@@ -1,6 +1,6 @@
 /**
  * What is left of the panel's status figures: the tour control's waiting state (E029). The tile figures themselves
- * (loaded, drawn, waiting) are no longer this page's: michiyuki's TileControl on the map shows the tiles on their
+ * (loaded, drawn, waiting) are no longer this page's: the tachometer control on the map shows the tiles on their
  * way, and the streamer reports its count to it from main.ts.
  */
 

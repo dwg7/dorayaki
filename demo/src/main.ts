@@ -26,7 +26,8 @@ import { groundOf } from "michiyuki";
 import { recolorRouteShield } from "./route-shield.js";
 import { renderFrames, type RenderPlan } from "./frame-render.js";
 import { cameraOfMapView, parseShotScript, playShots, scriptDuration, timelineOnMap, tourTrack, type GroundAt, type MapView, type TourHandle } from "michiyuki";
-import { TileControl, TrackLayer } from "michiyuki/maplibre";
+import { TrackLayer } from "michiyuki/maplibre";
+import { TileTachometerControl } from "maplibre-gl-tile-tachometer-control";
 import { countingGround } from "./loaded-ground.js";
 import { keptTiles, mergeNeeds, nextRequests, planTour, waitBeforePlaying } from "./tour-plan.js";
 import { isShotControlEvent, ShotControl } from "michiyuki";
@@ -193,12 +194,11 @@ const map = new MapLibreMap({
   attributionControl: credit ? { customAttribution: credit, ...(layoutC ? { compact: true } : {}) } : layoutC ? { compact: true } : {},
 });
 map.addControl(new NavigationControl({ visualizePitch: true }));
-// The tiles' tachometer (michiyuki's TileControl, 0.5.0): the map's own sources counted from its events (the basemap,
+// The tiles' tachometer (hfu/maplibre-gl-tile-tachometer-control): the map's own sources counted from its events (the basemap,
 // the DEM) plus this page's tiles, which the streamer loads outside the map's sources and reports from `onInflight`
 // below. Waiting only: a tile that fails is not counted — it is missing (D25) or dropped after its retries, and
-// neither is on its way. What the layer holds and what the last frame drew are no longer shown; the panel's
-// loaded / drawn / waiting figures went with the old Tiles item (the console's `dorayaki.report()` has the totals).
-const tileControl = new TileControl();
+// neither is on its way. The console's `dorayaki.report()` has the totals of loaded and drawn tiles.
+const tileControl = new TileTachometerControl({ theme: DARK_BASEMAP ? "dark" : "auto" });
 map.addControl(tileControl, "top-right");
 layoutC?.attachMap(map);
 if (layoutC) layoutC.setData([external ? credit.replace(/<[^>]*>/g, "") : "Synthetic fixture (deterministic, from source code).", ...(external ? [`zoom ${external.minzoom} to ${external.maxzoom}`] : [])]);
