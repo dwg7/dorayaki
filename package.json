@@ -46,7 +46,7 @@
     "esbuild": "0.28.2",
     "maplibre-gl": "6.16.0",
     "maplibre-gl-tile-tachometer-control": "github:hfu/maplibre-gl-tile-tachometer-control#1f484aaea7c251dd9d7b22f1326508e091498cf5",
-    "michiyuki": "github:dwg7/michiyuki#v0.8.0",
+    "michiyuki": "github:dwg7/michiyuki#v0.9.0",
     "pbf": "5.1.2",
     "pmtiles": "4.5.0",
     "typescript": "7.0.2"
