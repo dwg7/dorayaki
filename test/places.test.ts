@@ -41,7 +41,7 @@ test("the entry page: a main button to Nagasaki, cards of published places only,
   assert.match(html, /<h2>World<\/h2>[\s\S]*fixture=ahn-37hn1[\s\S]*geotiles[\s\S]*CC0 1\.0/);
   assert.match(html, /fixture=hk-central[\s\S]*placeholders by point class[\s\S]*Outside this sheet there is no data[\s\S]*may not be re-sold/);
   assert.doesNotMatch(html, /sasebo-stars|pmtiles-local|hk-central-pmtiles/); // local and test builds are not listed
-  assert.match(html, /<details>[\s\S]*fixture=bridge/);
+  assert.match(html, /<details class="more">[\s\S]*fixture=numazu[\s\S]*fixture=bridge/);
   assert.doesNotMatch(html, /<details open/);
   // The embedded redirect is the tested function, runnable on its own.
   const source = /function opensViewer[\s\S]*?\n      }/.exec(html)![0];
@@ -65,4 +65,15 @@ test("the ledger's tour seconds are those of the scripts in demo/shots", () => {
     }
   }
   assert.ok(checked >= 3);
+});
+
+test("the entry page: every picture it shows is in demo/thumbs; a variant is a link, not a card", () => {
+  const html = entryHtml(PLACES, { head: "", synthetic: ["bridge"] });
+  const pictures = [...html.matchAll(/src="thumbs\/([^"]+)"/g)].map((m) => m[1]!);
+  assert.ok(pictures.length > 10);
+  for (const p of pictures) assert.ok(existsSync(`demo/thumbs/${p}`), p);
+  for (const v of publishedPlaces().filter((p) => p.variantOf)) {
+    assert.ok(publishedPlaces().some((p) => p.id === v.variantOf), v.id);
+    assert.ok(html.includes(`viewer.html?fixture=${v.id}`) && !html.includes(`thumbs/${v.id}.jpg`), v.id);
+  }
 });

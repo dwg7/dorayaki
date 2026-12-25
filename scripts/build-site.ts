@@ -25,7 +25,7 @@
  * index.html (`?fixture=`, `#map=`) is passed on to the viewer. Which real tilesets the site lists, their addresses and credits come from
  * the ledger of places (demo/src/places.ts): the published ones. The real tiles are not copied into docs/.
  */
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, cpSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { build } from "esbuild";
@@ -108,6 +108,9 @@ for (const f of shotFiles) copyFileSync(join("demo/shots", f), join(OUT, "shots"
 copyFileSync("demo/og.jpg", join(OUT, "og.jpg"));
 
 writeFileSync(join(OUT, "viewer.html"), html);
+// The entry page's pictures (scripts/thumbs.mjs).
+cpSync("demo/thumbs", join(OUT, "thumbs"), { recursive: true });
+
 // 5. The entry page, with the viewer page's title, description and link preview (what a shared address of the site shows).
 const source = readFileSync("demo/index.html", "utf8");
 const head = source.match(/ {4}<title>[\s\S]*?<link rel="icon"[^>]*\/>/)?.[0];
