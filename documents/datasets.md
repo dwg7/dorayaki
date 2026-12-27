@@ -1056,5 +1056,8 @@ coordinates and boundaries on the authalic latitude (E089), read with range requ
   `nyc-midtown-equaltiles/index.json` on the card of the same id. That bundle, with boundaries on the geodetic latitude, was
   removed from Source Cooperative on 2026-12-25 (EqualTiles now allows only the authalic latitude); a private copy is kept.
 - `nagasaki-equat-2026-12-24/nagasaki.equat` (listed 2026-12-25, E092): the whole prefecture, 178,172 tiles, 107,852,456,147 B, returns under
-  -30 m left out. It takes the place of `nagasaki-equaltiles-a-2026-12-20/index.json` on the card; that bundle and
-  `nagasaki-equat-2026-12-23/` stay where they are.
+  -30 m left out. It takes the place of `nagasaki-equaltiles-a-2026-12-20/index.json` on the card;
+  `nagasaki-equat-2026-12-23/` stays where it is.
+
+`nagasaki-equaltiles-a-2026-12-20/` and `sasebo8-equaltiles-a-2026-12-20/` were removed from Source Cooperative on 2026-12-27:
+below order 13 their `x, y` were not the face coordinates of EqualTiles SPEC.md (no `xy: "face"`, D37). Private copies are kept.
