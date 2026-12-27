@@ -1060,4 +1060,5 @@ coordinates and boundaries on the authalic latitude (E089), read with range requ
   `nagasaki-equat-2026-12-23/` stays where it is.
 
 `nagasaki-equaltiles-a-2026-12-20/` and `sasebo8-equaltiles-a-2026-12-20/` were removed from Source Cooperative on 2026-12-27:
-below order 13 their `x, y` were not the face coordinates of EqualTiles SPEC.md (no `xy: "face"`, D37). Private copies are kept.
+below order 13 their `x, y` were not the face coordinates of EqualTiles SPEC.md (no `xy: "face"`, D37). A private copy of the
+Sasebo one is kept; the copy of the Nagasaki one was deleted the same day to free disk space.
